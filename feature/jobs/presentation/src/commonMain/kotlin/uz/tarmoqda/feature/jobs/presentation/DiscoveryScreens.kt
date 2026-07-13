@@ -9,6 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.CachedStatusChip
+import uz.tarmoqda.core.designsystem.ListStatus
+import uz.tarmoqda.core.designsystem.ScreenHeader
 import uz.tarmoqda.feature.jobs.domain.Job
 import uz.tarmoqda.feature.jobs.resources.Res
 import uz.tarmoqda.feature.jobs.resources.*
@@ -28,9 +31,9 @@ import uz.tarmoqda.feature.jobs.resources.*
 
 @Composable fun SavedJobsScreen(state: SavedJobsState, onBack: () -> Unit, onRetry: () -> Unit, onMore: () -> Unit, onOpen: (String) -> Unit, onRemove: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row { TextButton(onBack) { Text("←") }; Text(stringResource(Res.string.jobs_saved), style = MaterialTheme.typography.headlineMedium) }
-        if (state.offline) AssistChip({}, { Text(stringResource(Res.string.jobs_cached)) })
-        when { state.loading -> CircularProgressIndicator(); state.error != null && state.jobs.isEmpty() -> { Text(stringResource(Res.string.jobs_error), color = MaterialTheme.colorScheme.error); Button(onRetry) { Text(stringResource(Res.string.jobs_retry)) } }; state.jobs.isEmpty() -> Text(stringResource(Res.string.jobs_saved_empty)) }
+        ScreenHeader(stringResource(Res.string.jobs_saved), onBack)
+        CachedStatusChip(state.offline, stringResource(Res.string.jobs_cached))
+        ListStatus(loading = state.loading, errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null, retryLabel = stringResource(Res.string.jobs_retry), onRetry = onRetry, emptyMessage = if (state.jobs.isEmpty()) stringResource(Res.string.jobs_saved_empty) else null)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(state.jobs, key = Job::id) { job -> Column { JobCard(job, onOpen); TextButton({ onRemove(job.id) }, enabled = state.mutationJobId == null) { Text(stringResource(Res.string.jobs_unsave)) } } }
             if (state.hasMore && state.jobs.isNotEmpty()) item { Button(onMore, enabled = !state.loadingMore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (state.loadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more)) } }

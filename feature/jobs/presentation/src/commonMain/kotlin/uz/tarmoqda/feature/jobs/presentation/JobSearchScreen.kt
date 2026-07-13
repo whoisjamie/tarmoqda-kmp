@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.CachedStatusChip
+import uz.tarmoqda.core.designsystem.ListStatus
 import uz.tarmoqda.feature.jobs.resources.Res
 import uz.tarmoqda.feature.jobs.resources.*
 
@@ -20,14 +22,12 @@ import uz.tarmoqda.feature.jobs.resources.*
         profileCompletionPercent?.takeIf { it < 100 }?.let { percent -> Card(Modifier.fillMaxWidth().clickable(onClick = onOpenProfile)) { Column(Modifier.padding(14.dp)) { Text(stringResource(Res.string.jobs_profile_completion, percent)); LinearProgressIndicator({ percent / 100f }, Modifier.fillMaxWidth()) } } }
         recommended?.let { RecommendedSection(it, onRetryRecommended, onOpenProfile) { onAction(JobSearchAction.OpenJob(it)) } }
         OutlinedTextField(state.filters.query, { onAction(JobSearchAction.QueryChanged(it)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.jobs_search)) }, singleLine = true)
-        if (state.isOffline) AssistChip(onClick = {}, label = { Text(stringResource(if (state.isStale) Res.string.jobs_cached_stale else Res.string.jobs_cached)) })
+        CachedStatusChip(state.isOffline, stringResource(if (state.isStale) Res.string.jobs_cached_stale else Res.string.jobs_cached))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("fulltime" to Res.string.jobs_full_time, "remote" to Res.string.jobs_remote).forEach { (value, label) -> FilterChip(selected = state.filters.type == value || state.filters.workMode == value, onClick = { val next = if (value == "remote") state.filters.copy(workMode = if (state.filters.workMode == value) null else value) else state.filters.copy(type = if (state.filters.type == value) null else value); onAction(JobSearchAction.FiltersChanged(next)) }, label = { Text(stringResource(label)) }) }
         }
         Text(stringResource(Res.string.jobs_results, state.total), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (state.isLoading && state.jobs.isEmpty()) CircularProgressIndicator()
-        if (state.error != null && state.jobs.isEmpty()) { Text(stringResource(Res.string.jobs_error), color = MaterialTheme.colorScheme.error); Button({ onAction(JobSearchAction.Retry) }) { Text(stringResource(Res.string.jobs_retry)) } }
-        if (!state.isLoading && state.error == null && state.jobs.isEmpty()) Text(stringResource(Res.string.jobs_empty))
+        ListStatus(loading = state.isLoading && state.jobs.isEmpty(), errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null, retryLabel = stringResource(Res.string.jobs_retry), onRetry = { onAction(JobSearchAction.Retry) }, emptyMessage = if (!state.isLoading && state.error == null && state.jobs.isEmpty()) stringResource(Res.string.jobs_empty) else null)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
             items(state.jobs, key = { it.id }) { job -> JobCard(job) { onAction(JobSearchAction.OpenJob(it)) } }
             if (state.hasMore && state.jobs.isNotEmpty()) item { Button({ onAction(JobSearchAction.LoadMore) }, enabled = !state.isLoadingMore, modifier = Modifier.fillMaxWidth()) { Text(if (state.isLoadingMore) stringResource(Res.string.jobs_loading_more) else stringResource(Res.string.jobs_load_more)) } }

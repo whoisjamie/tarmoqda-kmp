@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uz.tarmoqda.core.common.*
 import uz.tarmoqda.feature.messaging.domain.*
@@ -16,7 +17,7 @@ class ConversationsViewModel(private val accountId: String, private val reposito
     fun showArchived(value: Boolean) { mutableState.value = mutableState.value.copy(showArchived = value) }
     fun requestArchive(id: String) { mutableState.value = mutableState.value.copy(confirmArchiveId = id) }
     fun cancelArchive() { mutableState.value = mutableState.value.copy(confirmArchiveId = null) }
-    fun confirmArchive() { val id = mutableState.value.confirmArchiveId ?: return; val previous = mutableState.value; mutableState.value = previous.copy(items = previous.items.map { if (it.id == id) it.copy(archived = !it.archived) else it }, confirmArchiveId = null, mutationError = null); viewModelScope.launch { val result = repository.toggleArchive(accountId, id); if (result is Result.Failure) mutableState.value = previous.copy(confirmArchiveId = null, mutationError = result.error) } }
+    fun confirmArchive() { val id = mutableState.value.confirmArchiveId ?: return; mutableState.update { it.copy(items = it.items.map { c -> if (c.id == id) c.copy(archived = !c.archived) else c }, confirmArchiveId = null, mutationError = null) }; viewModelScope.launch { val result = repository.toggleArchive(accountId, id); if (result is Result.Failure) mutableState.update { it.copy(items = it.items.map { c -> if (c.id == id) c.copy(archived = !c.archived) else c }, mutationError = result.error) } } }
     fun clearMutationError() { mutableState.value = mutableState.value.copy(mutationError = null) }
 }
 

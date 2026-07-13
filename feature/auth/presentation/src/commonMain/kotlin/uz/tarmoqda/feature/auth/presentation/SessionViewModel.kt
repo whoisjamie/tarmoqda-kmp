@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -38,21 +39,23 @@ class SessionViewModel(
             }
         }
         viewModelScope.launch {
-            mutableState.value = when (val result = repository.restoreSession()) {
+            val restored = when (val result = repository.restoreSession()) {
                 is Result.Success -> result.data?.let { session ->
                     mutableAccountId.value = session.userId
                     SessionState.Authenticated
                 } ?: SessionState.Unauthenticated
                 is Result.Failure -> SessionState.Unauthenticated
             }
+            // An invalidation event racing this restore must win: never resurrect a session already declared expired.
+            mutableState.update { current -> if (current == SessionState.Expired) current else restored }
         }
     }
 
     fun onAuthenticated() {
-        mutableState.value = SessionState.Authenticated
         viewModelScope.launch {
             val restored = repository.restoreSession()
             if (restored is Result.Success) mutableAccountId.value = restored.data?.userId
+            mutableState.value = SessionState.Authenticated
         }
     }
 
