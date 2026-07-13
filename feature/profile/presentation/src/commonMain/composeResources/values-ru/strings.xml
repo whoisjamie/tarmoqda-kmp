@@ -1,0 +1,30 @@
+<resources>
+    <string name="profile_title">Профиль</string>
+    <string name="profile_completion">Заполнение профиля</string>
+    <string name="profile_ready">Профиль готов для работодателей.</string>
+    <string name="profile_missing">Заполните разделы, чтобы улучшить рекомендации вакансий.</string>
+    <string name="profile_loading">Загрузка профиля</string>
+    <string name="profile_empty">Начните создавать профессиональный профиль.</string>
+    <string name="profile_offline">Нет подключения. Показаны сохранённые данные.</string>
+    <string name="profile_stale">Сохранённые данные профиля могут быть устаревшими.</string>
+    <string name="profile_error">Не удалось обновить профиль.</string>
+    <string name="profile_retry">Повторить</string>
+    <string name="profile_basics">Основная информация</string>
+    <string name="profile_summary">О себе</string>
+    <string name="profile_experience">Опыт работы</string>
+    <string name="profile_education">Образование</string>
+    <string name="profile_skills">Навыки</string>
+    <string name="profile_contact">Контакты</string>
+    <string name="profile_preferences">Пожелания к работе</string>
+    <string name="profile_edit_basics">Основная информация</string><string name="profile_edit_contact">Контактные данные</string>
+    <string name="profile_editor_hint">Изменения отправляются только после нажатия «Сохранить».</string><string name="profile_back">Назад</string><string name="profile_save">Сохранить изменения</string>
+    <string name="profile_first_name">Имя</string><string name="profile_last_name">Фамилия</string><string name="profile_headline">Профессиональный заголовок</string><string name="profile_about">О себе</string><string name="profile_address">Адрес</string>
+    <string name="profile_phone">Телефон</string><string name="profile_website">Веб-сайт</string><string name="profile_linkedin">LinkedIn</string><string name="profile_telegram">Telegram</string><string name="profile_github">GitHub</string><string name="profile_required">Обязательное поле</string>
+    <string name="profile_error_offline">Нет подключения. Изменения сохранены в форме; повторите попытку после подключения.</string><string name="profile_error_session">Сеанс истёк. Войдите снова, чтобы сохранить изменения.</string><string name="profile_error_rate_limit">Слишком много попыток. Подождите и повторите.</string><string name="profile_error_server">Сервис временно недоступен. Изменения сохранены в форме.</string><string name="profile_error_unknown">Не удалось сохранить изменения. Повторите попытку.</string>
+    <string name="profile_edit_skills">Навыки и интересы</string><string name="profile_languages">Языки</string><string name="profile_interests">Интересы</string><string name="profile_add">Добавить</string><string name="profile_remove">Удалить</string><string name="profile_collection_empty">Пока ничего не добавлено.</string>
+    <string name="profile_unsaved_title">Отменить изменения?</string><string name="profile_unsaved_message">Несохранённые изменения будут потеряны.</string><string name="profile_discard">Отменить</string><string name="profile_keep_editing">Продолжить</string>
+    <string name="profile_add_experience">Добавить опыт</string><string name="profile_add_education">Добавить образование</string><string name="profile_role">Должность</string><string name="profile_company">Компания</string><string name="profile_location">Местоположение</string><string name="profile_description">Описание</string><string name="profile_current_role">Я сейчас работаю здесь</string>
+    <string name="profile_school">Учебное заведение</string><string name="profile_degree">Степень</string><string name="profile_field_of_study">Направление</string><string name="profile_grade">Оценка</string><string name="profile_delete_title">Удалить запись?</string><string name="profile_delete_message">Удалить «%1$s»? Это действие нельзя отменить.</string>
+    <string name="profile_job_type">Тип занятости</string><string name="profile_full_time">Полная занятость</string><string name="profile_part_time">Частичная занятость</string><string name="profile_contract">Контракт</string><string name="profile_internship">Стажировка</string><string name="profile_salary_hint">Ожидаемая зарплата в месяц, UZS</string><string name="profile_salary_min">Минимальная зарплата</string><string name="profile_salary_max">Максимальная зарплата</string><string name="profile_salary_invalid">Минимум не может превышать максимум</string><string name="profile_remote">Готовность к удалённой работе</string><string name="profile_preserved_filters">Текущие отрасли и регионы сохраняются до появления проверенных справочников.</string>
+    <string name="profile_start_date">Дата начала</string><string name="profile_end_date">Дата окончания</string><string name="profile_date_not_set">Не указана</string><string name="profile_date_select">Выбрать</string><string name="profile_date_clear">Очистить</string><string name="profile_date_invalid">Дата начала не может быть позже даты окончания.</string>
+</resources>

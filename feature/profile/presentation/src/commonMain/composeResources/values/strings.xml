@@ -1,0 +1,30 @@
+<resources>
+    <string name="profile_title">Profile</string>
+    <string name="profile_completion">Profile completion</string>
+    <string name="profile_ready">Your profile is recruiter-ready.</string>
+    <string name="profile_missing">Complete these sections to improve job recommendations.</string>
+    <string name="profile_loading">Loading your profile</string>
+    <string name="profile_empty">Start building your professional profile.</string>
+    <string name="profile_offline">You are offline. Showing saved profile data.</string>
+    <string name="profile_stale">Saved profile data may be out of date.</string>
+    <string name="profile_error">We could not update your profile.</string>
+    <string name="profile_retry">Try again</string>
+    <string name="profile_basics">Basic information</string>
+    <string name="profile_summary">Profile summary</string>
+    <string name="profile_experience">Experience</string>
+    <string name="profile_education">Education</string>
+    <string name="profile_skills">Skills</string>
+    <string name="profile_contact">Contact details</string>
+    <string name="profile_preferences">Job preferences</string>
+    <string name="profile_edit_basics">Basic information</string><string name="profile_edit_contact">Contact details</string>
+    <string name="profile_editor_hint">Your changes are sent only when you select Save.</string><string name="profile_back">Back</string><string name="profile_save">Save changes</string>
+    <string name="profile_first_name">First name</string><string name="profile_last_name">Last name</string><string name="profile_headline">Professional headline</string><string name="profile_about">About you</string><string name="profile_address">Address</string>
+    <string name="profile_phone">Phone</string><string name="profile_website">Website</string><string name="profile_linkedin">LinkedIn</string><string name="profile_telegram">Telegram</string><string name="profile_github">GitHub</string><string name="profile_required">Required field</string>
+    <string name="profile_error_offline">No internet connection. Your changes are preserved; try again when connected.</string><string name="profile_error_session">Your session has expired. Sign in again to save changes.</string><string name="profile_error_rate_limit">Too many attempts. Wait a moment and try again.</string><string name="profile_error_server">The service is temporarily unavailable. Your changes are preserved.</string><string name="profile_error_unknown">Changes could not be saved. Please try again.</string>
+    <string name="profile_edit_skills">Skills and interests</string><string name="profile_languages">Languages</string><string name="profile_interests">Interests</string><string name="profile_add">Add</string><string name="profile_remove">Remove</string><string name="profile_collection_empty">No items added yet.</string>
+    <string name="profile_unsaved_title">Discard changes?</string><string name="profile_unsaved_message">Your unsaved changes will be lost.</string><string name="profile_discard">Discard</string><string name="profile_keep_editing">Keep editing</string>
+    <string name="profile_add_experience">Add experience</string><string name="profile_add_education">Add education</string><string name="profile_role">Role</string><string name="profile_company">Company</string><string name="profile_location">Location</string><string name="profile_description">Description</string><string name="profile_current_role">I currently work here</string>
+    <string name="profile_school">School or institution</string><string name="profile_degree">Degree</string><string name="profile_field_of_study">Field of study</string><string name="profile_grade">Grade</string><string name="profile_delete_title">Remove this entry?</string><string name="profile_delete_message">Remove “%1$s”? This change is sent immediately and cannot be undone.</string>
+    <string name="profile_job_type">Job type</string><string name="profile_full_time">Full-time</string><string name="profile_part_time">Part-time</string><string name="profile_contract">Contract</string><string name="profile_internship">Internship</string><string name="profile_salary_hint">Expected monthly salary in UZS</string><string name="profile_salary_min">Minimum salary</string><string name="profile_salary_max">Maximum salary</string><string name="profile_salary_invalid">Minimum cannot exceed maximum</string><string name="profile_remote">Open to remote work</string><string name="profile_preserved_filters">Existing field and region preferences are preserved until verified lookup choices are available.</string>
+    <string name="profile_start_date">Start date</string><string name="profile_end_date">End date</string><string name="profile_date_not_set">Not set</string><string name="profile_date_select">Select</string><string name="profile_date_clear">Clear</string><string name="profile_date_invalid">Start date cannot be after end date.</string>
+</resources>

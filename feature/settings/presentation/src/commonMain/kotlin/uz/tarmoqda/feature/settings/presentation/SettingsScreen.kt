@@ -1,0 +1,109 @@
+package uz.tarmoqda.feature.settings.presentation
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.feature.settings.domain.*
+import uz.tarmoqda.feature.settings.resources.Res
+import uz.tarmoqda.feature.settings.resources.*
+
+@Composable
+fun SettingsScreen(
+    state: SettingsState,
+    metadata: AppMetadata,
+    capabilities: SettingsCapabilities,
+    onBack: () -> Unit,
+    onAction: (SettingsAction) -> Unit,
+    onOpenSystemSettings: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
+    onContactSupport: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    if (state.showLogoutConfirmation) AlertDialog(
+        onDismissRequest = { onAction(SettingsAction.DismissLogout) },
+        title = { Text(stringResource(Res.string.settings_logout_title)) },
+        text = { Text(stringResource(Res.string.settings_logout_body)) },
+        confirmButton = { TextButton(onLogout) { Text(stringResource(Res.string.settings_logout_confirm)) } },
+        dismissButton = { TextButton({ onAction(SettingsAction.DismissLogout) }) { Text(stringResource(Res.string.settings_cancel)) } },
+    )
+    if (state.showDiagnostics) AlertDialog(
+        onDismissRequest = { onAction(SettingsAction.DismissDiagnostics) },
+        title = { Text(stringResource(Res.string.settings_diagnostics)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(Res.string.settings_diagnostics_safety), style = MaterialTheme.typography.bodySmall)
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+                    Text(DiagnosticSnapshot(metadata, true).safeText(), Modifier.padding(12.dp), fontFamily = FontFamily.Monospace)
+                }
+            }
+        },
+        confirmButton = { TextButton({ onAction(SettingsAction.DismissDiagnostics) }) { Text(stringResource(Res.string.settings_close)) } },
+    )
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onBack, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) { Text("←") }
+            Text(stringResource(Res.string.settings_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        }
+        SettingsSection(Res.string.settings_preferences) {
+            SettingsRow(Res.string.settings_language, Res.string.settings_language_device, onOpenSystemSettings)
+            HorizontalDivider()
+            SettingsRow(Res.string.settings_appearance, Res.string.settings_appearance_device, onOpenSystemSettings)
+            HorizontalDivider()
+            SettingsRow(
+                Res.string.settings_notification_preferences,
+                if (capabilities.notificationPreferences) Res.string.settings_available else Res.string.settings_coming_later,
+                enabled = capabilities.notificationPreferences,
+            )
+        }
+        SettingsSection(Res.string.settings_help_legal) {
+            SettingsRow(Res.string.settings_support, Res.string.settings_support_value, onContactSupport)
+            HorizontalDivider(); SettingsRow(Res.string.settings_privacy, null, onOpenPrivacy)
+            HorizontalDivider(); SettingsRow(Res.string.settings_terms, null, onOpenTerms)
+            HorizontalDivider(); SettingsRow(Res.string.settings_diagnostics, Res.string.settings_diagnostics_subtitle, onClick = { onAction(SettingsAction.ShowDiagnostics) })
+        }
+        SettingsSection(Res.string.settings_account) {
+            SettingsRow(Res.string.settings_logout, Res.string.settings_logout_subtitle, onClick = { onAction(SettingsAction.RequestLogout) })
+            HorizontalDivider()
+            SettingsRow(
+                Res.string.settings_delete_account,
+                if (capabilities.accountDeletion) Res.string.settings_available else Res.string.settings_delete_unavailable,
+                enabled = capabilities.accountDeletion,
+                destructive = true,
+            )
+        }
+        Text(stringResource(Res.string.settings_version, metadata.versionName, metadata.buildNumber), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+@Composable private fun SettingsSection(title: StringResource, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
+        Card(Modifier.fillMaxWidth()) { Column(content = content) }
+    }
+}
+
+@Composable private fun SettingsRow(title: StringResource, subtitle: StringResource?, onClick: (() -> Unit)? = null, enabled: Boolean = true, destructive: Boolean = false) {
+    val modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 64.dp).then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(title), color = when { !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = .48f); destructive -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurface })
+            subtitle?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+        if (onClick != null && enabled) Text("›", style = MaterialTheme.typography.titleLarge)
+    }
+}

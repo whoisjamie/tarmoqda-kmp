@@ -1,0 +1,96 @@
+package uz.tarmoqda.feature.auth.presentation
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.feature.auth.resources.Res
+import uz.tarmoqda.feature.auth.resources.create_account
+import uz.tarmoqda.feature.auth.resources.forgot_password
+import uz.tarmoqda.feature.auth.resources.login_heading
+import uz.tarmoqda.feature.auth.resources.login_supporting
+import uz.tarmoqda.feature.auth.resources.error_invalid_phone
+import uz.tarmoqda.feature.auth.resources.error_password_short
+import uz.tarmoqda.feature.auth.resources.error_required
+import uz.tarmoqda.feature.auth.resources.error_invalid_credentials
+import uz.tarmoqda.feature.auth.resources.error_offline
+import uz.tarmoqda.feature.auth.resources.error_rate_limited
+import uz.tarmoqda.feature.auth.resources.error_server
+import uz.tarmoqda.feature.auth.resources.password_label
+import uz.tarmoqda.feature.auth.resources.phone_label
+import uz.tarmoqda.feature.auth.resources.sign_in
+
+@Composable
+fun LoginScreen(state: LoginState, onAction: (LoginAction) -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(stringResource(Res.string.login_heading), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.login_supporting), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(28.dp))
+        OutlinedTextField(
+            value = state.phone,
+            onValueChange = { onAction(LoginAction.PhoneChanged(it)) },
+            label = { Text(stringResource(Res.string.phone_label)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            isError = state.phoneError != null,
+            supportingText = state.phoneError?.let { { Text(it.message()) } },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = state.password,
+            onValueChange = { onAction(LoginAction.PasswordChanged(it)) },
+            label = { Text(stringResource(Res.string.password_label)) },
+            visualTransformation = PasswordVisualTransformation(),
+            isError = state.passwordError != null,
+            supportingText = state.passwordError?.let { { Text(it.message()) } },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        )
+        TextButton(onClick = { onAction(LoginAction.ForgotPassword) }) { Text(stringResource(Res.string.forgot_password)) }
+        state.submissionError?.let {
+            Text(it.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
+        }
+        Button(
+            onClick = { onAction(LoginAction.Submit) },
+            enabled = !state.isSubmitting,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) { Text(stringResource(Res.string.sign_in)) }
+        TextButton(onClick = { onAction(LoginAction.Register) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(Res.string.create_account))
+        }
+    }
+}
+
+@Composable
+private fun LoginSubmissionError.message(): String = when (this) {
+    LoginSubmissionError.INVALID_CREDENTIALS -> stringResource(Res.string.error_invalid_credentials)
+    LoginSubmissionError.OFFLINE -> stringResource(Res.string.error_offline)
+    LoginSubmissionError.RATE_LIMITED -> stringResource(Res.string.error_rate_limited)
+    LoginSubmissionError.SERVER -> stringResource(Res.string.error_server)
+}
+
+@Composable
+private fun LoginFieldError.message(): String = when (this) {
+    LoginFieldError.REQUIRED -> stringResource(Res.string.error_required)
+    LoginFieldError.INVALID_PHONE -> stringResource(Res.string.error_invalid_phone)
+    LoginFieldError.PASSWORD_TOO_SHORT -> stringResource(Res.string.error_password_short)
+}

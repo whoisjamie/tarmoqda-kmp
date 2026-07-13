@@ -1,0 +1,42 @@
+# KMP implementation review
+
+Review date: 2026-07-13. Scope: all KMP Gradle modules, common/platform source sets, Android manifest/resources, iOS host/configuration, Room schemas, API implementations, navigation, tests, documentation and release automation. The Flutter source was reference-only.
+
+## Reviewed and accepted
+
+- Module direction follows `presentation -> domain <- data`; the automated gate rejects cross-feature dependencies.
+- Authentication, OTP registration, recovery, refresh, protected navigation and logout use typed state and secure platform storage.
+- A missing backend user ID is repaired with a persisted opaque local account scope, preventing authenticated-but-unscoped cache access.
+- Logout clears local credentials before best-effort remote invalidation and clears every user-scoped Room table without waiting for the network.
+- Public jobs, recommendations, saved jobs, companies, profile/resume, applications, interviews, REST notifications and REST messaging implement the currently verified contracts.
+- Path identifiers and pagination bounds are validated before endpoint construction. Repository cancellation propagates instead of becoming a user-visible unknown error.
+- Room schema versions 1–7 and non-destructive migrations are committed. User-scoped records are keyed and cleared on logout, account change or unrecoverable refresh failure.
+- Android Keystore/iOS Keychain protect sessions. Android backup/device transfer is excluded, cleartext is disabled, and the iOS database lives in backup-excluded Application Support rather than Documents.
+- Deep links use an allowlist, scalar IDs and authentication deferral. Unknown hosts, routes and IDs cannot open protected data.
+- Debug and release identifiers/environments are separated. Missing environment configuration fails closed to production. Android release shrinking and native iOS Release builds pass.
+- Uzbek, Russian and English resources exist for implemented feature screens. Raw exceptions and backend payloads are not rendered.
+
+## Not production-accepted yet
+
+These are explicit remaining deliverables, not hidden implementation assumptions:
+
+1. Native FCM/APNs registration, delivery, badge and permission UX require Firebase/signing configuration and confirmed push-token/preferences contracts.
+2. Socket.IO connection/authentication/history/acknowledgement remains disabled until the backend event schema is confirmed. REST messaging is intentionally truthful about history and delivery.
+3. Avatar upload is not implemented because the upload resource shape, multipart field, allowed types/limits and returned identifier contract are not confirmed.
+4. Account deletion and notification preferences remain disabled until production endpoint availability and response contracts are verified.
+5. Production signing, associated-domain files, store metadata, privacy review, crash provider and dedicated smoke credentials are external release inputs.
+6. TalkBack/VoiceOver, 200% text, compact-device, low-memory, offline restart and timezone matrices need physical/simulator execution and recorded evidence.
+7. Startup, frame timing, Room latency, image memory and reconnect budgets are documented but not yet measured on baseline devices.
+
+## Engineering debt before long-term scale
+
+- Composition is currently manual in platform entry points; documented Koin graph verification and convention-plugin migration remain unfinished.
+- DataStore-backed user preferences are absent because language/theme currently follow the device and server preferences are gated.
+- Safe offline mutation queues described in the architecture are not implemented; current mutations are server-confirmed or session-local and never falsely presented as synced.
+- The design system currently provides theme tokens but too few reusable production components. Several screens duplicate toolbars, error/loading treatment and compact one-line composables.
+- Compose UI/golden tests, centralized accessible feedback/live regions, image loading/caching and global redacted crash capture remain incomplete.
+- Development and staging currently resolve to the production API host because distinct backend hosts have not been provided. Build identity is separated, but test accounts must be non-personal.
+
+## UI/UX phase boundary
+
+The next phase may redesign navigation, screen hierarchy, components, copy, feedback, responsive layouts, accessibility semantics and brand assets. It must not change verified endpoint behavior, offline mutation safety, session clearing, route guards or capability gates without updating contracts/tests first.

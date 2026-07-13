@@ -1,0 +1,5 @@
+<resources>
+    <string name="jobs_recommended">Recommended for you</string><string name="jobs_recommended_profile">Complete your profile to receive relevant recommendations</string><string name="jobs_recommended_error">Recommendations are unavailable</string><string name="jobs_recommended_empty">No recommendations yet. Explore all jobs below.</string>
+    <string name="jobs_saved">Saved</string><string name="jobs_saved_empty">You have no saved jobs yet</string><string name="jobs_unsave">Remove from saved</string><string name="jobs_applications">Applications</string><string name="jobs_interviews">Interviews</string><string name="jobs_notifications">Notifications</string><string name="jobs_messages">Messages</string>
+    <string name="company_unavailable">This company is unavailable or was removed</string><string name="company_verified">Verified company</string><string name="company_open_jobs">Open jobs: %1$d</string><string name="company_no_jobs">This company has no open jobs</string>
+</resources>

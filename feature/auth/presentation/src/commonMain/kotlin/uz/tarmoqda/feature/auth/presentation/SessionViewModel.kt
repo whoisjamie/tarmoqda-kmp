@@ -1,0 +1,79 @@
+package uz.tarmoqda.feature.auth.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import uz.tarmoqda.core.common.Result
+import uz.tarmoqda.feature.auth.domain.AuthRepository
+import uz.tarmoqda.core.security.SessionInvalidationBus
+
+sealed interface SessionState {
+    data object Restoring : SessionState
+    data object Authenticated : SessionState
+    data object Unauthenticated : SessionState
+    data object Expired : SessionState
+}
+
+class SessionViewModel(
+    private val repository: AuthRepository,
+    invalidationBus: SessionInvalidationBus? = null,
+    private val clearUserData: suspend () -> Unit = {},
+) : ViewModel() {
+    private val mutableState = MutableStateFlow<SessionState>(SessionState.Restoring)
+    val state: StateFlow<SessionState> = mutableState.asStateFlow()
+    private val mutableAccountId = MutableStateFlow<String?>(null)
+    val accountId: StateFlow<String?> = mutableAccountId.asStateFlow()
+
+    init {
+        if (invalidationBus != null) viewModelScope.launch {
+            invalidationBus.events.collect {
+                clearUserDataSafely()
+                mutableAccountId.value = null
+                mutableState.value = SessionState.Expired
+            }
+        }
+        viewModelScope.launch {
+            mutableState.value = when (val result = repository.restoreSession()) {
+                is Result.Success -> result.data?.let { session ->
+                    mutableAccountId.value = session.userId
+                    SessionState.Authenticated
+                } ?: SessionState.Unauthenticated
+                is Result.Failure -> SessionState.Unauthenticated
+            }
+        }
+    }
+
+    fun onAuthenticated() {
+        mutableState.value = SessionState.Authenticated
+        viewModelScope.launch {
+            val restored = repository.restoreSession()
+            if (restored is Result.Success) mutableAccountId.value = restored.data?.userId
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            // SecureAuthRepository clears local credentials before its first network suspension.
+            // The remote invalidation may continue without delaying cache removal or navigation.
+            launch(start = CoroutineStart.UNDISPATCHED) { repository.signOut() }
+            clearUserDataSafely()
+            mutableAccountId.value = null
+            mutableState.value = SessionState.Unauthenticated
+        }
+    }
+
+    private suspend fun clearUserDataSafely() {
+        try {
+            clearUserData()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Session transition must still complete; account-keyed caches remain inaccessible.
+        }
+    }
+}

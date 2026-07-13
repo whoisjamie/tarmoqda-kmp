@@ -1,0 +1,72 @@
+package uz.tarmoqda.feature.messaging.data
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.request.*
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import kotlinx.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
+import uz.tarmoqda.core.common.*
+import uz.tarmoqda.core.database.*
+import uz.tarmoqda.feature.messaging.domain.*
+
+@Serializable private data class ParticipantDto(val userId: String? = null, val userType: String? = null)
+@Serializable private data class MessageDto(@SerialName("_id") val id: String? = null, val text: String? = null, val senderId: String? = null, val sentAt: Long? = null, val messageType: String? = null)
+@Serializable private data class ConversationDto(@SerialName("_id") val id: String? = null, val chatType: String? = null, val title: String? = null, val lastMessage: MessageDto? = null, val unreadCount: Int? = null, val muted: Boolean? = null, val archived: Boolean? = null, val participants: List<ParticipantDto>? = null)
+@Serializable private data class SendBody(val text: String, val messageType: String = "text")
+
+class KtorMessagingRepository(private val client: HttpClient, private val json: Json = Json { ignoreUnknownKeys = true }) : MessagingRepository {
+    override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = request {
+        if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED)
+        val response = client.get("messaging/list"); if (!response.status.isSuccess()) return@request Result.Failure(response.error())
+        val element = response.body<JsonElement>().unwrap()
+        val raw = when { element is JsonArray -> element; element is JsonObject && element["conversations"] is JsonArray -> element.getValue("conversations") as JsonArray; else -> return@request Result.Failure(DataError.Network.SERIALIZATION) }
+        val dtos = json.decodeFromJsonElement<List<ConversationDto>>(raw)
+        val items = dtos.mapNotNull(ConversationDto::domain).distinctBy(Conversation::id).sortedByDescending { it.lastMessage?.sentAtEpochMillis ?: 0L }
+        if (dtos.isNotEmpty() && items.isEmpty()) return@request Result.Failure(DataError.Network.SERIALIZATION)
+        Result.Success(ConversationSnapshot(items))
+    }
+    override suspend fun send(accountId: String, conversationId: String, text: String): Result<Message, DataError.Network> = request {
+        val normalized = text.trim()
+        if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED)
+        if (!conversationId.isSafeId() || normalized.length !in 1..4_000) return@request Result.Failure(DataError.Network.BAD_REQUEST)
+        val response = client.post("messaging/send/$conversationId") { contentType(ContentType.Application.Json); setBody(SendBody(normalized)) }
+        if (!response.status.isSuccess()) return@request Result.Failure(response.error())
+        val element = response.body<JsonElement>().unwrap().let { if (it is JsonObject && it["message"] != null) it.getValue("message") else it }
+        json.decodeFromJsonElement<MessageDto>(element).domain()?.let { Result.Success(it) } ?: Result.Failure(DataError.Network.SERIALIZATION)
+    }
+    override suspend fun markRead(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/read/$conversationId")
+    override suspend fun toggleArchive(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/archive/$conversationId")
+    private suspend fun mutation(accountId: String, id: String, path: String): Result<Unit, DataError.Network> = request { if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED); if (!id.isSafeId()) return@request Result.Failure(DataError.Network.BAD_REQUEST); val response = client.put(path); if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error()) }
+    private suspend fun <T> request(block: suspend () -> Result<T, DataError.Network>) = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (_: HttpRequestTimeoutException) { Result.Failure(DataError.Network.TIMEOUT) } catch (_: IOException) { Result.Failure(DataError.Network.OFFLINE) } catch (_: kotlinx.serialization.SerializationException) { Result.Failure(DataError.Network.SERIALIZATION) } catch (_: Throwable) { Result.Failure(DataError.Network.UNKNOWN) }
+}
+
+class OfflineMessagingRepository(private val remote: MessagingRepository, private val dao: CachedConversationsDao, private val now: () -> Long, private val json: Json = Json { ignoreUnknownKeys = true }, private val freshForMillis: Long = 300_000L) : MessagingRepository {
+    override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = when (val result = remote.conversations(accountId)) { is Result.Success -> { dao.upsert(CachedConversationsEntity(accountId, json.encodeToString(result.data.items.map(Conversation::cached)), now())); result }; is Result.Failure -> if (result.error.allowsCache()) dao.get(accountId)?.let { row -> runCatching { json.decodeFromString<List<CachedConversation>>(row.payload).map(CachedConversation::domain) }.getOrNull()?.let { Result.Success(ConversationSnapshot(it, true, row.updatedAtEpochMillis, now() - row.updatedAtEpochMillis > freshForMillis)) } } ?: result else result }
+    override suspend fun send(accountId: String, conversationId: String, text: String) = remote.send(accountId, conversationId, text).also { if (it is Result.Success) dao.clear(accountId) }
+    override suspend fun markRead(accountId: String, conversationId: String) = remote.markRead(accountId, conversationId).also { if (it is Result.Success) dao.clear(accountId) }
+    override suspend fun toggleArchive(accountId: String, conversationId: String) = remote.toggleArchive(accountId, conversationId).also { if (it is Result.Success) dao.clear(accountId) }
+}
+
+private fun JsonElement.unwrap() = if (this is JsonObject && this["data"] != null) getValue("data") else this
+private fun HttpResponse.error() = when (status.value) { 400 -> DataError.Network.BAD_REQUEST; 401 -> DataError.Network.UNAUTHORIZED; 403 -> DataError.Network.FORBIDDEN; 404 -> DataError.Network.NOT_FOUND; 409 -> DataError.Network.CONFLICT; 413 -> DataError.Network.PAYLOAD_TOO_LARGE; 429 -> DataError.Network.RATE_LIMITED; in 500..599 -> DataError.Network.SERVER; else -> DataError.Network.UNKNOWN }
+private fun DataError.Network.allowsCache() = this == DataError.Network.OFFLINE || this == DataError.Network.TIMEOUT || this == DataError.Network.SERVER
+private fun String.isSafeId() = length in 1..128 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
+private fun MessageDto.domain(): Message? { val stable = id?.takeIf(String::isSafeId) ?: return null; val value = text?.trim()?.takeIf(String::isNotEmpty) ?: return null; return Message(stable, value, senderId, sentAt?.takeIf { it > 0 }, messageType ?: "text") }
+private fun ConversationDto.domain(): Conversation? { val stable = id?.takeIf(String::isSafeId) ?: return null; return Conversation(stable, chatType, title?.takeIf(String::isNotBlank) ?: "Conversation", lastMessage?.domain(), (unreadCount ?: 0).coerceAtLeast(0), muted == true, archived == true, participants.orEmpty().map { Participant(it.userId, it.userType) }) }
+@Serializable private data class CachedMessage(val id: String, val text: String, val senderId: String? = null, val sentAt: Long? = null, val type: String)
+@Serializable private data class CachedConversation(val id: String, val type: String? = null, val title: String, val last: CachedMessage? = null, val unread: Int, val muted: Boolean, val archived: Boolean, val participants: List<CachedParticipant>)
+@Serializable private data class CachedParticipant(val id: String? = null, val type: String? = null)
+private fun Message.cached() = CachedMessage(id, text, senderId, sentAtEpochMillis, type)
+private fun CachedMessage.domain() = Message(id, text, senderId, sentAt, type)
+private fun Conversation.cached() = CachedConversation(id, type, title, lastMessage?.cached(), unreadCount, muted, archived, participants.map { CachedParticipant(it.userId, it.userType) })
+private fun CachedConversation.domain() = Conversation(id, type, title, last?.domain(), unread, muted, archived, participants.map { Participant(it.id, it.type) })

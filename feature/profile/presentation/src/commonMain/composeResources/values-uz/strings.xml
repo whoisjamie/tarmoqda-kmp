@@ -1,0 +1,30 @@
+<resources>
+    <string name="profile_title">Profil</string>
+    <string name="profile_completion">Profil to‘liqligi</string>
+    <string name="profile_ready">Profilingiz ish beruvchilar uchun tayyor.</string>
+    <string name="profile_missing">Mos ish tavsiyalarini yaxshilash uchun bo‘limlarni to‘ldiring.</string>
+    <string name="profile_loading">Profil yuklanmoqda</string>
+    <string name="profile_empty">Professional profilingizni yaratishni boshlang.</string>
+    <string name="profile_offline">Internet yo‘q. Saqlangan profil ko‘rsatilmoqda.</string>
+    <string name="profile_stale">Saqlangan profil ma’lumotlari eskirgan bo‘lishi mumkin.</string>
+    <string name="profile_error">Profilni yangilab bo‘lmadi.</string>
+    <string name="profile_retry">Qayta urinish</string>
+    <string name="profile_basics">Asosiy ma’lumotlar</string>
+    <string name="profile_summary">Profil haqida</string>
+    <string name="profile_experience">Ish tajribasi</string>
+    <string name="profile_education">Ta’lim</string>
+    <string name="profile_skills">Ko‘nikmalar</string>
+    <string name="profile_contact">Aloqa ma’lumotlari</string>
+    <string name="profile_preferences">Ish bo‘yicha istaklar</string>
+    <string name="profile_edit_basics">Asosiy ma’lumotlar</string><string name="profile_edit_contact">Aloqa ma’lumotlari</string>
+    <string name="profile_editor_hint">O‘zgarishlar faqat “Saqlash” tugmasini bosganingizda yuboriladi.</string><string name="profile_back">Orqaga</string><string name="profile_save">O‘zgarishlarni saqlash</string>
+    <string name="profile_first_name">Ism</string><string name="profile_last_name">Familiya</string><string name="profile_headline">Kasbiy sarlavha</string><string name="profile_about">O‘zingiz haqingizda</string><string name="profile_address">Manzil</string>
+    <string name="profile_phone">Telefon</string><string name="profile_website">Veb-sayt</string><string name="profile_linkedin">LinkedIn</string><string name="profile_telegram">Telegram</string><string name="profile_github">GitHub</string><string name="profile_required">Majburiy maydon</string>
+    <string name="profile_error_offline">Internet yo‘q. O‘zgarishlaringiz saqlandi; ulanish tiklangach qayta urinib ko‘ring.</string><string name="profile_error_session">Seans muddati tugadi. O‘zgarishlarni saqlash uchun qayta kiring.</string><string name="profile_error_rate_limit">Urinishlar juda ko‘p. Biroz kutib, qayta urinib ko‘ring.</string><string name="profile_error_server">Xizmat vaqtincha ishlamayapti. O‘zgarishlaringiz saqlandi.</string><string name="profile_error_unknown">O‘zgarishlarni saqlab bo‘lmadi. Qayta urinib ko‘ring.</string>
+    <string name="profile_edit_skills">Ko‘nikma va qiziqishlar</string><string name="profile_languages">Tillar</string><string name="profile_interests">Qiziqishlar</string><string name="profile_add">Qo‘shish</string><string name="profile_remove">Olib tashlash</string><string name="profile_collection_empty">Hali hech narsa qo‘shilmagan.</string>
+    <string name="profile_unsaved_title">O‘zgarishlar bekor qilinsinmi?</string><string name="profile_unsaved_message">Saqlanmagan o‘zgarishlaringiz yo‘qoladi.</string><string name="profile_discard">Bekor qilish</string><string name="profile_keep_editing">Tahrirlashda qolish</string>
+    <string name="profile_add_experience">Ish tajribasini qo‘shish</string><string name="profile_add_education">Ta’limni qo‘shish</string><string name="profile_role">Lavozim</string><string name="profile_company">Tashkilot</string><string name="profile_location">Joylashuv</string><string name="profile_description">Tavsif</string><string name="profile_current_role">Hozir shu yerda ishlayman</string>
+    <string name="profile_school">Ta’lim muassasasi</string><string name="profile_degree">Daraja</string><string name="profile_field_of_study">Ta’lim yo‘nalishi</string><string name="profile_grade">Baho</string><string name="profile_delete_title">Yozuv olib tashlansinmi?</string><string name="profile_delete_message">“%1$s” olib tashlansinmi? Bu o‘zgarishni qaytarib bo‘lmaydi.</string>
+    <string name="profile_job_type">Ish turi</string><string name="profile_full_time">To‘liq vaqt</string><string name="profile_part_time">Yarim stavka</string><string name="profile_contract">Shartnoma</string><string name="profile_internship">Amaliyot</string><string name="profile_salary_hint">Oyiga kutilayotgan maosh, UZS</string><string name="profile_salary_min">Eng kam maosh</string><string name="profile_salary_max">Eng ko‘p maosh</string><string name="profile_salary_invalid">Eng kam maosh eng ko‘p maoshdan oshmasligi kerak</string><string name="profile_remote">Masofadan ishlashga tayyorman</string><string name="profile_preserved_filters">Tasdiqlangan tanlovlar paydo bo‘lguncha mavjud soha va hudud istaklari saqlanadi.</string>
+    <string name="profile_start_date">Boshlanish sanasi</string><string name="profile_end_date">Tugash sanasi</string><string name="profile_date_not_set">Belgilanmagan</string><string name="profile_date_select">Tanlash</string><string name="profile_date_clear">Tozalash</string><string name="profile_date_invalid">Boshlanish sanasi tugash sanasidan keyin bo‘lmasligi kerak.</string>
+</resources>

@@ -1,0 +1,17 @@
+package uz.tarmoqda.core.platform
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.CalendarContract
+
+class AndroidExternalActions(private val context: Context) : ExternalActions {
+    override val canAddCalendar = true
+    override fun openWeb(url: String) = launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    override fun call(phone: String) = launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+    override fun email(address: String) = launch(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address")))
+    override fun openAppSettings() = launch(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+    override fun directions(address: String) = launch(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}")))
+    override fun addToCalendar(event: CalendarEvent) = launch(Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.startEpochMillis).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endEpochMillis).putExtra(CalendarContract.Events.TITLE, event.title).putExtra(CalendarContract.Events.EVENT_LOCATION, event.location))
+    private fun launch(intent: Intent): Boolean = runCatching { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); context.startActivity(intent); true }.getOrDefault(false)
+}
