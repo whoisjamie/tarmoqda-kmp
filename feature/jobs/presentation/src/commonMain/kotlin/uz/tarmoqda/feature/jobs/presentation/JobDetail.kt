@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
+import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.feature.jobs.domain.Job
 import uz.tarmoqda.feature.jobs.domain.JobsRepository
 import org.jetbrains.compose.resources.stringResource
@@ -31,7 +32,8 @@ class JobDetailViewModel(private val id: String, private val repository: JobsRep
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         OutlinedButton(onBack) { Text("←") }
         if (state.loading) CircularProgressIndicator()
-        state.error?.let { Text(stringResource(if (it == DataError.Network.NOT_FOUND) Res.string.job_removed else Res.string.job_detail_error), color = MaterialTheme.colorScheme.error); Button(onRetry) { Text(stringResource(Res.string.jobs_retry)) } }
-        state.job?.let { job -> Text(job.title, style = MaterialTheme.typography.headlineMedium); job.company?.let { TextButton({ onCompany(it.id) }) { Text(it.name, style = MaterialTheme.typography.titleMedium) } }; job.description?.let { Text(it) }; job.requirements?.let { Text(stringResource(Res.string.job_requirements), style = MaterialTheme.typography.titleLarge); Text(it) }; job.benefits?.let { Text(stringResource(Res.string.job_benefits), style = MaterialTheme.typography.titleLarge); Text(it) }; Button({ onApply(job) }, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.job_apply)) } }
+        state.error?.let { Text(stringResource(if (it == DataError.Network.NOT_FOUND) Res.string.job_removed else Res.string.job_detail_error), color = MaterialTheme.colorScheme.error); TarmoqdaButton(text = stringResource(Res.string.jobs_retry), onClick = onRetry, modifier = Modifier.fillMaxWidth()) }
+        state.job?.let { job -> Text(job.title, style = MaterialTheme.typography.headlineMedium); job.company?.let { TextButton({ onCompany(it.id) }) { Text(it.name, style = MaterialTheme.typography.titleMedium) } }; job.description?.let { Text(it) }; job.requirements?.let { Text(stringResource(Res.string.job_requirements), style = MaterialTheme.typography.titleLarge); Text(it) }; job.benefits?.let { Text(stringResource(Res.string.job_benefits), style = MaterialTheme.typography.titleLarge); Text(it) }; TarmoqdaButton(text = stringResource(Res.string.job_apply), onClick = { onApply(job) }, modifier = Modifier.fillMaxWidth()) }
     }
 }
+

@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.TarmoqdaButton
+import uz.tarmoqda.core.designsystem.TarmoqdaCard
 import uz.tarmoqda.feature.profile.domain.ProfileSection
 import uz.tarmoqda.feature.profile.domain.completion
 import uz.tarmoqda.feature.profile.resources.Res
@@ -51,7 +53,11 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
         else if (snapshot?.isStale == true) StatusCard(stringResource(Res.string.profile_stale))
         if (state.refreshError != null && snapshot?.profile == null) {
             StatusCard(stringResource(Res.string.profile_error))
-            Button(onClick = { onAction(ProfileOverviewAction.Refresh) }) { Text(stringResource(Res.string.profile_retry)) }
+            TarmoqdaButton(
+                text = stringResource(Res.string.profile_retry),
+                onClick = { onAction(ProfileOverviewAction.Refresh) },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         if (snapshot?.profile == null && state.refreshError == null) Text(stringResource(Res.string.profile_empty))
         if (completion != null) {
@@ -80,18 +86,24 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
 
 @Composable
 private fun StatusCard(message: String) {
-    Card(Modifier.fillMaxWidth()) { Text(message, Modifier.padding(16.dp)) }
+    TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
+        Text(message, Modifier.padding(16.dp))
+    }
 }
 
 @Composable
 private fun SectionCard(label: StringResource, enabled: Boolean, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().height(56.dp).then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)) {
+    TarmoqdaCard(
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        onClick = if (enabled) onClick else null
+    ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("○", modifier = Modifier.padding(end = 12.dp))
             Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
+
 
 private fun ProfileSection.resource(): StringResource = when (this) {
     ProfileSection.BASICS -> Res.string.profile_basics

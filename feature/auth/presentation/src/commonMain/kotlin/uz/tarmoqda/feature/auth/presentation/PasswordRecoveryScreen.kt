@@ -1,62 +1,128 @@
 package uz.tarmoqda.feature.auth.presentation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.TarmoqdaButton
+import uz.tarmoqda.core.designsystem.TarmoqdaTextField
+import uz.tarmoqda.core.designsystem.premiumBackground
+import uz.tarmoqda.core.designsystem.ScreenHeader
 import uz.tarmoqda.feature.auth.resources.*
 
 @Composable
-fun PasswordRecoveryScreen(state: PasswordRecoveryState, onAction: (RecoveryAction) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text(state.heading(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(state.supporting(), modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
-        when (state.step) {
-            RecoveryStep.PHONE -> OutlinedTextField(
-                value = state.localPhone,
-                onValueChange = { onAction(RecoveryAction.PhoneChanged(it)) },
-                prefix = { Text("+998 ") },
-                label = { Text(stringResource(Res.string.phone_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            RecoveryStep.OTP -> {
-                OutlinedTextField(
-                    value = state.otp,
-                    onValueChange = { onAction(RecoveryAction.OtpChanged(it)) },
-                    label = { Text(stringResource(Res.string.otp_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+fun PasswordRecoveryScreen(state: PasswordRecoveryState, onAction: (RecoveryAction) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxSize().premiumBackground().padding(24.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ScreenHeader(title = "", onBack = onBack, modifier = Modifier.align(Alignment.Start))
+            Spacer(Modifier.height(16.dp))
+            
+            // App Logo
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .background(Color(0xFF0F2C59), RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "T",
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.ExtraBold
                 )
-                TextButton(onClick = { onAction(RecoveryAction.Resend) }, enabled = state.canResend, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.secondsRemaining > 0) stringResource(Res.string.resend_countdown, formatRecoveryTime(state.secondsRemaining)) else stringResource(Res.string.resend_label))
+            }
+            
+            Spacer(Modifier.height(28.dp))
+            
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = state.heading(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = state.supporting(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
+                    )
+                    when (state.step) {
+                        RecoveryStep.PHONE -> TarmoqdaTextField(
+                            value = state.localPhone,
+                            onValueChange = { onAction(RecoveryAction.PhoneChanged(it)) },
+                            leadingIcon = { Text("+998 ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+                            label = stringResource(Res.string.phone_label),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        RecoveryStep.OTP -> {
+                            TarmoqdaTextField(
+                                value = state.otp,
+                                onValueChange = { onAction(RecoveryAction.OtpChanged(it)) },
+                                label = stringResource(Res.string.otp_label),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            TextButton(onClick = { onAction(RecoveryAction.Resend) }, enabled = state.canResend, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (state.secondsRemaining > 0) stringResource(Res.string.resend_countdown, formatRecoveryTime(state.secondsRemaining)) else stringResource(Res.string.resend_label))
+                            }
+                        }
+                        RecoveryStep.PASSWORD -> {
+                            RecoveryPasswordField(state.password, { onAction(RecoveryAction.PasswordChanged(it)) }, Res.string.new_password)
+                            RecoveryPasswordField(state.confirmPassword, { onAction(RecoveryAction.ConfirmPasswordChanged(it)) }, Res.string.confirm_password)
+                        }
+                    }
+                    state.error?.let { Text(it.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp)) }
                 }
             }
-            RecoveryStep.PASSWORD -> {
-                RecoveryPasswordField(state.password, { onAction(RecoveryAction.PasswordChanged(it)) }, Res.string.new_password)
-                RecoveryPasswordField(state.confirmPassword, { onAction(RecoveryAction.ConfirmPasswordChanged(it)) }, Res.string.confirm_password)
-            }
+            Spacer(Modifier.height(100.dp))
         }
-        state.error?.let { Text(it.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp)) }
-        Button(onClick = { onAction(RecoveryAction.Continue) }, enabled = !state.isSubmitting, modifier = Modifier.fillMaxWidth().height(52.dp).padding(top = 16.dp)) {
-            Text(if (state.step == RecoveryStep.PASSWORD) stringResource(Res.string.reset_password) else stringResource(Res.string.continue_label))
-        }
+        
+        TarmoqdaButton(
+            text = if (state.step == RecoveryStep.PASSWORD) stringResource(Res.string.reset_password) else stringResource(Res.string.continue_label),
+            onClick = { onAction(RecoveryAction.Continue) },
+            enabled = !state.isSubmitting,
+            loading = state.isSubmitting,
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+        )
     }
 }
 
-@Composable private fun RecoveryPasswordField(value: String, onChange: (String) -> Unit, label: org.jetbrains.compose.resources.StringResource) {
-    OutlinedTextField(value, onChange, label = { Text(stringResource(label)) }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+
+
+@Composable
+private fun RecoveryPasswordField(value: String, onChange: (String) -> Unit, label: org.jetbrains.compose.resources.StringResource) {
+    TarmoqdaTextField(value, onChange, label = stringResource(label), visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
 }
+
 @Composable private fun PasswordRecoveryState.heading() = stringResource(when (step) { RecoveryStep.PHONE -> Res.string.recovery_phone_heading; RecoveryStep.OTP -> Res.string.recovery_otp_heading; RecoveryStep.PASSWORD -> Res.string.recovery_password_heading })
 @Composable private fun PasswordRecoveryState.supporting() = stringResource(when (step) { RecoveryStep.PHONE -> Res.string.recovery_phone_supporting; RecoveryStep.OTP -> Res.string.recovery_otp_supporting; RecoveryStep.PASSWORD -> Res.string.recovery_password_supporting })
 private fun formatRecoveryTime(seconds: Int) = "${(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}"

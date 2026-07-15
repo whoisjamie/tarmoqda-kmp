@@ -204,7 +204,7 @@ fun App(
                         if (event == RecoveryEvent.Completed) navController.popBackStack(LoginRoute, inclusive = false)
                     }
                 }
-                PasswordRecoveryScreen(state, viewModel::onAction)
+                PasswordRecoveryScreen(state, viewModel::onAction, onBack = { navController.popBackStack() })
             }
             composable<PhoneEntryRoute> {
                 val viewModel = viewModel { PhoneEntryViewModel(repository) }
@@ -214,7 +214,7 @@ fun App(
                         if (event is PhoneEntryEvent.OtpRequested) navController.navigate(OtpRoute(event.phone))
                     }
                 }
-                PhoneEntryScreen(state, viewModel::onAction)
+                PhoneEntryScreen(state, viewModel::onAction, onBack = { navController.popBackStack() })
             }
             composable<OtpRoute> { entry ->
                 val route = entry.toRoute<OtpRoute>()
@@ -225,7 +225,7 @@ fun App(
                         if (event is OtpEvent.Verified) navController.navigate(RegisterRoute(event.phone))
                     }
                 }
-                OtpScreen(route.phone, state, viewModel::onAction)
+                OtpScreen(route.phone, state, viewModel::onAction, onBack = { navController.popBackStack() })
             }
             composable<RegisterRoute> { entry ->
                 val route = entry.toRoute<RegisterRoute>()
@@ -241,7 +241,7 @@ fun App(
                         }
                     }
                 }
-                CreateAccountScreen(state, viewModel::onAction)
+                CreateAccountScreen(state, viewModel::onAction, onBack = { navController.popBackStack() })
             }
             composable<HomeRoute> {
                 val viewModel = viewModel { JobSearchViewModel(jobsRepository) { navController.navigate(JobDetailRoute(it)) } }

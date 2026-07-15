@@ -13,12 +13,14 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
 import uz.tarmoqda.core.designsystem.ScreenHeader
+import uz.tarmoqda.core.designsystem.TarmoqdaButton
+import uz.tarmoqda.core.designsystem.TarmoqdaCard
 import uz.tarmoqda.core.platform.CalendarEvent
 import uz.tarmoqda.feature.interviews.domain.*
 import uz.tarmoqda.feature.interviews.resources.Res
 import uz.tarmoqda.feature.interviews.resources.*
 
-@Composable fun InterviewsScreen(state: InterviewsState, nowEpochMillis: Long, onBack: () -> Unit, onRetry: () -> Unit, onOpen: (String) -> Unit) { val grouped = state.items.groupBy { it.bucket(nowEpochMillis) }; Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { ScreenHeader(stringResource(Res.string.interviews_title), onBack); CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.interviews_cached_stale else Res.string.interviews_cached)); ListStatus(loading = state.loading, errorMessage = state.error?.let { stringResource(Res.string.interviews_error) }, retryLabel = stringResource(Res.string.interviews_retry), onRetry = onRetry, emptyMessage = if (state.items.isEmpty()) stringResource(Res.string.interviews_empty) else null); LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { listOf(InterviewBucket.UPCOMING, InterviewBucket.PAST, InterviewBucket.CANCELLED).forEach { bucket -> grouped[bucket]?.takeIf(List<Interview>::isNotEmpty)?.let { entries -> item(key = "header-$bucket") { Text(bucket.label(), style = MaterialTheme.typography.titleLarge) }; items(entries, key = Interview::id) { interview -> Card(Modifier.fillMaxWidth().clickable { onOpen(interview.id) }) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(interview.title, style = MaterialTheme.typography.titleMedium); Text(interview.company?.name.orEmpty()); Text(interview.localDateTime()); Text(interview.type.label(), color = MaterialTheme.colorScheme.primary) } } } } } } } }
+@Composable fun InterviewsScreen(state: InterviewsState, nowEpochMillis: Long, onBack: () -> Unit, onRetry: () -> Unit, onOpen: (String) -> Unit) { val grouped = state.items.groupBy { it.bucket(nowEpochMillis) }; Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { ScreenHeader(stringResource(Res.string.interviews_title), onBack); CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.interviews_cached_stale else Res.string.interviews_cached)); ListStatus(loading = state.loading, errorMessage = state.error?.let { stringResource(Res.string.interviews_error) }, retryLabel = stringResource(Res.string.interviews_retry), onRetry = onRetry, emptyMessage = if (state.items.isEmpty()) stringResource(Res.string.interviews_empty) else null); LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { listOf(InterviewBucket.UPCOMING, InterviewBucket.PAST, InterviewBucket.CANCELLED).forEach { bucket -> grouped[bucket]?.takeIf(List<Interview>::isNotEmpty)?.let { entries -> item(key = "header-$bucket") { Text(bucket.label(), style = MaterialTheme.typography.titleLarge) }; items(entries, key = Interview::id) { interview -> TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpen(interview.id) }) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(interview.title, style = MaterialTheme.typography.titleMedium); Text(interview.company?.name.orEmpty()); Text(interview.localDateTime()); Text(interview.type.label(), color = MaterialTheme.colorScheme.primary) } } } } } } } }
 
 @Composable
 fun InterviewDetailScreen(
@@ -60,19 +62,18 @@ fun InterviewDetailScreen(
         interview.location?.takeIf(String::isNotBlank)?.let { Text(it) }
         if (interview.status != InterviewStatus.CANCELLED && interview.bucket(nowEpochMillis) != InterviewBucket.PAST) {
             interview.safeWebLink?.let {
-                Button({ onJoin(it) }, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.interview_join)) }
+                TarmoqdaButton(text = stringResource(Res.string.interview_join), onClick = { onJoin(it) }, modifier = Modifier.fillMaxWidth())
             }
             interview.safePhone?.let {
-                OutlinedButton({ onCall(it) }, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.interview_call)) }
+                TarmoqdaButton(text = stringResource(Res.string.interview_call), onClick = { onCall(it) }, secondary = true, modifier = Modifier.fillMaxWidth())
             }
             interview.safeAddress?.let {
-                OutlinedButton({ onDirections(it) }, Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.interview_directions))
-                }
+                TarmoqdaButton(text = stringResource(Res.string.interview_directions), onClick = { onDirections(it) }, secondary = true, modifier = Modifier.fillMaxWidth())
             }
             if (canAddCalendar) {
-                OutlinedButton(
-                    {
+                TarmoqdaButton(
+                    text = stringResource(Res.string.interview_calendar),
+                    onClick = {
                         onCalendar(
                             CalendarEvent(
                                 interview.title,
@@ -82,10 +83,9 @@ fun InterviewDetailScreen(
                             ),
                         )
                     },
-                    Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(Res.string.interview_calendar))
-                }
+                    secondary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         if (
@@ -97,6 +97,7 @@ fun InterviewDetailScreen(
         }
     }
 }
+
 
 @Composable private fun InterviewBucket.label() = stringResource(when (this) { InterviewBucket.UPCOMING -> Res.string.interviews_upcoming; InterviewBucket.PAST -> Res.string.interviews_past; InterviewBucket.CANCELLED -> Res.string.interviews_cancelled })
 @Composable private fun InterviewType.label() = stringResource(when (this) { InterviewType.PHONE -> Res.string.interview_phone; InterviewType.VIDEO -> Res.string.interview_video; InterviewType.IN_PERSON -> Res.string.interview_in_person; InterviewType.UNKNOWN -> Res.string.interview_type_unknown })

@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,6 +18,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.TarmoqdaButton
+import uz.tarmoqda.core.designsystem.TarmoqdaTextField
+import uz.tarmoqda.core.designsystem.premiumBackground
 import uz.tarmoqda.feature.auth.resources.Res
 import uz.tarmoqda.feature.auth.resources.create_account
 import uz.tarmoqda.feature.auth.resources.forgot_password
@@ -39,29 +40,30 @@ import uz.tarmoqda.feature.auth.resources.sign_in
 @Composable
 fun LoginScreen(state: LoginState, onAction: (LoginAction) -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+        modifier = modifier.fillMaxSize().premiumBackground().padding(horizontal = 24.dp, vertical = 48.dp),
         verticalArrangement = Arrangement.Center,
     ) {
+
         Text(stringResource(Res.string.login_heading), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(stringResource(Res.string.login_supporting), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(28.dp))
-        OutlinedTextField(
+        TarmoqdaTextField(
             value = state.phone,
             onValueChange = { onAction(LoginAction.PhoneChanged(it)) },
-            label = { Text(stringResource(Res.string.phone_label)) },
+            label = stringResource(Res.string.phone_label),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             isError = state.phoneError != null,
-            supportingText = state.phoneError?.let { { Text(it.message()) } },
+            supportingText = state.phoneError?.message(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        TarmoqdaTextField(
             value = state.password,
             onValueChange = { onAction(LoginAction.PasswordChanged(it)) },
-            label = { Text(stringResource(Res.string.password_label)) },
+            label = stringResource(Res.string.password_label),
             visualTransformation = PasswordVisualTransformation(),
             isError = state.passwordError != null,
-            supportingText = state.passwordError?.let { { Text(it.message()) } },
+            supportingText = state.passwordError?.message(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
@@ -69,11 +71,13 @@ fun LoginScreen(state: LoginState, onAction: (LoginAction) -> Unit, modifier: Mo
         state.submissionError?.let {
             Text(it.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
         }
-        Button(
+        TarmoqdaButton(
+            text = stringResource(Res.string.sign_in),
             onClick = { onAction(LoginAction.Submit) },
             enabled = !state.isSubmitting,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(stringResource(Res.string.sign_in)) }
+            loading = state.isSubmitting,
+            modifier = Modifier.fillMaxWidth(),
+        )
         TextButton(onClick = { onAction(LoginAction.Register) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(Res.string.create_account))
         }
