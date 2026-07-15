@@ -1,14 +1,9 @@
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
-    alias(libs.plugins.compose.multiplatform)
-    alias(libs.plugins.compose.compiler)
+    id("uz.tarmoqda.multiplatform.library")
+    id("uz.tarmoqda.compose.library")
 }
 
 kotlin {
-    androidTarget()
-    iosArm64()
-    iosSimulatorArm64()
     sourceSets.commonMain.dependencies {
         implementation(project(":core:common"))
         implementation(project(":core:designsystem"))
@@ -28,5 +23,5 @@ kotlin {
     }
 }
 
-android { namespace = "uz.tarmoqda.feature.profile.presentation"; compileSdk = 36; defaultConfig { minSdk = 24 } }
+android { namespace = "uz.tarmoqda.feature.profile.presentation" }
 compose.resources { packageOfResClass = "uz.tarmoqda.feature.profile.resources" }

@@ -1,15 +1,10 @@
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.androidx.room)
+    id("uz.tarmoqda.multiplatform.library")
+    id("uz.tarmoqda.room.library")
 }
 
 kotlin {
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
-    androidTarget()
-    iosArm64()
-    iosSimulatorArm64()
     sourceSets {
         commonMain.dependencies {
             api(libs.androidx.room.runtime)
@@ -19,12 +14,5 @@ kotlin {
     }
 }
 
-dependencies {
-    add("kspAndroid", libs.androidx.room.compiler)
-    add("kspIosArm64", libs.androidx.room.compiler)
-    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
-}
+android { namespace = "uz.tarmoqda.core.database" }
 
-room { schemaDirectory("$projectDir/schemas") }
-
-android { namespace = "uz.tarmoqda.core.database"; compileSdk = 36; defaultConfig { minSdk = 24 } }

@@ -1,4 +1,7 @@
-plugins { alias(libs.plugins.kotlin.multiplatform); alias(libs.plugins.android.library); alias(libs.plugins.compose.multiplatform); alias(libs.plugins.compose.compiler) }
-kotlin { androidTarget(); iosArm64(); iosSimulatorArm64(); sourceSets.commonMain.dependencies { implementation(project(":core:common")); implementation(project(":core:designsystem")); implementation(project(":core:platform")); implementation(project(":feature:interviews:domain")); implementation(libs.compose.runtime); implementation(libs.compose.foundation); implementation(libs.compose.material3); implementation(libs.compose.resources); implementation(libs.lifecycle.viewmodel); implementation(libs.lifecycle.runtime.compose); implementation(libs.kotlinx.datetime) }; sourceSets.commonTest.dependencies { implementation(libs.kotlin.test); implementation(libs.kotlinx.coroutines.test) } }
-android { namespace = "uz.tarmoqda.feature.interviews.presentation"; compileSdk = 36; defaultConfig { minSdk = 24 } }
+plugins {
+    id("uz.tarmoqda.multiplatform.library")
+    id("uz.tarmoqda.compose.library")
+}
+kotlin { sourceSets.commonMain.dependencies { implementation(project(":core:common")); implementation(project(":core:designsystem")); implementation(project(":core:platform")); implementation(project(":feature:interviews:domain")); implementation(libs.compose.runtime); implementation(libs.compose.foundation); implementation(libs.compose.material3); implementation(libs.compose.resources); implementation(libs.lifecycle.viewmodel); implementation(libs.lifecycle.runtime.compose); implementation(libs.kotlinx.datetime) }; sourceSets.commonTest.dependencies { implementation(libs.kotlin.test); implementation(libs.kotlinx.coroutines.test) } }
+android { namespace = "uz.tarmoqda.feature.interviews.presentation" }
 compose.resources { packageOfResClass = "uz.tarmoqda.feature.interviews.resources" }
