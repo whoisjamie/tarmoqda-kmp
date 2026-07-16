@@ -64,13 +64,108 @@ class KtorNotificationsRepository(private val client: HttpClient, private val js
     private suspend fun <T> request(block: suspend () -> Result<T, DataError.Network>) = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (_: HttpRequestTimeoutException) { Result.Failure(DataError.Network.TIMEOUT) } catch (_: IOException) { Result.Failure(DataError.Network.OFFLINE) } catch (_: kotlinx.serialization.SerializationException) { Result.Failure(DataError.Network.SERIALIZATION) } catch (_: Throwable) { Result.Failure(DataError.Network.UNKNOWN) }
 }
 
-class OfflineNotificationsRepository(private val remote: NotificationsRepository, private val dao: CachedNotificationsDao, private val now: () -> Long, private val json: Json = Json { ignoreUnknownKeys = true }, private val freshForMillis: Long = 300_000L) : NotificationsRepository {
+class OfflineNotificationsRepository(
+    private val remote: NotificationsRepository,
+    private val dao: CachedNotificationsDao,
+    private val pendingDao: PendingMutationDao,
+    private val syncManager: OfflineSyncManager,
+    private val now: () -> Long,
+    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val freshForMillis: Long = 300_000L
+) : NotificationsRepository {
+
+    init {
+        syncManager.registerDelegate(object : OfflineSyncDelegate {
+            override val type = "NOTIFICATION_MARK_READ"
+            override suspend fun execute(accountId: String, targetId: String): Result<Unit, DataError.Network> {
+                val ids = targetId.split(",")
+                return remote.markRead(accountId, ids)
+            }
+        })
+        syncManager.registerDelegate(object : OfflineSyncDelegate {
+            override val type = "NOTIFICATION_DELETE"
+            override suspend fun execute(accountId: String, targetId: String): Result<Unit, DataError.Network> {
+                return remote.delete(accountId, targetId)
+            }
+        })
+    }
+
     override suspend fun list(accountId: String, unreadOnly: Boolean, page: Int, limit: Int): Result<NotificationPage, DataError.Network> = when (val result = remote.list(accountId, unreadOnly, page, limit)) {
         is Result.Success -> { dao.upsert(CachedNotificationPageEntity(accountId, unreadOnly, page, json.encodeToString(result.data.cached()), now())); result }
         is Result.Failure -> if (result.error.allowsCache()) dao.page(accountId, unreadOnly, page)?.let { entity -> runCatching { json.decodeFromString<CachedPage>(entity.payload).domain(entity.updatedAtEpochMillis, now() - entity.updatedAtEpochMillis > freshForMillis) }.getOrNull()?.let { Result.Success(it) } } ?: result else result
     }
-    override suspend fun markRead(accountId: String, ids: List<String>) = remote.markRead(accountId, ids).also { if (it is Result.Success) dao.clear(accountId) }
-    override suspend fun delete(accountId: String, id: String) = remote.delete(accountId, id).also { if (it is Result.Success) dao.clear(accountId) }
+
+    override suspend fun markRead(accountId: String, ids: List<String>): Result<Unit, DataError.Network> {
+        pendingDao.insert(
+            PendingMutationEntity(
+                accountId = accountId,
+                type = "NOTIFICATION_MARK_READ",
+                targetId = ids.joinToString(","),
+                createdAtEpochMillis = now()
+            )
+        )
+        optimisticMarkRead(accountId, ids)
+        syncManager.triggerSync()
+        return Result.Success(Unit)
+    }
+
+    override suspend fun delete(accountId: String, id: String): Result<Unit, DataError.Network> {
+        pendingDao.insert(
+            PendingMutationEntity(
+                accountId = accountId,
+                type = "NOTIFICATION_DELETE",
+                targetId = id,
+                createdAtEpochMillis = now()
+            )
+        )
+        optimisticDelete(accountId, id)
+        syncManager.triggerSync()
+        return Result.Success(Unit)
+    }
+
+    private suspend fun optimisticMarkRead(accountId: String, ids: List<String>) {
+        val pages = dao.allPages(accountId)
+        for (pageEntity in pages) {
+            val cachedPage = runCatching { json.decodeFromString<CachedPage>(pageEntity.payload) }.getOrNull() ?: continue
+            var modified = false
+            val updatedItems = cachedPage.items.map { item ->
+                if (item.id in ids && !item.read) {
+                    modified = true
+                    item.copy(read = true)
+                } else {
+                    item
+                }
+            }
+            if (modified) {
+                val finalItems = if (pageEntity.unreadOnly) {
+                    updatedItems.filter { !it.read }
+                } else {
+                    updatedItems
+                }
+                val newPage = cachedPage.copy(
+                    items = finalItems,
+                    total = if (pageEntity.unreadOnly) (cachedPage.total - ids.size).coerceAtLeast(0) else cachedPage.total
+                )
+                dao.upsert(pageEntity.copy(payload = json.encodeToString(newPage), updatedAtEpochMillis = now()))
+            }
+        }
+    }
+
+    private suspend fun optimisticDelete(accountId: String, id: String) {
+        val pages = dao.allPages(accountId)
+        for (pageEntity in pages) {
+            val cachedPage = runCatching { json.decodeFromString<CachedPage>(pageEntity.payload) }.getOrNull() ?: continue
+            val hasItem = cachedPage.items.any { it.id == id }
+            if (hasItem) {
+                val updatedItems = cachedPage.items.filter { it.id != id }
+                val newPage = cachedPage.copy(
+                    items = updatedItems,
+                    total = (cachedPage.total - 1).coerceAtLeast(0)
+                )
+                dao.upsert(pageEntity.copy(payload = json.encodeToString(newPage), updatedAtEpochMillis = now()))
+            }
+        }
+    }
 }
 
 private fun JsonElement.unwrap() = if (this is JsonObject && this["data"] != null) getValue("data") else this

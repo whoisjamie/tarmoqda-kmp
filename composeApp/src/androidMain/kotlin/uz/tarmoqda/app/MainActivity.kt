@@ -26,6 +26,7 @@ import uz.tarmoqda.feature.messaging.data.KtorMessagingRepository
 import uz.tarmoqda.feature.messaging.data.OfflineMessagingRepository
 import uz.tarmoqda.core.platform.AndroidExternalActions
 import uz.tarmoqda.feature.settings.domain.AppMetadata
+import uz.tarmoqda.core.database.OfflineSyncManager
 
 class MainActivity : ComponentActivity() {
     private val deepLinkDispatcher = DeepLinkDispatcher()
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
         val storage = AndroidKeystoreSessionStorage(applicationContext)
         val invalidationBus = SessionInvalidationBus()
         val database = AndroidDatabaseFactory(applicationContext).create()
+        val syncManager = OfflineSyncManager(database)
         val environment = ApiEnvironment.fromBuildValue(BuildConfig.API_ENVIRONMENT)
         val client = platformHttpClient(environment, storage, invalidationBus)
         val repository = SecureAuthRepository(
@@ -52,13 +54,34 @@ class MainActivity : ComponentActivity() {
                 repository = repository,
                 invalidationBus = invalidationBus,
                 deepLinkDispatcher = deepLinkDispatcher,
-                clearUserData = { database.cachedResumeDao().clearAll(); database.cachedJobsDao().clearAllUserPages(); database.cachedApplicationsDao().clearAllPages(); database.cachedApplicationsDao().clearAllDetails(); database.cachedInterviewsDao().clearAll(); database.cachedNotificationsDao().clearAll(); database.cachedConversationsDao().clearAll() },
+                clearUserData = { 
+                    database.cachedResumeDao().clearAll()
+                    database.cachedJobsDao().clearAllUserPages()
+                    database.cachedApplicationsDao().clearAllPages()
+                    database.cachedApplicationsDao().clearAllDetails()
+                    database.cachedInterviewsDao().clearAll()
+                    database.cachedNotificationsDao().clearAll()
+                    database.cachedConversationsDao().clearAll()
+                    database.pendingMutationDao().clearAll()
+                },
                 profileRepository = profileRepository,
                 jobsRepository = OfflineJobsRepository(KtorJobsRepository(client), database.cachedJobsDao(), System::currentTimeMillis),
                 applicationsRepository = OfflineApplicationsRepository(KtorApplicationsRepository(client), database.cachedApplicationsDao(), System::currentTimeMillis),
                 interviewsRepository = OfflineInterviewsRepository(KtorInterviewsRepository(client), database.cachedInterviewsDao(), System::currentTimeMillis),
-                notificationsRepository = OfflineNotificationsRepository(KtorNotificationsRepository(client), database.cachedNotificationsDao(), System::currentTimeMillis),
-                messagingRepository = OfflineMessagingRepository(KtorMessagingRepository(client), database.cachedConversationsDao(), System::currentTimeMillis),
+                notificationsRepository = OfflineNotificationsRepository(
+                    remote = KtorNotificationsRepository(client),
+                    dao = database.cachedNotificationsDao(),
+                    pendingDao = database.pendingMutationDao(),
+                    syncManager = syncManager,
+                    now = System::currentTimeMillis
+                ),
+                messagingRepository = OfflineMessagingRepository(
+                    remote = KtorMessagingRepository(client),
+                    dao = database.cachedConversationsDao(),
+                    pendingDao = database.pendingMutationDao(),
+                    syncManager = syncManager,
+                    now = System::currentTimeMillis
+                ),
                 externalActions = AndroidExternalActions(applicationContext),
                 appMetadata = AppMetadata(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString(), "Android", environment.name),
                 nowEpochMillis = System::currentTimeMillis,

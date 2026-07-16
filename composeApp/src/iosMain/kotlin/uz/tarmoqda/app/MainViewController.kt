@@ -23,6 +23,7 @@ import uz.tarmoqda.feature.messaging.data.KtorMessagingRepository
 import uz.tarmoqda.feature.messaging.data.OfflineMessagingRepository
 import uz.tarmoqda.core.platform.IosExternalActions
 import uz.tarmoqda.feature.settings.domain.AppMetadata
+import uz.tarmoqda.core.database.OfflineSyncManager
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
@@ -41,6 +42,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
     val storage = IosKeychainSessionStorage()
     val invalidationBus = SessionInvalidationBus()
     val database = IosDatabaseFactory().create()
+    val syncManager = OfflineSyncManager(database)
     val bundle = NSBundle.mainBundle
     val environment = ApiEnvironment.fromBuildValue(bundle.objectForInfoDictionaryKey("TarmoqdaApiEnvironment") as? String)
     val version = bundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "Unknown"
@@ -60,13 +62,34 @@ fun MainViewController(): platform.UIKit.UIViewController {
             repository = repository,
             invalidationBus = invalidationBus,
             deepLinkDispatcher = deepLinkDispatcher,
-            clearUserData = { database.cachedResumeDao().clearAll(); database.cachedJobsDao().clearAllUserPages(); database.cachedApplicationsDao().clearAllPages(); database.cachedApplicationsDao().clearAllDetails(); database.cachedInterviewsDao().clearAll(); database.cachedNotificationsDao().clearAll(); database.cachedConversationsDao().clearAll() },
+            clearUserData = { 
+                database.cachedResumeDao().clearAll()
+                database.cachedJobsDao().clearAllUserPages()
+                database.cachedApplicationsDao().clearAllPages()
+                database.cachedApplicationsDao().clearAllDetails()
+                database.cachedInterviewsDao().clearAll()
+                database.cachedNotificationsDao().clearAll()
+                database.cachedConversationsDao().clearAll()
+                database.pendingMutationDao().clearAll()
+            },
             profileRepository = profileRepository,
             jobsRepository = OfflineJobsRepository(KtorJobsRepository(client), database.cachedJobsDao(), ::currentEpochMillis),
             applicationsRepository = OfflineApplicationsRepository(KtorApplicationsRepository(client), database.cachedApplicationsDao(), ::currentEpochMillis),
             interviewsRepository = OfflineInterviewsRepository(KtorInterviewsRepository(client), database.cachedInterviewsDao(), ::currentEpochMillis),
-            notificationsRepository = OfflineNotificationsRepository(KtorNotificationsRepository(client), database.cachedNotificationsDao(), ::currentEpochMillis),
-            messagingRepository = OfflineMessagingRepository(KtorMessagingRepository(client), database.cachedConversationsDao(), ::currentEpochMillis),
+            notificationsRepository = OfflineNotificationsRepository(
+                remote = KtorNotificationsRepository(client),
+                dao = database.cachedNotificationsDao(),
+                pendingDao = database.pendingMutationDao(),
+                syncManager = syncManager,
+                now = ::currentEpochMillis
+            ),
+            messagingRepository = OfflineMessagingRepository(
+                remote = KtorMessagingRepository(client),
+                dao = database.cachedConversationsDao(),
+                pendingDao = database.pendingMutationDao(),
+                syncManager = syncManager,
+                now = ::currentEpochMillis
+            ),
             externalActions = IosExternalActions(),
             appMetadata = AppMetadata(version, build, "iOS", environment.name),
             nowEpochMillis = ::currentEpochMillis,

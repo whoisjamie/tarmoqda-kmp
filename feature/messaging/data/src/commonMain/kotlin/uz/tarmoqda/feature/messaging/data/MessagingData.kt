@@ -50,11 +50,59 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
     private suspend fun <T> request(block: suspend () -> Result<T, DataError.Network>) = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (_: HttpRequestTimeoutException) { Result.Failure(DataError.Network.TIMEOUT) } catch (_: IOException) { Result.Failure(DataError.Network.OFFLINE) } catch (_: kotlinx.serialization.SerializationException) { Result.Failure(DataError.Network.SERIALIZATION) } catch (_: Throwable) { Result.Failure(DataError.Network.UNKNOWN) }
 }
 
-class OfflineMessagingRepository(private val remote: MessagingRepository, private val dao: CachedConversationsDao, private val now: () -> Long, private val json: Json = Json { ignoreUnknownKeys = true }, private val freshForMillis: Long = 300_000L) : MessagingRepository {
+class OfflineMessagingRepository(
+    private val remote: MessagingRepository, 
+    private val dao: CachedConversationsDao, 
+    private val pendingDao: PendingMutationDao,
+    private val syncManager: OfflineSyncManager,
+    private val now: () -> Long, 
+    private val json: Json = Json { ignoreUnknownKeys = true }, 
+    private val freshForMillis: Long = 300_000L
+) : MessagingRepository {
+
+    init {
+        syncManager.registerDelegate(object : OfflineSyncDelegate {
+            override val type = "CONVERSATION_TOGGLE_ARCHIVE"
+            override suspend fun execute(accountId: String, targetId: String): Result<Unit, DataError.Network> {
+                return remote.toggleArchive(accountId, targetId)
+            }
+        })
+    }
+
     override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = when (val result = remote.conversations(accountId)) { is Result.Success -> { dao.upsert(CachedConversationsEntity(accountId, json.encodeToString(result.data.items.map(Conversation::cached)), now())); result }; is Result.Failure -> if (result.error.allowsCache()) dao.get(accountId)?.let { row -> runCatching { json.decodeFromString<List<CachedConversation>>(row.payload).map(CachedConversation::domain) }.getOrNull()?.let { Result.Success(ConversationSnapshot(it, true, row.updatedAtEpochMillis, now() - row.updatedAtEpochMillis > freshForMillis)) } } ?: result else result }
     override suspend fun send(accountId: String, conversationId: String, text: String) = remote.send(accountId, conversationId, text).also { if (it is Result.Success) dao.clear(accountId) }
     override suspend fun markRead(accountId: String, conversationId: String) = remote.markRead(accountId, conversationId).also { if (it is Result.Success) dao.clear(accountId) }
-    override suspend fun toggleArchive(accountId: String, conversationId: String) = remote.toggleArchive(accountId, conversationId).also { if (it is Result.Success) dao.clear(accountId) }
+
+    override suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network> {
+        pendingDao.insert(
+            PendingMutationEntity(
+                accountId = accountId,
+                type = "CONVERSATION_TOGGLE_ARCHIVE",
+                targetId = conversationId,
+                createdAtEpochMillis = now()
+            )
+        )
+        optimisticToggleArchive(accountId, conversationId)
+        syncManager.triggerSync()
+        return Result.Success(Unit)
+    }
+
+    private suspend fun optimisticToggleArchive(accountId: String, conversationId: String) {
+        val row = dao.get(accountId) ?: return
+        val list = runCatching { json.decodeFromString<List<CachedConversation>>(row.payload) }.getOrNull() ?: return
+        var modified = false
+        val updated = list.map { conv ->
+            if (conv.id == conversationId) {
+                modified = true
+                conv.copy(archived = !conv.archived)
+            } else {
+                conv
+            }
+        }
+        if (modified) {
+            dao.upsert(row.copy(payload = json.encodeToString(updated), updatedAtEpochMillis = now()))
+        }
+    }
 }
 
 private fun JsonElement.unwrap() = if (this is JsonObject && this["data"] != null) getValue("data") else this

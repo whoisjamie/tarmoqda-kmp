@@ -99,6 +99,15 @@ data class CachedConversationsEntity(
     val updatedAtEpochMillis: Long,
 )
 
+@Entity(tableName = "pending_mutations")
+data class PendingMutationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val accountId: String,
+    val type: String,
+    val targetId: String,
+    val createdAtEpochMillis: Long,
+)
+
 // --- DAOs (Data Access Objects) ---
 
 @Dao
@@ -205,6 +214,9 @@ interface CachedInterviewsDao {
 
 @Dao 
 interface CachedNotificationsDao {
+    @Query("SELECT * FROM cached_notification_page WHERE accountId = :accountId")
+    suspend fun allPages(accountId: String): List<CachedNotificationPageEntity>
+
     @Query("SELECT * FROM cached_notification_page WHERE accountId = :accountId AND unreadOnly = :unreadOnly AND page = :page LIMIT 1") 
     suspend fun page(accountId: String, unreadOnly: Boolean, page: Int): CachedNotificationPageEntity?
     
@@ -233,6 +245,27 @@ interface CachedConversationsDao {
     suspend fun clearAll()
 }
 
+@Dao
+interface PendingMutationDao {
+    @Query("SELECT * FROM pending_mutations WHERE accountId = :accountId ORDER BY createdAtEpochMillis ASC")
+    suspend fun getPending(accountId: String): List<PendingMutationEntity>
+
+    @Query("SELECT * FROM pending_mutations ORDER BY createdAtEpochMillis ASC")
+    suspend fun getPendingAll(): List<PendingMutationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: PendingMutationEntity)
+
+    @Query("DELETE FROM pending_mutations WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM pending_mutations WHERE accountId = :accountId")
+    suspend fun clear(accountId: String)
+
+    @Query("DELETE FROM pending_mutations")
+    suspend fun clearAll()
+}
+
 /**
  * Main Room Database configuration class for the KMP application.
  * Manages caching tables and migrations.
@@ -248,9 +281,10 @@ interface CachedConversationsDao {
         CachedApplicationDetailEntity::class, 
         CachedInterviewsEntity::class, 
         CachedNotificationPageEntity::class, 
-        CachedConversationsEntity::class
+        CachedConversationsEntity::class,
+        PendingMutationEntity::class
     ], 
-    version = 7, 
+    version = 8, 
     exportSchema = true
 )
 @ConstructedBy(TarmoqdaDatabaseConstructor::class)
@@ -261,6 +295,7 @@ abstract class TarmoqdaDatabase : RoomDatabase() {
     abstract fun cachedInterviewsDao(): CachedInterviewsDao
     abstract fun cachedNotificationsDao(): CachedNotificationsDao
     abstract fun cachedConversationsDao(): CachedConversationsDao
+    abstract fun pendingMutationDao(): PendingMutationDao
 }
 
 // --- Database Schema Migrations ---
@@ -301,6 +336,12 @@ val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
 val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
     override fun migrate(connection: SQLiteConnection) { 
         connection.execSQL("CREATE TABLE IF NOT EXISTS cached_conversations (accountId TEXT NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId))") 
+    }
+}
+
+val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS pending_mutations (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, accountId TEXT NOT NULL, type TEXT NOT NULL, targetId TEXT NOT NULL, createdAtEpochMillis INTEGER NOT NULL)")
     }
 }
 
