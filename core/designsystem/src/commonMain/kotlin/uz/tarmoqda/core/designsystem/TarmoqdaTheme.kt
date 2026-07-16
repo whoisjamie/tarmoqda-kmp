@@ -15,8 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * CENTRALIZED DESIGN SYSTEM COLORS
- * Customize these color variables to test different styling setups.
+ * Centralized design system color palette tokens.
+ * Modify these constants to customize the app theme colors (e.g. primary blue emphasis).
  */
 object TarmoqdaColors {
     // Primary brand colors (Dark bluish emphasis)
@@ -66,7 +66,6 @@ private val DarkColors = darkColorScheme(
     outline = TarmoqdaColors.DarkBorder,
     error = TarmoqdaColors.Error,
 )
-
 
 private val TarmoqdaTypography = Typography(
     headlineLarge = TextStyle(
@@ -119,6 +118,9 @@ private val TarmoqdaShapes = Shapes(
     large = RoundedCornerShape(16.dp)
 )
 
+/**
+ * Global Compose Theme provider wrapping [MaterialTheme] with custom colors, shapes, and typography.
+ */
 @Composable
 fun TarmoqdaTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
@@ -128,4 +130,5 @@ fun TarmoqdaTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composab
         content = content
     )
 }
+
 

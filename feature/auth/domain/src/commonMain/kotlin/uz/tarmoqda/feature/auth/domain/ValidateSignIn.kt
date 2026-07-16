@@ -2,7 +2,21 @@ package uz.tarmoqda.feature.auth.domain
 
 import uz.tarmoqda.core.common.Result
 
+/**
+ * Pure validation use case for sign-in credentials.
+ *
+ * Rules:
+ * - Phone must contain exactly 12 digits starting with "998" (Uzbek country code).
+ * - Password must be at least 8 characters.
+ *
+ * Returns per-field errors keyed by field name ("phone", "password"), allowing
+ * the UI to display inline validation without a network round-trip.
+ */
 class ValidateSignIn {
+    /**
+     * Validate [credentials] and return [Result.Success] with the same credentials if valid,
+     * or [Result.Failure] with a field-error map if not.
+     */
     operator fun invoke(credentials: SignInCredentials): Result<SignInCredentials, AuthError.Validation> {
         val errors = buildMap {
             val digits = credentials.phone.filter(Char::isDigit)

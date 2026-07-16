@@ -25,12 +25,29 @@ import uz.tarmoqda.core.security.SessionInvalidationReason
 import uz.tarmoqda.core.security.SessionStorage
 import uz.tarmoqda.core.security.StoredSession
 
+/**
+ * Platform-specific factory function that constructs an instance of [HttpClient].
+ *
+ * Plugs in the appropriate native engine (OkHttp on Android, Darwin on iOS) and configures
+ * the common interceptors and plugins via [configureTarmoqda].
+ *
+ * @param environment The active target environment (dev, staging, production) config.
+ * @param sessionStorage Optional session storage engine to supply and refresh OAuth bearer credentials.
+ * @param invalidationBus Optional bus for broadcasting session expiry events.
+ */
 expect fun platformHttpClient(
     environment: ApiEnvironment = ApiEnvironment.Production,
     sessionStorage: SessionStorage? = null,
     invalidationBus: SessionInvalidationBus? = null,
 ): HttpClient
 
+/**
+ * Shared configuration applied to Ktor's [HttpClientConfig].
+ *
+ * Sets standard timeouts, JSON serialization policies, base URLs, and OAuth bearer token management.
+ * Leverages Ktor's Auth plugin to automatically attach bearer headers to eligible outgoing requests
+ * and transparently refresh expired tokens via the /refresh endpoint.
+ */
 fun io.ktor.client.HttpClientConfig<*>.configureTarmoqda(
     environment: ApiEnvironment,
     sessionStorage: SessionStorage? = null,
@@ -49,6 +66,8 @@ fun io.ktor.client.HttpClientConfig<*>.configureTarmoqda(
     install(ContentNegotiation) {
         json(Json { ignoreUnknownKeys = true; explicitNulls = false })
     }
+    
+    // Auth configuration (Token Refresh & Attachment)
     if (sessionStorage != null) install(Auth) {
         bearer {
             loadTokens {
@@ -56,11 +75,15 @@ fun io.ktor.client.HttpClientConfig<*>.configureTarmoqda(
             }
             refreshTokens {
                 val stored = sessionStorage.read() ?: return@refreshTokens null
+                
+                // Request a new access token using the stored refresh token
                 val response = client.post("refresh") {
                     markAsRefreshTokenRequest()
                     header(HttpHeaders.Authorization, "Bearer ${stored.refreshToken}")
                 }
+                
                 when {
+                    // Refresh token is no longer valid; force logout
                     response.status == HttpStatusCode.Unauthorized ||
                         response.status == HttpStatusCode.Forbidden ||
                         response.status == HttpStatusCode.NotFound -> {
@@ -68,14 +91,16 @@ fun io.ktor.client.HttpClientConfig<*>.configureTarmoqda(
                         invalidationBus?.notify(SessionInvalidationReason.REFRESH_REJECTED)
                         null
                     }
-                    response.status.value !in 200..299 -> null
+                    response.status.value !in 200..299 -> null // Temporary network or server error
                     else -> {
                         val tokens = response.readRefreshTokens(stored.refreshToken)
                         if (tokens == null) {
+                            // Invalid response payload from refresh endpoint
                             sessionStorage.clear()
                             invalidationBus?.notify(SessionInvalidationReason.REFRESH_MALFORMED)
                             null
                         } else {
+                            // Save rotated tokens and return to retry the original request
                             sessionStorage.write(StoredSession(tokens.accessToken, tokens.refreshToken ?: stored.refreshToken, stored.userId))
                             tokens
                         }
@@ -84,6 +109,7 @@ fun io.ktor.client.HttpClientConfig<*>.configureTarmoqda(
             }
             sendWithoutRequest { request ->
                 val path = request.url.toString().substringBefore('?')
+                // Exclude public endpoints from requiring active authorization headers
                 !path.contains("/open/") &&
                     !path.contains("/client/auth/") &&
                     !path.endsWith("/refresh") || path.endsWith("/client/auth/signout")
@@ -92,6 +118,10 @@ fun io.ktor.client.HttpClientConfig<*>.configureTarmoqda(
     }
 }
 
+/**
+ * Parses the refresh response payload and extracts new Access and Refresh tokens.
+ * Handles variations in API envelope structure.
+ */
 private suspend fun HttpResponse.readRefreshTokens(previousRefresh: String): BearerTokens? {
     val root = body<JsonElement>() as? JsonObject ?: return null
     val data = root["data"] as? JsonObject ?: root
@@ -101,6 +131,8 @@ private suspend fun HttpResponse.readRefreshTokens(previousRefresh: String): Bea
     return BearerTokens(access, refresh)
 }
 
+/** Helper extension to lookup case variations in JSON payloads. */
 private fun JsonObject.firstString(vararg keys: String): String? = keys.firstNotNullOfOrNull {
     this[it]?.jsonPrimitive?.content?.takeIf(String::isNotBlank)
 }
+

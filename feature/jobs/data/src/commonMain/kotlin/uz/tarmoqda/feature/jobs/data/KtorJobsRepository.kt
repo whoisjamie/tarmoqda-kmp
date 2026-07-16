@@ -22,6 +22,10 @@ import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.core.model.PageData
 import uz.tarmoqda.feature.jobs.domain.*
 
+// --- Remote DTO layer ---
+// These DTOs mirror the backend JSON shapes and are kept private to prevent
+// serialization details from leaking into the domain layer.
+
 @Serializable private data class Envelope(val data: JsonElement? = null)
 @Serializable private data class CompanyContactDto(val website: String? = null, val phone: String? = null, val telegram: String? = null, val instagram: String? = null)
 @Serializable private data class CompanyDto(@SerialName("_id") val id: String? = null, val name: String? = null, val logo: String? = null, val bg: String? = null, val bio: String? = null, val industry: Int? = null, val size: Int? = null, val address: String? = null, val tin: String? = null, val status: String? = null, val verified: Boolean? = null, val contact: CompanyContactDto? = null)
@@ -31,6 +35,22 @@ import uz.tarmoqda.feature.jobs.domain.*
 @Serializable private data class PaginationDto(val page: Int = 1, val limit: Int = 20, val total: Int = 0, val pages: Int? = null, val hasMore: Boolean? = null)
 @Serializable private data class JobPageDto(val jobs: List<JobDto> = emptyList(), val items: List<JobDto> = emptyList(), val pagination: PaginationDto? = null)
 
+/**
+ * Network-first implementation of [JobDiscoveryRepository] backed by Ktor HTTP client.
+ *
+ * Talks directly to the Tarmoqda REST API (both `/open/` public and `/client/`
+ * authenticated endpoints). Handles:
+ * - **Envelope unwrapping**: Backend wraps some responses in `{ "data": ... }`.
+ * - **Flexible list keys**: Jobs may arrive as `"jobs"` or `"items"` depending on endpoint.
+ * - **Deduplication**: Results are deduplicated by stable ID before returning.
+ * - **Error mapping**: HTTP status codes → typed [DataError.Network] variants.
+ * - **Input validation**: Path parameters are validated against injection before any network call.
+ *
+ * This class is stateless and safe to share across coroutine scopes.
+ *
+ * @param client Ktor [HttpClient] with bearer auth and content negotiation pre-configured.
+ * @param json JSON serializer instance; defaults to lenient (ignoreUnknownKeys).
+ */
 class KtorJobsRepository(private val client: HttpClient, private val json: Json = Json { ignoreUnknownKeys = true }) : JobDiscoveryRepository {
     override suspend fun search(filters: JobFilters, page: Int, limit: Int): Result<JobPage, DataError.Network> = request {
         if (page < 1 || limit !in 1..100) return@request Result.Failure(DataError.Network.BAD_REQUEST)
@@ -84,6 +104,11 @@ class KtorJobsRepository(private val client: HttpClient, private val json: Json 
             is Result.Failure -> jobs
         }
     }
+
+    /**
+     * Parses an [HttpResponse] body into a [JobPage], tolerating both
+     * array-of-jobs and object-with-pagination response shapes from the backend.
+     */
     private suspend fun HttpResponse.jobsPage(page: Int, limit: Int): Result<JobPage, DataError.Network> {
         val element = body<JsonElement>().unwrap()
         if (element !is JsonObject) {
@@ -98,10 +123,31 @@ class KtorJobsRepository(private val client: HttpClient, private val json: Json 
         val pages = meta.pages ?: if (meta.limit > 0) ((meta.total + meta.limit - 1) / meta.limit).coerceAtLeast(1) else 1
         return Result.Success(JobPage(PageData(jobs, meta.page, meta.limit, meta.total, pages, meta.hasMore ?: (meta.page < pages))))
     }
+
+    /**
+     * Wraps a suspending network [block] with structured exception handling.
+     *
+     * Catches known failure modes and maps them to typed [DataError.Network] values.
+     * [CancellationException] is always re-thrown to preserve structured concurrency.
+     */
     private suspend fun <T> request(block: suspend () -> Result<T, DataError.Network>) = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (_: HttpRequestTimeoutException) { Result.Failure(DataError.Network.TIMEOUT) } catch (_: IOException) { Result.Failure(DataError.Network.OFFLINE) } catch (_: kotlinx.serialization.SerializationException) { Result.Failure(DataError.Network.SERIALIZATION) } catch (_: Throwable) { Result.Failure(DataError.Network.UNKNOWN) }
+
+    /** Unwraps the backend's `{ "data": ... }` envelope if present. */
     private suspend fun JsonElement.unwrap(): JsonElement = if (this is JsonObject && this["data"] != null) getValue("data") else this
 }
+
+// --- Response and input helpers ---
+
+/** Maps HTTP status codes to typed [DataError.Network] variants. */
 private fun HttpResponse.error() = when (status.value) { 400 -> DataError.Network.BAD_REQUEST; 401 -> DataError.Network.UNAUTHORIZED; 403 -> DataError.Network.FORBIDDEN; 404 -> DataError.Network.NOT_FOUND; 409 -> DataError.Network.CONFLICT; 429 -> DataError.Network.RATE_LIMITED; in 500..599 -> DataError.Network.SERVER; else -> DataError.Network.UNKNOWN }
+
+/** Validates that a string is safe for use as a URL path segment (prevents path traversal). */
 private fun String.isSafeId() = length in 1..128 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
+
+// --- DTO → Domain mapping ---
+
+/** Maps a [JobDto] to a domain [Job], returning `null` if the DTO lacks a stable ID or title. */
 private fun JobDto.domain(): Job? { val stableId = id?.takeIf(String::isNotBlank) ?: return null; val stableTitle = title?.takeIf(String::isNotBlank) ?: return null; return Job(stableId, stableTitle, company?.id?.takeIf(String::isNotBlank)?.let { JobCompany(it, company.name.orEmpty(), company.logo, company.verified == true) }, location, type, experienceLevel, salary?.let { Salary(it.min, it.max, it.visible != false) }, region, field, createdAt, expiresAt, description, requirements, benefits, address, questions.orEmpty().mapNotNull { q -> q.question?.takeIf(String::isNotBlank)?.let { ScreeningQuestion(it, q.required == true, q.type) } }) }
+
+/** Maps a [CompanyDto] to a domain [Company], returning `null` if essential fields are missing. */
 private fun CompanyDto.domainCompany(): Company? = id?.takeIf(String::isNotBlank)?.let { stableId -> Company(stableId, name?.takeIf(String::isNotBlank) ?: return null, logo, bg, bio, industry, size, address, tin, verified == true || status == "verified", contact?.let { CompanyContact(it.website, it.phone, it.telegram, it.instagram) }) }

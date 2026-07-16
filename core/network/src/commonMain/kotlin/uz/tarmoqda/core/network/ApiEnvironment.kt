@@ -1,5 +1,18 @@
 package uz.tarmoqda.core.network
 
+/**
+ * Build-environment selector for the Tarmoqda backend API.
+ *
+ * Each variant carries its [baseUrl]. The companion [fromBuildValue] maps a
+ * platform-supplied build configuration string (Android `BuildConfig`, iOS `Info.plist`)
+ * to the appropriate variant. **Unknown or missing values always default to [Production]**
+ * (fail-closed), so release builds never accidentally hit a dev server.
+ *
+ * Feature and data modules must not select environments — selection belongs exclusively
+ * to the platform composition root.
+ *
+ * @property baseUrl root URL (including version path) for HTTP requests.
+ */
 enum class ApiEnvironment(val baseUrl: String) {
     Development("https://api.tarmoqda.uz/v1"),
     Staging("https://api.tarmoqda.uz/v1"),
@@ -15,4 +28,6 @@ enum class ApiEnvironment(val baseUrl: String) {
     }
 }
 
+/** Default connect / request / socket timeout applied to every Ktor HTTP client instance. */
 const val API_CONNECT_TIMEOUT_MILLIS = 30_000L
+

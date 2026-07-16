@@ -38,27 +38,49 @@ import platform.Security.kSecMatchLimitOne
 import platform.Security.kSecReturnData
 import platform.Security.kSecValueData
 
+/**
+ * iOS implementation of [SessionStorage] using the Apple Keychain Services API.
+ *
+ * This implementation accesses the iOS generic password database (`kSecClassGenericPassword`)
+ * to store individual properties (accessToken, refreshToken, and userId) under separate keychain items.
+ *
+ * Items are configured with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` to prevent iCloud backup/sync
+ * and ensure access is only granted when the device is unlocked.
+ */
 class IosKeychainSessionStorage(
     private val service: String = "uz.tarmoqda.tarmoqda.session",
 ) : SessionStorage {
+
+    /**
+     * Reads all credentials from the iOS Keychain.
+     */
     override suspend fun read(): StoredSession? {
         val access = readValue(ACCESS) ?: return null
         val refresh = readValue(REFRESH) ?: return null
         return StoredSession(access, refresh, readValue(USER_ID))
     }
 
+    /**
+     * Writes all credentials to the iOS Keychain.
+     */
     override suspend fun write(session: StoredSession) {
         writeValue(ACCESS, session.accessToken)
         writeValue(REFRESH, session.refreshToken)
         if (session.userId == null) deleteValue(USER_ID) else writeValue(USER_ID, session.userId)
     }
 
+    /**
+     * Clears all session keys from the iOS Keychain.
+     */
     override suspend fun clear() {
         deleteValue(ACCESS)
         deleteValue(REFRESH)
         deleteValue(USER_ID)
     }
 
+    /**
+     * Reads a generic password value from the Keychain matching [account].
+     */
     private fun readValue(account: String): String? = withQuery(account) { query ->
         CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue)
         CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitOne)
@@ -76,8 +98,11 @@ class IosKeychainSessionStorage(
         }
     }
 
+    /**
+     * Writes a generic password item to the Keychain with the specified [account] key.
+     */
     private fun writeValue(account: String, value: String) {
-        deleteValue(account)
+        deleteValue(account) // Ensure clean overwrite by deleting first
         withQuery(account) { query ->
             val bytes = value.encodeToByteArray()
             val data = bytes.usePinned {
@@ -93,10 +118,17 @@ class IosKeychainSessionStorage(
         }
     }
 
+    /**
+     * Deletes a generic password item associated with [account] from the Keychain.
+     */
     private fun deleteValue(account: String) {
         withQuery(account) { SecItemDelete(it) }
     }
 
+    /**
+     * Utility builder that constructs a baseline CFMutableDictionary query for a generic password item
+     * with the specified [account] attribute, and cleans up CF resources on completion.
+     */
     private inline fun <T> withQuery(account: String, block: (platform.CoreFoundation.CFMutableDictionaryRef) -> T): T {
         val query = CFDictionaryCreateMutable(kCFAllocatorDefault, 0, null, null)!!
         val serviceRef = CFStringCreateWithCString(kCFAllocatorDefault, service, kCFStringEncodingUTF8)!!
@@ -119,3 +151,4 @@ class IosKeychainSessionStorage(
         const val USER_ID = "user_id"
     }
 }
+

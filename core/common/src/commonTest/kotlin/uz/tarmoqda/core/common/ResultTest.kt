@@ -3,6 +3,7 @@ package uz.tarmoqda.core.common
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Verifies [Result] algebra: map, onSuccess, onFailure, and type variance. */
 class ResultTest {
     @Test
     fun successCanBeMappedWithoutChangingItsErrorType() {

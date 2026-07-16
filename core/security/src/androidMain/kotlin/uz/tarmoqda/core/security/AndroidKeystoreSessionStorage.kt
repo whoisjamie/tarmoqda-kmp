@@ -10,9 +10,20 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/**
+ * Android implementation of [SessionStorage] using the Android Keystore System.
+ *
+ * This implementation encrypts session data (accessToken, refreshToken, and userId) using
+ * AES-GCM-NoPadding algorithm before saving it to a private [android.content.SharedPreferences] file.
+ * The encryption key is generated and stored securely inside the hardware-backed "AndroidKeyStore".
+ */
 class AndroidKeystoreSessionStorage(context: Context) : SessionStorage {
     private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+    /**
+     * Reads and decrypts the session data from SharedPreferences.
+     * If the session is missing or decryption fails (e.g. key invalidated), returns null.
+     */
     override suspend fun read(): StoredSession? {
         val access = decrypt(preferences.getString(ACCESS, null)) ?: return null
         val refresh = decrypt(preferences.getString(REFRESH, null)) ?: return null
@@ -20,6 +31,9 @@ class AndroidKeystoreSessionStorage(context: Context) : SessionStorage {
         return StoredSession(access, refresh, userId)
     }
 
+    /**
+     * Encrypts and writes the session data to SharedPreferences.
+     */
     override suspend fun write(session: StoredSession) {
         preferences.edit()
             .putString(ACCESS, encrypt(session.accessToken))
@@ -30,17 +44,29 @@ class AndroidKeystoreSessionStorage(context: Context) : SessionStorage {
             .apply()
     }
 
+    /**
+     * Clears all session keys from SharedPreferences.
+     */
     override suspend fun clear() {
         preferences.edit().clear().apply()
     }
 
+    /**
+     * Encrypts the raw string value using AES/GCM.
+     * Prepends the randomly generated IV (Initialization Vector) to the ciphertext.
+     */
     private fun encrypt(value: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.doFinal(value.encodeToByteArray())
+        // Prepend IV to the encrypted bytes so it can be extracted during decryption
         return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
     }
 
+    /**
+     * Decrypts an AES/GCM encrypted Base64 string payload.
+     * Extracts the IV from the first [IV_SIZE] bytes to initialize the decryption cipher.
+     */
     private fun decrypt(encoded: String?): String? {
         if (encoded == null) return null
         return runCatching {
@@ -52,9 +78,14 @@ class AndroidKeystoreSessionStorage(context: Context) : SessionStorage {
         }.getOrNull()
     }
 
+    /**
+     * Retrieves or generates a secure symmetric SecretKey inside the Android KeyStore.
+     */
     private fun secretKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        
+        // Key does not exist, generate a new AES key with hardware-backed protection
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
             init(
                 KeyGenParameterSpec.Builder(
@@ -79,3 +110,4 @@ class AndroidKeystoreSessionStorage(context: Context) : SessionStorage {
         const val IV_SIZE = 12
     }
 }
+

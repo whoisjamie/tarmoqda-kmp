@@ -2,6 +2,16 @@ package uz.tarmoqda.feature.profile.domain
 
 import kotlin.math.roundToInt
 
+// --- Domain models for the candidate profile feature ---
+// These types are pure Kotlin with no platform, framework, or serialization dependencies.
+// Data and presentation layers map to/from these types at their respective boundaries.
+
+/**
+ * Complete candidate resume/profile as understood by the domain layer.
+ *
+ * [id] is the stable backend resume ID (`_id`); a profile without it is considered malformed.
+ * [fieldId] and [regionId] remain opaque backend numeric codes until lookup endpoints are confirmed.
+ */
 data class CandidateProfile(
     val id: String,
     val firstName: String = "",
@@ -24,6 +34,7 @@ data class CandidateProfile(
     val visibility: String? = null,
 )
 
+/** Social/contact links attached to the candidate profile. All fields are optional free-text. */
 data class ProfileContact(
     val website: String? = null,
     val linkedin: String? = null,
@@ -34,6 +45,10 @@ data class ProfileContact(
     val phone: String? = null,
 )
 
+/**
+ * A single work-experience entry. Dates are epoch milliseconds.
+ * When [current] is true, [endEpochMillis] is omitted in outbound requests.
+ */
 data class Experience(
     val id: String? = null,
     val title: String = "",
@@ -45,6 +60,7 @@ data class Experience(
     val description: String = "",
 )
 
+/** A single education entry. Dates are epoch milliseconds; start must not be later than end. */
 data class Education(
     val id: String? = null,
     val school: String = "",
@@ -56,6 +72,13 @@ data class Education(
     val description: String = "",
 )
 
+/**
+ * Candidate's job-seeking preferences.
+ *
+ * [jobType] uses verified backend codes: 1=full-time, 2=part-time, 3=contract, 4=internship.
+ * [fieldIds] and [regionIds] are opaque backend IDs preserved byte-for-value until lookup endpoints exist.
+ * [minimumSalary] must not exceed [maximumSalary] when both are set.
+ */
 data class JobPreference(
     val jobType: Int? = null,
     val fieldIds: List<Int> = emptyList(),
@@ -65,10 +88,18 @@ data class JobPreference(
     val remote: Boolean = false,
 )
 
+/** Logical sections of the candidate profile used for completion tracking and navigation. */
 enum class ProfileSection { BASICS, SUMMARY, EXPERIENCE, EDUCATION, SKILLS, CONTACT, JOB_PREFERENCES }
 
+/** Result of profile completion analysis: a [percent] score (0–100) and a list of [missing] sections. */
 data class ProfileCompletion(val percent: Int, val missing: List<ProfileSection>)
 
+/**
+ * Calculates profile completion by checking seven weighted sections equally.
+ * A `null` receiver (no profile yet) yields 0 % with every section missing.
+ *
+ * @return [ProfileCompletion] with the rounded percentage and ordered list of incomplete sections.
+ */
 fun CandidateProfile?.completion(): ProfileCompletion {
     val checks = linkedMapOf(
         ProfileSection.BASICS to (this != null && firstName.isNotBlank() && headline.isNotBlank()),

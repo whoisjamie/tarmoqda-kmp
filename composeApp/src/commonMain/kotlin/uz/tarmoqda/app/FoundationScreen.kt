@@ -18,6 +18,12 @@ import uz.tarmoqda.resources.app_name
 import uz.tarmoqda.resources.foundation_message
 import uz.tarmoqda.resources.open_profile
 
+/**
+ * Baseline placeholder/landing screen displayed when candidate credentials are being restored
+ * or if there is a session error.
+ *
+ * @param onOpenProfile Optional action trigger to redirect the candidate to the profile setup screen.
+ */
 @Composable
 fun FoundationScreen(onOpenProfile: (() -> Unit)? = null) {
     Column(
@@ -34,3 +40,4 @@ fun FoundationScreen(onOpenProfile: (() -> Unit)? = null) {
         }
     }
 }
+

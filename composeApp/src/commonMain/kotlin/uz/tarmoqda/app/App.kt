@@ -122,6 +122,29 @@ import uz.tarmoqda.feature.settings.presentation.SettingsAction
 import uz.tarmoqda.feature.settings.presentation.SettingsScreen
 import uz.tarmoqda.feature.settings.presentation.SettingsViewModel
 
+/**
+ * The main Compose Multiplatform entry point and Composition Root of the Tarmoqda application.
+ *
+ * Configures [TarmoqdaTheme], manages session restoration/expiry states, coordinates deep link
+ * dispatching, and holds the central navigation host ([NavHost]) connecting all feature screens.
+ *
+ * ViewModels are dynamically instantiated at each screen's navigation destination composable block,
+ * passing platform services and repositories injected via the application composition context.
+ *
+ * @param repository The repository managing authentication sessions.
+ * @param invalidationBus Event bus for detecting unauthorized/session-expired conditions.
+ * @param deepLinkDispatcher Central receiver for incoming system deep links.
+ * @param clearUserData Callback to clear user data caches upon logout or token expiry.
+ * @param profileRepository Repository for candidate profile snapshot queries.
+ * @param jobsRepository Repository for job posting details and search filters.
+ * @param applicationsRepository Repository for submitted job applications.
+ * @param interviewsRepository Repository for scheduled candidate interviews.
+ * @param notificationsRepository Repository for user push notifications.
+ * @param messagingRepository Repository for real-time text chats.
+ * @param externalActions Platform interface to open maps, browsers, dialers, and calendar items.
+ * @param appMetadata General app diagnostics details (app version, build config).
+ * @param nowEpochMillis Timestamp supplier for epoch milliseconds.
+ */
 @Composable
 fun App(
     repository: AuthRepository,
@@ -141,6 +164,7 @@ fun App(
     TarmoqdaTheme {
         val sessionViewModel = viewModel { SessionViewModel(repository, invalidationBus, clearUserData) }
         val sessionState = sessionViewModel.state.collectAsStateWithLifecycle().value
+
         val accountId = sessionViewModel.accountId.collectAsStateWithLifecycle().value
         if (sessionState == SessionState.Restoring) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

@@ -28,7 +28,16 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
-/** Shared back-button + title row used by protected list/detail screens. */
+/**
+ * Shared back-navigation + title header bar.
+ *
+ * Used by form screens and feature details to provide standard, accessible back behavior.
+ * If title is empty, it acts as a simple back button header.
+ *
+ * @param title The localized heading text.
+ * @param onBack Callback triggered on clicking the left arrow.
+ * @param trailing Optional trailing content (e.g. action buttons).
+ */
 @Composable
 fun ScreenHeader(
     title: String,
@@ -47,13 +56,24 @@ fun ScreenHeader(
     }
 }
 
-/** Shared offline/stale-cache indicator chip; callers supply the already-localized label. */
+/**
+ * Shared status chip denoting cached/offline data.
+ *
+ * Placed in headers or lists to inform candidates when data is stale-cache fallback
+ * due to network failure.
+ *
+ * @param visible True if the data is stale/cached.
+ * @param label The localized string warning (e.g. "Oflayn rejim").
+ */
 @Composable
 fun CachedStatusChip(visible: Boolean, label: String) {
     if (visible) AssistChip(onClick = {}, label = { Text(label) })
 }
 
-/** Shared loading / error+retry / empty ladder for list screens. */
+/**
+ * Helper component representing standard states of paginated or detailed lists.
+ * Handles circular loaders, errors with retry callbacks, and empty list messages.
+ */
 @Composable
 fun ListStatus(
     loading: Boolean,
@@ -72,7 +92,16 @@ fun ListStatus(
     }
 }
 
-/** Branded action button supporting primary/secondary layouts and loading states. */
+/**
+ * Branded main call-to-action button supporting primary/secondary colors and loading indicators.
+ *
+ * Ensures a minimum touch target height of 52dp. Disables interaction when loading or disabled.
+ *
+ * @param text The button label.
+ * @param onClick Action callback on click.
+ * @param loading Renders a spinner inside the button and disables clicks when true.
+ * @param secondary Renders an outlined style instead of filled primary style.
+ */
 @Composable
 fun TarmoqdaButton(
     text: String,
@@ -127,7 +156,12 @@ fun TarmoqdaButton(
     }
 }
 
-/** Branded text input field using shared shape, typography, and clean validation error visuals. */
+/**
+ * Branded input field component.
+ *
+ * Wraps [OutlinedTextField] with a medium rounded-corner shape, error support,
+ * custom icons (leading/trailing), and standard typography.
+ */
 @Composable
 fun TarmoqdaTextField(
     value: String,
@@ -160,7 +194,10 @@ fun TarmoqdaTextField(
     )
 }
 
-/** Branded card wrapper using clean outlines and consistent roundings. */
+/**
+ * Branded card wrapper using clean outline borders and consistent medium rounding.
+ * Used for listing job openings, screening steps, and application statuses.
+ */
 @Composable
 fun TarmoqdaCard(
     modifier: Modifier = Modifier,
@@ -184,7 +221,12 @@ fun TarmoqdaCard(
     }
 }
 
-/** Branded status badge pill. */
+/**
+ * Branded status badge pill.
+ *
+ * Typically used to display application stages (Applied, Screening, Interview, Offered, etc.)
+ * with dedicated matching state colors.
+ */
 @Composable
 fun TarmoqdaStatusBadge(
     label: String,
@@ -208,9 +250,8 @@ fun TarmoqdaStatusBadge(
 }
 
 /**
- * A beautiful, premium gradient background.
- * Light mode: soft off-white/slate to pure white.
- * Dark mode: deep navy-black to dark slate-black.
+ * Extension modifier that applies a premium, vertical gradient background.
+ * Adapts automatically to light/dark themes to ensure professional styling.
  */
 @Composable
 fun Modifier.premiumBackground(): Modifier {
@@ -223,5 +264,6 @@ fun Modifier.premiumBackground(): Modifier {
         )
     )
 }
+
 
 

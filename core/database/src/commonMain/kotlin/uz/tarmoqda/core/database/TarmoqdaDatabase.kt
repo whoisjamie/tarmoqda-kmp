@@ -14,6 +14,13 @@ import androidx.sqlite.execSQL
 import androidx.sqlite.SQLiteConnection
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Cache schemas for offline-first synchronization.
+ * Each entity includes an `updatedAtEpochMillis` to support stale-while-revalidate logic.
+ * Security notice: Account-isolated entities must store and verify the active `accountId`
+ * to prevent cross-account cache leakage.
+ */
+
 @Entity(tableName = "cached_resume")
 data class CachedResumeEntity(
     @PrimaryKey val accountId: String,
@@ -22,31 +29,77 @@ data class CachedResumeEntity(
 )
 
 @Entity(tableName = "cached_job_page", primaryKeys = ["searchKey", "page"])
-data class CachedJobPageEntity(val searchKey: String, val page: Int, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedJobPageEntity(
+    val searchKey: String,
+    val page: Int,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
 
 @Entity(tableName = "cached_job_detail")
-data class CachedJobDetailEntity(@PrimaryKey val jobId: String, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedJobDetailEntity(
+    @PrimaryKey val jobId: String,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
 
 @Entity(tableName = "cached_user_job_page", primaryKeys = ["accountId", "kind", "page"])
-data class CachedUserJobPageEntity(val accountId: String, val kind: String, val page: Int, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedUserJobPageEntity(
+    val accountId: String,
+    val kind: String, // e.g. "saved", "recommended"
+    val page: Int,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
 
 @Entity(tableName = "cached_company")
-data class CachedCompanyEntity(@PrimaryKey val companyId: String, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedCompanyEntity(
+    @PrimaryKey val companyId: String,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
 
 @Entity(tableName = "cached_application_page", primaryKeys = ["accountId", "stage", "page"])
-data class CachedApplicationPageEntity(val accountId: String, val stage: String, val page: Int, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedApplicationPageEntity(
+    val accountId: String,
+    val stage: String,
+    val page: Int,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
 
 @Entity(tableName = "cached_application_detail", primaryKeys = ["accountId", "applicationId"])
-data class CachedApplicationDetailEntity(val accountId: String, val applicationId: String, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedApplicationDetailEntity(
+    val accountId: String,
+    val applicationId: String,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
 
 @Entity(tableName = "cached_interviews")
-data class CachedInterviewsEntity(@PrimaryKey val accountId: String, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedInterviewsEntity(
+    @PrimaryKey val accountId: String,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
 
 @Entity(tableName = "cached_notification_page", primaryKeys = ["accountId", "unreadOnly", "page"])
-data class CachedNotificationPageEntity(val accountId: String, val unreadOnly: Boolean, val page: Int, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedNotificationPageEntity(
+    val accountId: String,
+    val unreadOnly: Boolean,
+    val page: Int,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
 
 @Entity(tableName = "cached_conversations")
-data class CachedConversationsEntity(@PrimaryKey val accountId: String, val payload: String, val updatedAtEpochMillis: Long)
+data class CachedConversationsEntity(
+    @PrimaryKey val accountId: String,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
+
+// --- DAOs (Data Access Objects) ---
 
 @Dao
 interface CachedResumeDao {
@@ -68,53 +121,138 @@ interface CachedResumeDao {
 
 @Dao
 interface CachedJobsDao {
-    @Query("SELECT * FROM cached_job_page WHERE searchKey = :searchKey AND page = :page LIMIT 1") suspend fun page(searchKey: String, page: Int): CachedJobPageEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertPage(entity: CachedJobPageEntity)
-    @Query("SELECT * FROM cached_job_detail WHERE jobId = :jobId LIMIT 1") suspend fun detail(jobId: String): CachedJobDetailEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertDetail(entity: CachedJobDetailEntity)
-    @Query("DELETE FROM cached_job_page") suspend fun clearPages()
-    @Query("DELETE FROM cached_job_detail") suspend fun clearDetails()
-    @Query("SELECT * FROM cached_user_job_page WHERE accountId = :accountId AND kind = :kind AND page = :page LIMIT 1") suspend fun userPage(accountId: String, kind: String, page: Int): CachedUserJobPageEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertUserPage(entity: CachedUserJobPageEntity)
-    @Query("DELETE FROM cached_user_job_page WHERE accountId = :accountId") suspend fun clearUserPages(accountId: String)
-    @Query("DELETE FROM cached_user_job_page WHERE accountId = :accountId AND kind = :kind") suspend fun clearUserPages(accountId: String, kind: String)
-    @Query("DELETE FROM cached_user_job_page") suspend fun clearAllUserPages()
-    @Query("SELECT * FROM cached_company WHERE companyId = :companyId LIMIT 1") suspend fun company(companyId: String): CachedCompanyEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertCompany(entity: CachedCompanyEntity)
+    @Query("SELECT * FROM cached_job_page WHERE searchKey = :searchKey AND page = :page LIMIT 1") 
+    suspend fun page(searchKey: String, page: Int): CachedJobPageEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsertPage(entity: CachedJobPageEntity)
+    
+    @Query("SELECT * FROM cached_job_detail WHERE jobId = :jobId LIMIT 1") 
+    suspend fun detail(jobId: String): CachedJobDetailEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsertDetail(entity: CachedJobDetailEntity)
+    
+    @Query("DELETE FROM cached_job_page") 
+    suspend fun clearPages()
+    
+    @Query("DELETE FROM cached_job_detail") 
+    suspend fun clearDetails()
+    
+    @Query("SELECT * FROM cached_user_job_page WHERE accountId = :accountId AND kind = :kind AND page = :page LIMIT 1") 
+    suspend fun userPage(accountId: String, kind: String, page: Int): CachedUserJobPageEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsertUserPage(entity: CachedUserJobPageEntity)
+    
+    @Query("DELETE FROM cached_user_job_page WHERE accountId = :accountId") 
+    suspend fun clearUserPages(accountId: String)
+    
+    @Query("DELETE FROM cached_user_job_page WHERE accountId = :accountId AND kind = :kind") 
+    suspend fun clearUserPages(accountId: String, kind: String)
+    
+    @Query("DELETE FROM cached_user_job_page") 
+    suspend fun clearAllUserPages()
+    
+    @Query("SELECT * FROM cached_company WHERE companyId = :companyId LIMIT 1") 
+    suspend fun company(companyId: String): CachedCompanyEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsertCompany(entity: CachedCompanyEntity)
 }
 
-@Dao interface CachedApplicationsDao {
-    @Query("SELECT * FROM cached_application_page WHERE accountId = :accountId AND stage = :stage AND page = :page LIMIT 1") suspend fun page(accountId: String, stage: String, page: Int): CachedApplicationPageEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertPage(entity: CachedApplicationPageEntity)
-    @Query("SELECT * FROM cached_application_detail WHERE accountId = :accountId AND applicationId = :applicationId LIMIT 1") suspend fun detail(accountId: String, applicationId: String): CachedApplicationDetailEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertDetail(entity: CachedApplicationDetailEntity)
-    @Query("DELETE FROM cached_application_page WHERE accountId = :accountId") suspend fun clearPages(accountId: String)
-    @Query("DELETE FROM cached_application_detail WHERE accountId = :accountId") suspend fun clearDetails(accountId: String)
-    @Query("DELETE FROM cached_application_page") suspend fun clearAllPages()
-    @Query("DELETE FROM cached_application_detail") suspend fun clearAllDetails()
-}
-@Dao interface CachedInterviewsDao {
-    @Query("SELECT * FROM cached_interviews WHERE accountId = :accountId LIMIT 1") suspend fun get(accountId: String): CachedInterviewsEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: CachedInterviewsEntity)
-    @Query("DELETE FROM cached_interviews WHERE accountId = :accountId") suspend fun clear(accountId: String)
-    @Query("DELETE FROM cached_interviews") suspend fun clearAll()
-}
-
-@Dao interface CachedNotificationsDao {
-    @Query("SELECT * FROM cached_notification_page WHERE accountId = :accountId AND unreadOnly = :unreadOnly AND page = :page LIMIT 1") suspend fun page(accountId: String, unreadOnly: Boolean, page: Int): CachedNotificationPageEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: CachedNotificationPageEntity)
-    @Query("DELETE FROM cached_notification_page WHERE accountId = :accountId") suspend fun clear(accountId: String)
-    @Query("DELETE FROM cached_notification_page") suspend fun clearAll()
-}
-
-@Dao interface CachedConversationsDao {
-    @Query("SELECT * FROM cached_conversations WHERE accountId = :accountId LIMIT 1") suspend fun get(accountId: String): CachedConversationsEntity?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: CachedConversationsEntity)
-    @Query("DELETE FROM cached_conversations WHERE accountId = :accountId") suspend fun clear(accountId: String)
-    @Query("DELETE FROM cached_conversations") suspend fun clearAll()
+@Dao 
+interface CachedApplicationsDao {
+    @Query("SELECT * FROM cached_application_page WHERE accountId = :accountId AND stage = :stage AND page = :page LIMIT 1") 
+    suspend fun page(accountId: String, stage: String, page: Int): CachedApplicationPageEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsertPage(entity: CachedApplicationPageEntity)
+    
+    @Query("SELECT * FROM cached_application_detail WHERE accountId = :accountId AND applicationId = :applicationId LIMIT 1") 
+    suspend fun detail(accountId: String, applicationId: String): CachedApplicationDetailEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsertDetail(entity: CachedApplicationDetailEntity)
+    
+    @Query("DELETE FROM cached_application_page WHERE accountId = :accountId") 
+    suspend fun clearPages(accountId: String)
+    
+    @Query("DELETE FROM cached_application_detail WHERE accountId = :accountId") 
+    suspend fun clearDetails(accountId: String)
+    
+    @Query("DELETE FROM cached_application_page") 
+    suspend fun clearAllPages()
+    
+    @Query("DELETE FROM cached_application_detail") 
+    suspend fun clearAllDetails()
 }
 
-@Database(entities = [CachedResumeEntity::class, CachedJobPageEntity::class, CachedJobDetailEntity::class, CachedUserJobPageEntity::class, CachedCompanyEntity::class, CachedApplicationPageEntity::class, CachedApplicationDetailEntity::class, CachedInterviewsEntity::class, CachedNotificationPageEntity::class, CachedConversationsEntity::class], version = 7, exportSchema = true)
+@Dao 
+interface CachedInterviewsDao {
+    @Query("SELECT * FROM cached_interviews WHERE accountId = :accountId LIMIT 1") 
+    suspend fun get(accountId: String): CachedInterviewsEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsert(entity: CachedInterviewsEntity)
+    
+    @Query("DELETE FROM cached_interviews WHERE accountId = :accountId") 
+    suspend fun clear(accountId: String)
+    
+    @Query("DELETE FROM cached_interviews") 
+    suspend fun clearAll()
+}
+
+@Dao 
+interface CachedNotificationsDao {
+    @Query("SELECT * FROM cached_notification_page WHERE accountId = :accountId AND unreadOnly = :unreadOnly AND page = :page LIMIT 1") 
+    suspend fun page(accountId: String, unreadOnly: Boolean, page: Int): CachedNotificationPageEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsert(entity: CachedNotificationPageEntity)
+    
+    @Query("DELETE FROM cached_notification_page WHERE accountId = :accountId") 
+    suspend fun clear(accountId: String)
+    
+    @Query("DELETE FROM cached_notification_page") 
+    suspend fun clearAll()
+}
+
+@Dao 
+interface CachedConversationsDao {
+    @Query("SELECT * FROM cached_conversations WHERE accountId = :accountId LIMIT 1") 
+    suspend fun get(accountId: String): CachedConversationsEntity?
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+    suspend fun upsert(entity: CachedConversationsEntity)
+    
+    @Query("DELETE FROM cached_conversations WHERE accountId = :accountId") 
+    suspend fun clear(accountId: String)
+    
+    @Query("DELETE FROM cached_conversations") 
+    suspend fun clearAll()
+}
+
+/**
+ * Main Room Database configuration class for the KMP application.
+ * Manages caching tables and migrations.
+ */
+@Database(
+    entities = [
+        CachedResumeEntity::class, 
+        CachedJobPageEntity::class, 
+        CachedJobDetailEntity::class, 
+        CachedUserJobPageEntity::class, 
+        CachedCompanyEntity::class, 
+        CachedApplicationPageEntity::class, 
+        CachedApplicationDetailEntity::class, 
+        CachedInterviewsEntity::class, 
+        CachedNotificationPageEntity::class, 
+        CachedConversationsEntity::class
+    ], 
+    version = 7, 
+    exportSchema = true
+)
 @ConstructedBy(TarmoqdaDatabaseConstructor::class)
 abstract class TarmoqdaDatabase : RoomDatabase() {
     abstract fun cachedResumeDao(): CachedResumeDao
@@ -124,6 +262,8 @@ abstract class TarmoqdaDatabase : RoomDatabase() {
     abstract fun cachedNotificationsDao(): CachedNotificationsDao
     abstract fun cachedConversationsDao(): CachedConversationsDao
 }
+
+// --- Database Schema Migrations ---
 
 val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
     override fun migrate(connection: SQLiteConnection) {
@@ -138,23 +278,38 @@ val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS cached_company (companyId TEXT NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(companyId))")
     }
 }
+
 val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS cached_application_page (accountId TEXT NOT NULL, stage TEXT NOT NULL, page INTEGER NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId, stage, page))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS cached_application_detail (accountId TEXT NOT NULL, applicationId TEXT NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId, applicationId))")
     }
 }
+
 val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
-    override fun migrate(connection: SQLiteConnection) { connection.execSQL("CREATE TABLE IF NOT EXISTS cached_interviews (accountId TEXT NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId))") }
-}
-val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
-    override fun migrate(connection: SQLiteConnection) { connection.execSQL("CREATE TABLE IF NOT EXISTS cached_notification_page (accountId TEXT NOT NULL, unreadOnly INTEGER NOT NULL, page INTEGER NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId, unreadOnly, page))") }
-}
-val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
-    override fun migrate(connection: SQLiteConnection) { connection.execSQL("CREATE TABLE IF NOT EXISTS cached_conversations (accountId TEXT NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId))") }
+    override fun migrate(connection: SQLiteConnection) { 
+        connection.execSQL("CREATE TABLE IF NOT EXISTS cached_interviews (accountId TEXT NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId))") 
+    }
 }
 
+val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+    override fun migrate(connection: SQLiteConnection) { 
+        connection.execSQL("CREATE TABLE IF NOT EXISTS cached_notification_page (accountId TEXT NOT NULL, unreadOnly INTEGER NOT NULL, page INTEGER NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId, unreadOnly, page))") 
+    }
+}
+
+val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) { 
+        connection.execSQL("CREATE TABLE IF NOT EXISTS cached_conversations (accountId TEXT NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(accountId))") 
+    }
+}
+
+/**
+ * Expected database constructor implemented on each platform target.
+ * Room KMP uses this constructor object to instantiate the database.
+ */
 @Suppress("NO_ACTUAL_FOR_EXPECT")
 expect object TarmoqdaDatabaseConstructor : RoomDatabaseConstructor<TarmoqdaDatabase> {
     override fun initialize(): TarmoqdaDatabase
 }
+

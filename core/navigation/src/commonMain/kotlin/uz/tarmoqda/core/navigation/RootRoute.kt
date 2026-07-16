@@ -2,36 +2,87 @@ package uz.tarmoqda.core.navigation
 
 import kotlinx.serialization.Serializable
 
+// --- Serializable Navigation Routes ---
+
+/** Initial loader/splash route. Determines where to route the user on app startup. */
 @Serializable data object SplashRoute
+
+/** Core sign-in landing screen. */
 @Serializable data object LoginRoute
+
+/** Onboarding phone registration/identification entry point. */
 @Serializable data object PhoneEntryRoute
+
+/** Password recovery screen. */
 @Serializable data object ForgotPasswordRoute
+
+/** One-Time Password verification screen. Passes the target [phone] payload. */
 @Serializable data class OtpRoute(val phone: String)
+
+/** New account basic registration step. Passes the verified [phone] identifier. */
 @Serializable data class RegisterRoute(val phone: String)
+
+/** Dashboard main landing page containing search entry and recommendations. */
 @Serializable data object HomeRoute
+
+/** Shared entry page representing the candidate's recruiter-ready profile dashboard. */
 @Serializable data object ProfileRoute
+
+/** Profile sub-editor for basic name and birthday metrics. */
 @Serializable data object ProfileBasicsRoute
+
+/** Profile sub-editor for contact details (email, public URLs). */
 @Serializable data object ProfileContactRoute
+
+/** Profile sub-editor for skill badges. */
 @Serializable data object ProfileSkillsRoute
+
+/** Profile sub-editor for experience timeline (companies, durations). */
 @Serializable data object ProfileExperienceRoute
+
+/** Profile sub-editor for education milestones (universities, degrees). */
 @Serializable data object ProfileEducationRoute
+
+/** Profile sub-editor for candidate job preferences (roles, salaries). */
 @Serializable data object ProfileJobPreferenceRoute
 
-@Serializable
-data class JobDetailRoute(val jobId: String)
+/** Job details preview screen. Requires a scalar [jobId]. */
+@Serializable data class JobDetailRoute(val jobId: String)
+
+/** Saved job listings bookmark tab. */
 @Serializable data object SavedJobsRoute
+
+/** Company detail and info profile card. Requires a scalar [companyId]. */
 @Serializable data class CompanyRoute(val companyId: String)
+
+/** Applications list dashboard showing status stages. */
 @Serializable data object ApplicationsRoute
+
+/** Application details with historical timeline tracking. Requires a scalar [applicationId]. */
 @Serializable data class ApplicationDetailRoute(val applicationId: String)
+
+/** Screening questionnaire application submission screen. Requires a scalar [jobId]. */
 @Serializable data class ApplyRoute(val jobId: String)
+
+/** Interviews classifier page (upcoming, past, cancelled). */
 @Serializable data object InterviewsRoute
+
+/** Interview details and timezone-safe meeting actions. Requires a scalar [interviewId]. */
 @Serializable data class InterviewDetailRoute(val interviewId: String)
+
+/** Paginated push notification history view. */
 @Serializable data object NotificationsRoute
+
+/** Chat conversations inbox tab. */
 @Serializable data object MessagesRoute
+
+/** General user settings (language selectors, diagnostic tests, account deletion). */
 @Serializable data object SettingsRoute
 
-@Serializable
-data class ConversationRoute(val conversationId: String)
+/** Active conversation chat view. Requires a scalar [conversationId]. */
+@Serializable data class ConversationRoute(val conversationId: String)
+
+// --- Route Protection Allowlist ---
 
 private val protectedRouteNames = setOf(
     HomeRoute::class.simpleName,
@@ -56,15 +107,36 @@ private val protectedRouteNames = setOf(
     ConversationRoute::class.simpleName,
 )
 
+/**
+ * Checks whether the destination [routeName] requires a valid authenticated session storage state.
+ */
 fun isProtectedRoute(routeName: String): Boolean = routeName in protectedRouteNames
 
+// --- Deep Link Resolution Engine ---
+
+/**
+ * Resolution states for raw deep links.
+ */
 sealed interface DeepLinkResolution {
+    /** Target destination can be opened immediately. */
     data class Open(val route: Any) : DeepLinkResolution
+    
+    /** Target destination requires authentication first; route payload is deferred. */
     data class RequireAuthentication(val route: Any) : DeepLinkResolution
+    
+    /** The deep link scheme, host, or resource identifier is invalid/unsafe. */
     data object Unsupported : DeepLinkResolution
 }
 
-/** Resolves only known app links. Entity IDs remain scalar and are validated before use. */
+/**
+ * Resolves a raw deep-link URI into a typed [DeepLinkResolution].
+ *
+ * Implements security requirements (Security 13):
+ * - Scheme must be `tarmoqda://` or secure host `https://tarmoqda.uz/` / `https://www.tarmoqda.uz/`.
+ * - Only allowlisted paths are matched (home, jobs, companies, conversations, notifications, messages, applications, interviews).
+ * - Identifiers parsed from paths must be safe (alphanumeric/hyphen/underscore, max 128 characters).
+ * - Unauthenticated requests for protected routes are resolved as [DeepLinkResolution.RequireAuthentication].
+ */
 fun resolveDeepLink(uri: String, authenticated: Boolean): DeepLinkResolution {
     val normalized = uri.trim()
     val path = when {
@@ -89,4 +161,6 @@ fun resolveDeepLink(uri: String, authenticated: Boolean): DeepLinkResolution {
     return if (authenticated) DeepLinkResolution.Open(route) else DeepLinkResolution.RequireAuthentication(route)
 }
 
+/** Checks that ID parameters contain only safe characters and do not exceed length limits. */
 private fun String.isSafeId(): Boolean = length in 1..128 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
+
