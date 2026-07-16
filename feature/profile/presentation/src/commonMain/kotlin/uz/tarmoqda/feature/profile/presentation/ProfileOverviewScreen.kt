@@ -28,6 +28,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
+import uz.tarmoqda.core.designsystem.CachedStatusChip
+import uz.tarmoqda.core.designsystem.premiumBackground
 import uz.tarmoqda.feature.profile.domain.ProfileSection
 import uz.tarmoqda.feature.profile.domain.completion
 import uz.tarmoqda.feature.profile.resources.Res
@@ -45,12 +47,20 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
     }
     val completion = snapshot?.let { it.profile.completion() }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(Res.string.profile_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        if (snapshot?.isOffline == true) StatusCard(stringResource(Res.string.profile_offline))
-        else if (snapshot?.isStale == true) StatusCard(stringResource(Res.string.profile_stale))
+        
+        CachedStatusChip(
+            visible = snapshot?.isOffline == true || snapshot?.isStale == true,
+            label = stringResource(if (snapshot?.isOffline == true) Res.string.profile_offline else Res.string.profile_stale)
+        )
+
         if (state.refreshError != null && snapshot?.profile == null) {
             StatusCard(stringResource(Res.string.profile_error))
             TarmoqdaButton(
@@ -61,14 +71,31 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
         }
         if (snapshot?.profile == null && state.refreshError == null) Text(stringResource(Res.string.profile_empty))
         if (completion != null) {
-            Text(stringResource(Res.string.profile_completion), style = MaterialTheme.typography.titleLarge)
-            val progressDescription = "${completion.percent}%"
-            LinearProgressIndicator(
-                progress = { completion.percent / 100f },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = progressDescription },
-            )
-            Text("${completion.percent}%", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(stringResource(if (completion.missing.isEmpty()) Res.string.profile_ready else Res.string.profile_missing))
+            TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(Res.string.profile_completion), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("${completion.percent}%", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = stringResource(if (completion.missing.isEmpty()) Res.string.profile_ready else Res.string.profile_missing),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (completion.missing.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    val progressDescription = "${completion.percent}%"
+                    LinearProgressIndicator(
+                        progress = { completion.percent / 100f },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = progressDescription },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
             val editableSections = setOf(ProfileSection.BASICS, ProfileSection.CONTACT, ProfileSection.SKILLS, ProfileSection.EXPERIENCE, ProfileSection.EDUCATION, ProfileSection.JOB_PREFERENCES)
             val visibleSections = editableSections.toList() + completion.missing.filterNot(editableSections::contains)
             visibleSections.forEach { section ->
@@ -97,13 +124,26 @@ private fun SectionCard(label: StringResource, enabled: Boolean, onClick: () -> 
         modifier = Modifier.fillMaxWidth().height(56.dp),
         onClick = if (enabled) onClick else null
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("○", modifier = Modifier.padding(end = 12.dp))
-            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp), 
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "✦",
+                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(end = 12.dp),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+            }
+            if (enabled) {
+                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
-
 
 private fun ProfileSection.resource(): StringResource = when (this) {
     ProfileSection.BASICS -> Res.string.profile_basics

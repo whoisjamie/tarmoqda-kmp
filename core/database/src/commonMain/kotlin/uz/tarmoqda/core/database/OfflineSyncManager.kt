@@ -25,9 +25,9 @@ interface OfflineSyncDelegate {
  * Uses Room database to persist mutations across app launches.
  */
 class OfflineSyncManager(
-    private val database: TarmoqdaDatabase
+    private val dao: PendingMutationDao,
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 ) {
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val syncChannel = Channel<Unit>(Channel.CONFLATED)
     private val delegates = mutableMapOf<String, OfflineSyncDelegate>()
     private val mutex = Mutex()
@@ -62,10 +62,6 @@ class OfflineSyncManager(
      * Stops and schedules a retry if a transient network error (e.g. OFFLINE, TIMEOUT) is encountered.
      */
     private suspend fun processQueue() = mutex.withLock {
-        val dao = database.pendingMutationDao()
-        // Get all pending mutations across all accounts (or active user session)
-        // Order by creation time to preserve user action sequence
-        val pending = dao.getPending("") // empty accountId or query all by getting all and filtering
         
         // Since getPending(accountId) gets per account, we can query all by adding a query or using accountId.
         // Let's implement a query in Dao to get ALL pending mutations for queue processing.

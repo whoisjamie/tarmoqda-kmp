@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
         val storage = AndroidKeystoreSessionStorage(applicationContext)
         val invalidationBus = SessionInvalidationBus()
         val database = AndroidDatabaseFactory(applicationContext).create()
-        val syncManager = OfflineSyncManager(database)
+        val syncManager = OfflineSyncManager(database.pendingMutationDao())
         val environment = ApiEnvironment.fromBuildValue(BuildConfig.API_ENVIRONMENT)
         val client = platformHttpClient(environment, storage, invalidationBus)
         val repository = SecureAuthRepository(

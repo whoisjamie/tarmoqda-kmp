@@ -9,6 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -122,7 +125,22 @@ fun NotificationCenterScreen(
 }
 
 @Composable private fun NotificationCard(item: AppNotification, onOpen: () -> Unit, onDelete: () -> Unit) {
-    TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = onOpen) {
+    val isNew = !item.read
+    val statusLabel = if (isNew) stringResource(Res.string.notifications_new) else ""
+    val titleText = item.title?.takeIf(String::isNotBlank) ?: stringResource(Res.string.notifications_default_title)
+    val bodyText = item.body ?: ""
+    val timeText = item.createdAtEpochMillis?.displayTime() ?: ""
+    val cardContentDescription = "${if (isNew) "$statusLabel. " else ""}$titleText. $bodyText. $timeText"
+
+    TarmoqdaCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                role = androidx.compose.ui.semantics.Role.Button
+                contentDescription = cardContentDescription
+            }, 
+        onClick = onOpen
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.fillMaxWidth(), 
@@ -130,11 +148,13 @@ fun NotificationCenterScreen(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clearAndSetSemantics { },
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
                     Text(
-                        item.title?.takeIf(String::isNotBlank) ?: stringResource(Res.string.notifications_default_title), 
+                        titleText, 
                         style = MaterialTheme.typography.titleMedium
                     )
                     if (!item.read) {
@@ -142,15 +162,34 @@ fun NotificationCenterScreen(
                         TarmoqdaStatusBadge(label = stringResource(Res.string.notifications_new))
                     }
                 }
+                val deleteLabel = stringResource(Res.string.notifications_delete)
                 TextButton(
                     onClick = onDelete,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .semantics {
+                            contentDescription = "$deleteLabel: $titleText"
+                        }
                 ) { 
-                    Text(stringResource(Res.string.notifications_delete)) 
+                    Text(deleteLabel) 
                 }
             }
-            item.body?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            item.createdAtEpochMillis?.let { Text(it.displayTime(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (bodyText.isNotBlank()) {
+                Text(
+                    bodyText, 
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.clearAndSetSemantics { }
+                )
+            }
+            if (timeText.isNotBlank()) {
+                Text(
+                    timeText, 
+                    style = MaterialTheme.typography.bodySmall, 
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics { }
+                )
+            }
         }
     }
 }

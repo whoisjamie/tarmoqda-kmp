@@ -19,6 +19,9 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.feature.settings.domain.*
 import uz.tarmoqda.feature.settings.resources.Res
 import uz.tarmoqda.feature.settings.resources.*
+import uz.tarmoqda.core.designsystem.ScreenHeader
+import uz.tarmoqda.core.designsystem.TarmoqdaCard
+import uz.tarmoqda.core.designsystem.premiumBackground
 
 @Composable
 fun SettingsScreen(
@@ -54,11 +57,19 @@ fun SettingsScreen(
         confirmButton = { TextButton({ onAction(SettingsAction.DismissDiagnostics) }) { Text(stringResource(Res.string.settings_close)) } },
     )
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onBack, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) { Text("←") }
-            Text(stringResource(Res.string.settings_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp), 
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        ScreenHeader(
+            title = stringResource(Res.string.settings_title),
+            onBack = onBack,
+            titleModifier = Modifier.semantics { heading() }
+        )
         SettingsSection(Res.string.settings_preferences) {
             SettingsRow(Res.string.settings_language, Res.string.settings_language_device, onOpenSystemSettings)
             HorizontalDivider()
@@ -93,7 +104,7 @@ fun SettingsScreen(
 @Composable private fun SettingsSection(title: StringResource, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
-        Card(Modifier.fillMaxWidth()) { Column(content = content) }
+        TarmoqdaCard(Modifier.fillMaxWidth()) { Column(content = content) }
     }
 }
 

@@ -42,7 +42,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
     val storage = IosKeychainSessionStorage()
     val invalidationBus = SessionInvalidationBus()
     val database = IosDatabaseFactory().create()
-    val syncManager = OfflineSyncManager(database)
+    val syncManager = OfflineSyncManager(database.pendingMutationDao())
     val bundle = NSBundle.mainBundle
     val environment = ApiEnvironment.fromBuildValue(bundle.objectForInfoDictionaryKey("TarmoqdaApiEnvironment") as? String)
     val version = bundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "Unknown"

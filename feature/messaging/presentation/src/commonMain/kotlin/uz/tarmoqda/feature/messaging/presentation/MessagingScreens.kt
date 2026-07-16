@@ -8,6 +8,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
@@ -84,16 +89,33 @@ import uz.tarmoqda.core.designsystem.premiumBackground
         
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { 
             items(state.visible, key = Conversation::id) { item -> 
-                TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpen(item.id) }) { 
+                val lastMsgText = item.lastMessage?.text ?: stringResource(Res.string.messages_no_messages)
+                val unreadText = if (item.unreadCount > 0) ", ${stringResource(Res.string.messages_unread_count, item.unreadCount)}" else ""
+                val cardContentDesc = "${item.title}. $lastMsgText$unreadText"
+
+                TarmoqdaCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = cardContentDesc
+                        }, 
+                    onClick = { onOpen(item.id) }
+                ) { 
                     Row(
                         Modifier.fillMaxWidth().padding(16.dp), 
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) { 
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { 
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clearAndSetSemantics { }, 
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) { 
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = item.lastMessage?.text ?: stringResource(Res.string.messages_no_messages), 
+                                text = lastMsgText, 
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -107,8 +129,16 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                                 )
                             }
                         }
-                        TextButton(onClick = { onRequestArchive(item.id) }) { 
-                            Text(stringResource(if (item.archived) Res.string.messages_unarchive else Res.string.messages_archive)) 
+                        val archiveActionText = stringResource(if (item.archived) Res.string.messages_unarchive else Res.string.messages_archive)
+                        TextButton(
+                            onClick = { onRequestArchive(item.id) },
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .semantics {
+                                    contentDescription = "$archiveActionText: ${item.title}"
+                                }
+                        ) { 
+                            Text(archiveActionText) 
                         } 
                     } 
                 } 
@@ -202,48 +232,96 @@ import uz.tarmoqda.core.designsystem.premiumBackground
     val textColor = if (message.mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     val alignment = if (message.mine) Arrangement.End else Arrangement.Start
     
+    val statusText = when (message.delivery) {
+        DeliveryState.PENDING -> stringResource(Res.string.chat_sending)
+        DeliveryState.FAILED -> stringResource(Res.string.messages_error)
+        DeliveryState.SENT -> stringResource(Res.string.chat_sent)
+    }
+    val bubbleContentDesc = "${message.text}${if (message.mine) ". $statusText" else ""}"
+
     Row(
         Modifier.fillMaxWidth(), 
         horizontalArrangement = alignment
     ) { 
         Card(
-            modifier = Modifier.widthIn(max = 280.dp),
+            modifier = Modifier
+                .widthIn(max = 280.dp)
+                .semantics {
+                    contentDescription = bubbleContentDesc
+                },
             colors = CardDefaults.cardColors(containerColor = bubbleColor)
         ) { 
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { 
-                Text(message.text, style = MaterialTheme.typography.bodyMedium, color = textColor)
+                Text(
+                    message.text, 
+                    style = MaterialTheme.typography.bodyMedium, 
+                    color = textColor,
+                    modifier = Modifier.clearAndSetSemantics { }
+                )
                 when (message.delivery) { 
                     DeliveryState.PENDING -> { 
+                        val cancelLabel = stringResource(Res.string.chat_cancel)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(stringResource(Res.string.chat_sending), style = MaterialTheme.typography.bodySmall, color = textColor.copy(alpha = 0.7f))
-                            TextButton(onClick = { onCancel(message.stableKey) }) { 
-                                Text(stringResource(Res.string.chat_cancel), style = MaterialTheme.typography.bodySmall) 
+                            Text(
+                                stringResource(Res.string.chat_sending), 
+                                style = MaterialTheme.typography.bodySmall, 
+                                color = textColor.copy(alpha = 0.7f),
+                                modifier = Modifier.clearAndSetSemantics { }
+                            )
+                            TextButton(
+                                onClick = { onCancel(message.stableKey) },
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .semantics {
+                                        contentDescription = "$cancelLabel: ${message.text}"
+                                    }
+                            ) { 
+                                Text(cancelLabel, style = MaterialTheme.typography.bodySmall) 
                             } 
                         }
                     }
                     DeliveryState.FAILED -> {
+                        val retryLabel = stringResource(Res.string.chat_retry)
+                        val removeLabel = stringResource(Res.string.chat_remove)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) { 
-                            TextButton(onClick = { onRetry(message.stableKey) }, enabled = !offline) { 
-                                Text(stringResource(Res.string.chat_retry), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) 
+                            TextButton(
+                                onClick = { onRetry(message.stableKey) }, 
+                                enabled = !offline,
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .semantics {
+                                        contentDescription = "$retryLabel: ${message.text}"
+                                    }
+                            ) { 
+                                Text(retryLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) 
                             }
-                            TextButton(onClick = { onCancel(message.stableKey) }) { 
-                                Text(stringResource(Res.string.chat_remove), style = MaterialTheme.typography.bodySmall) 
+                            TextButton(
+                                onClick = { onCancel(message.stableKey) },
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .semantics {
+                                        contentDescription = "$removeLabel: ${message.text}"
+                                    }
+                            ) { 
+                                Text(removeLabel, style = MaterialTheme.typography.bodySmall) 
                             } 
                         }
                     }
                     DeliveryState.SENT -> {
+                        val sentLabel = stringResource(Res.string.chat_sent)
                         Text(
-                            text = stringResource(Res.string.chat_sent), 
+                            text = sentLabel, 
                             style = MaterialTheme.typography.bodySmall, 
-                            color = textColor.copy(alpha = 0.5f)
+                            color = textColor.copy(alpha = 0.5f),
+                            modifier = Modifier.clearAndSetSemantics { }
                         ) 
                     }
                 } 
