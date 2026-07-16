@@ -20,11 +20,236 @@ import uz.tarmoqda.feature.messaging.domain.*
 import uz.tarmoqda.feature.messaging.resources.Res
 import uz.tarmoqda.feature.messaging.resources.*
 
-@Composable fun ConversationsScreen(state: ConversationsState, onBack: () -> Unit, onRetry: () -> Unit, onArchived: (Boolean) -> Unit, onOpen: (String) -> Unit, onRequestArchive: (String) -> Unit, onCancelArchive: () -> Unit, onConfirmArchive: () -> Unit, onDismissError: () -> Unit) {
-    state.confirmArchiveId?.let { AlertDialog(onCancelArchive, title = { Text(stringResource(Res.string.messages_archive_title)) }, text = { Text(stringResource(Res.string.messages_archive_body)) }, confirmButton = { TextButton(onConfirmArchive) { Text(stringResource(Res.string.messages_confirm)) } }, dismissButton = { TextButton(onCancelArchive) { Text(stringResource(Res.string.messages_cancel)) } }) }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { ScreenHeader(stringResource(Res.string.messages_title), onBack); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!state.showArchived, { onArchived(false) }, { Text(stringResource(Res.string.messages_active)) }); FilterChip(state.showArchived, { onArchived(true) }, { Text(stringResource(Res.string.messages_archived)) }) }; CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.messages_stale else Res.string.messages_cached)); if (state.mutationError != null) AssistChip(onDismissError, { Text(stringResource(Res.string.messages_archive_failed)) }); ListStatus(loading = state.loading, errorMessage = state.error?.let { stringResource(Res.string.messages_error) }, retryLabel = stringResource(Res.string.messages_retry), onRetry = onRetry, emptyMessage = if (state.visible.isEmpty()) stringResource(if (state.showArchived) Res.string.messages_archived_empty else Res.string.messages_empty) else null); LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { items(state.visible, key = Conversation::id) { item -> TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpen(item.id) }) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(item.title, style = MaterialTheme.typography.titleMedium); Text(item.lastMessage?.text ?: stringResource(Res.string.messages_no_messages), maxLines = 1); if (item.unreadCount > 0) Text(stringResource(Res.string.messages_unread_count, item.unreadCount), color = MaterialTheme.colorScheme.primary) }; TextButton({ onRequestArchive(item.id) }) { Text(stringResource(if (item.archived) Res.string.messages_unarchive else Res.string.messages_archive)) } } } } } }
+import uz.tarmoqda.core.designsystem.premiumBackground
+
+@Composable fun ConversationsScreen(
+    state: ConversationsState, 
+    onBack: () -> Unit, 
+    onRetry: () -> Unit, 
+    onArchived: (Boolean) -> Unit, 
+    onOpen: (String) -> Unit, 
+    onRequestArchive: (String) -> Unit, 
+    onCancelArchive: () -> Unit, 
+    onConfirmArchive: () -> Unit, 
+    onDismissError: () -> Unit
+) {
+    if (state.confirmArchiveId != null) {
+        AlertDialog(
+            onDismissRequest = onCancelArchive, 
+            title = { Text(stringResource(Res.string.messages_archive_title)) }, 
+            text = { Text(stringResource(Res.string.messages_archive_body)) }, 
+            confirmButton = { TextButton(onConfirmArchive) { Text(stringResource(Res.string.messages_confirm)) } }, 
+            dismissButton = { TextButton(onCancelArchive) { Text(stringResource(Res.string.messages_cancel)) } }
+        )
+    }
+    
+    Column(
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .padding(16.dp), 
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) { 
+        ScreenHeader(stringResource(Res.string.messages_title), onBack)
+        
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { 
+            FilterChip(
+                selected = !state.showArchived, 
+                onClick = { onArchived(false) }, 
+                label = { Text(stringResource(Res.string.messages_active)) }
+            )
+            FilterChip(
+                selected = state.showArchived, 
+                onClick = { onArchived(true) }, 
+                label = { Text(stringResource(Res.string.messages_archived)) }
+            ) 
+        }
+        
+        CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.messages_stale else Res.string.messages_cached))
+        
+        if (state.mutationError != null) {
+            AssistChip(
+                onClick = onDismissError, 
+                label = { Text(stringResource(Res.string.messages_archive_failed)) }
+            )
+        }
+        
+        ListStatus(
+            loading = state.loading, 
+            errorMessage = state.error?.let { stringResource(Res.string.messages_error) }, 
+            retryLabel = stringResource(Res.string.messages_retry), 
+            onRetry = onRetry, 
+            emptyMessage = if (state.visible.isEmpty()) stringResource(if (state.showArchived) Res.string.messages_archived_empty else Res.string.messages_empty) else null
+        )
+        
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { 
+            items(state.visible, key = Conversation::id) { item -> 
+                TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpen(item.id) }) { 
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp), 
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) { 
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { 
+                            Text(item.title, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = item.lastMessage?.text ?: stringResource(Res.string.messages_no_messages), 
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            if (item.unreadCount > 0) {
+                                Spacer(Modifier.height(2.dp))
+                                uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge(
+                                    label = stringResource(Res.string.messages_unread_count, item.unreadCount),
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                        TextButton(onClick = { onRequestArchive(item.id) }) { 
+                            Text(stringResource(if (item.archived) Res.string.messages_unarchive else Res.string.messages_archive)) 
+                        } 
+                    } 
+                } 
+            } 
+        } 
+    }
 }
 
-@Composable fun ChatScreen(state: ChatState, onBack: () -> Unit, onRetryLoad: () -> Unit, onDraft: (String) -> Unit, onSend: () -> Unit, onRetry: (String) -> Unit, onCancel: (String) -> Unit) { Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { ScreenHeader(state.conversation?.title ?: stringResource(Res.string.chat_title), onBack, style = MaterialTheme.typography.headlineSmall); if (state.offline) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(stringResource(Res.string.chat_offline), color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f)); TextButton(onRetryLoad) { Text(stringResource(Res.string.messages_retry)) } }; if (state.readError != null) Text(stringResource(Res.string.chat_read_failed), color = MaterialTheme.colorScheme.error); Text(stringResource(Res.string.chat_rest_history), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); ListStatus(loading = state.loading, errorMessage = state.error?.let { stringResource(if (it == uz.tarmoqda.core.common.DataError.Network.NOT_FOUND) Res.string.chat_unavailable else Res.string.messages_error) }, retryLabel = stringResource(Res.string.messages_retry), onRetry = onRetryLoad); LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { if (!state.loading && state.error == null && state.messages.isEmpty()) item("empty") { Text(stringResource(Res.string.chat_empty)) }; items(state.messages, key = ChatMessage::stableKey) { message -> ChatBubble(message, state.offline, onRetry, onCancel) } }; TarmoqdaTextField(state.draft, onDraft, label = stringResource(Res.string.chat_placeholder), singleLine = false, supportingText = "${state.draft.length}/4000", modifier = Modifier.fillMaxWidth()); TarmoqdaButton(text = stringResource(Res.string.chat_send), onClick = onSend, enabled = !state.offline && state.error == null && state.draft.isNotBlank() && state.draft.length <= 4_000, modifier = Modifier.fillMaxWidth()) } }
-@Composable private fun ChatBubble(message: ChatMessage, offline: Boolean, onRetry: (String) -> Unit, onCancel: (String) -> Unit) { Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start) { TarmoqdaCard(modifier = Modifier.widthIn(max = 320.dp)) { Column(Modifier.padding(12.dp)) { Text(message.text); when (message.delivery) { DeliveryState.PENDING -> { Text(stringResource(Res.string.chat_sending), style = MaterialTheme.typography.bodySmall); TextButton({ onCancel(message.stableKey) }) { Text(stringResource(Res.string.chat_cancel)) } }; DeliveryState.FAILED -> Row { TextButton({ onRetry(message.stableKey) }, enabled = !offline) { Text(stringResource(Res.string.chat_retry)) }; TextButton({ onCancel(message.stableKey) }) { Text(stringResource(Res.string.chat_remove)) } }; DeliveryState.SENT -> Text(stringResource(Res.string.chat_sent), style = MaterialTheme.typography.bodySmall) } } } } }
+@Composable fun ChatScreen(
+    state: ChatState, 
+    onBack: () -> Unit, 
+    onRetryLoad: () -> Unit, 
+    onDraft: (String) -> Unit, 
+    onSend: () -> Unit, 
+    onRetry: (String) -> Unit, 
+    onCancel: (String) -> Unit
+) { 
+    Column(
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .padding(16.dp), 
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) { 
+        ScreenHeader(
+            title = state.conversation?.title ?: stringResource(Res.string.chat_title), 
+            onBack = onBack, 
+            style = MaterialTheme.typography.headlineSmall
+        )
+        
+        if (state.offline) {
+            Row(
+                Modifier.fillMaxWidth().padding(8.dp), 
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) { 
+                Text(stringResource(Res.string.chat_offline), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = onRetryLoad) { 
+                    Text(stringResource(Res.string.messages_retry)) 
+                } 
+            }
+        }
+        if (state.readError != null) {
+            Text(stringResource(Res.string.chat_read_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
+        
+        ListStatus(
+            loading = state.loading, 
+            errorMessage = state.error?.let { stringResource(if (it == uz.tarmoqda.core.common.DataError.Network.NOT_FOUND) Res.string.chat_unavailable else Res.string.messages_error) }, 
+            retryLabel = stringResource(Res.string.messages_retry), 
+            onRetry = onRetryLoad
+        )
+        
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { 
+            if (!state.loading && state.error == null && state.messages.isEmpty()) {
+                item("empty") { 
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text(stringResource(Res.string.chat_empty), style = MaterialTheme.typography.bodyMedium) 
+                    }
+                }
+            }
+            items(state.messages, key = ChatMessage::stableKey) { message -> 
+                ChatBubble(message, state.offline, onRetry, onCancel) 
+            } 
+        }
+        
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TarmoqdaTextField(
+                value = state.draft, 
+                onValueChange = onDraft, 
+                label = stringResource(Res.string.chat_placeholder), 
+                singleLine = false, 
+                supportingText = "${state.draft.length}/4000", 
+                modifier = Modifier.fillMaxWidth()
+            )
+            TarmoqdaButton(
+                text = stringResource(Res.string.chat_send), 
+                onClick = onSend, 
+                enabled = !state.offline && state.error == null && state.draft.isNotBlank() && state.draft.length <= 4_000, 
+                modifier = Modifier.fillMaxWidth()
+            ) 
+        }
+    } 
+}
+
+@Composable private fun ChatBubble(message: ChatMessage, offline: Boolean, onRetry: (String) -> Unit, onCancel: (String) -> Unit) {
+    val bubbleColor = if (message.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val textColor = if (message.mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val alignment = if (message.mine) Arrangement.End else Arrangement.Start
+    
+    Row(
+        Modifier.fillMaxWidth(), 
+        horizontalArrangement = alignment
+    ) { 
+        Card(
+            modifier = Modifier.widthIn(max = 280.dp),
+            colors = CardDefaults.cardColors(containerColor = bubbleColor)
+        ) { 
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { 
+                Text(message.text, style = MaterialTheme.typography.bodyMedium, color = textColor)
+                when (message.delivery) { 
+                    DeliveryState.PENDING -> { 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(stringResource(Res.string.chat_sending), style = MaterialTheme.typography.bodySmall, color = textColor.copy(alpha = 0.7f))
+                            TextButton(onClick = { onCancel(message.stableKey) }) { 
+                                Text(stringResource(Res.string.chat_cancel), style = MaterialTheme.typography.bodySmall) 
+                            } 
+                        }
+                    }
+                    DeliveryState.FAILED -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) { 
+                            TextButton(onClick = { onRetry(message.stableKey) }, enabled = !offline) { 
+                                Text(stringResource(Res.string.chat_retry), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) 
+                            }
+                            TextButton(onClick = { onCancel(message.stableKey) }) { 
+                                Text(stringResource(Res.string.chat_remove), style = MaterialTheme.typography.bodySmall) 
+                            } 
+                        }
+                    }
+                    DeliveryState.SENT -> {
+                        Text(
+                            text = stringResource(Res.string.chat_sent), 
+                            style = MaterialTheme.typography.bodySmall, 
+                            color = textColor.copy(alpha = 0.5f)
+                        ) 
+                    }
+                } 
+            } 
+        } 
+    } 
+}
+
 

@@ -23,45 +23,137 @@ import uz.tarmoqda.feature.notifications.domain.AppNotification
 import uz.tarmoqda.feature.notifications.resources.Res
 import uz.tarmoqda.feature.notifications.resources.*
 
+import uz.tarmoqda.core.designsystem.premiumBackground
+
 @Composable
-fun NotificationCenterScreen(state: NotificationCenterState, onBack: () -> Unit, onRetry: () -> Unit, onLoadMore: () -> Unit, onUnreadOnly: (Boolean) -> Unit, onMarkAllRead: () -> Unit, onOpen: (AppNotification) -> Unit, onDelete: (String) -> Unit, onDismissMutationError: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+fun NotificationCenterScreen(
+    state: NotificationCenterState, 
+    onBack: () -> Unit, 
+    onRetry: () -> Unit, 
+    onLoadMore: () -> Unit, 
+    onUnreadOnly: (Boolean) -> Unit, 
+    onMarkAllRead: () -> Unit, 
+    onOpen: (AppNotification) -> Unit, 
+    onDelete: (String) -> Unit, 
+    onDismissMutationError: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .padding(16.dp), 
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
         ScreenHeader(
-            stringResource(Res.string.notifications_title),
-            onBack,
+            title = stringResource(Res.string.notifications_title),
+            onBack = onBack,
             titleModifier = Modifier.semantics { heading() },
-            trailing = { if (state.unreadCount > 0) TextButton(onMarkAllRead) { Text(stringResource(Res.string.notifications_mark_all)) } },
+            trailing = { 
+                if (state.unreadCount > 0) {
+                    TextButton(onClick = onMarkAllRead) { 
+                        Text(stringResource(Res.string.notifications_mark_all), style = MaterialTheme.typography.bodyMedium) 
+                    } 
+                } 
+            },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!state.unreadOnly, { onUnreadOnly(false) }, { Text(stringResource(Res.string.notifications_all)) }); FilterChip(state.unreadOnly, { onUnreadOnly(true) }, { Text(stringResource(Res.string.notifications_unread)) }) }
+        
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { 
+            FilterChip(
+                selected = !state.unreadOnly, 
+                onClick = { onUnreadOnly(false) }, 
+                label = { Text(stringResource(Res.string.notifications_all)) }
+            )
+            FilterChip(
+                selected = state.unreadOnly, 
+                onClick = { onUnreadOnly(true) }, 
+                label = { Text(stringResource(Res.string.notifications_unread)) }
+            ) 
+        }
+        
         CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.notifications_stale else Res.string.notifications_cached))
-        if (state.mutationError != null) TarmoqdaCard(modifier = Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text(stringResource(Res.string.notifications_mutation_failed), color = MaterialTheme.colorScheme.error); TextButton(onDismissMutationError) { Text(stringResource(Res.string.notifications_dismiss)) } } }
-        ListStatus(loading = state.loading, errorMessage = if (state.error != null && state.items.isEmpty()) stringResource(Res.string.notifications_error) else null, retryLabel = stringResource(Res.string.notifications_retry), onRetry = onRetry, emptyMessage = if (state.items.isEmpty()) stringResource(if (state.unreadOnly) Res.string.notifications_no_unread else Res.string.notifications_empty) else null)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.items, key = AppNotification::id) { item -> NotificationCard(item, { onOpen(item) }, { onDelete(item.id) }) }
-            if (state.loadingMore) item("loading") { CircularProgressIndicator() }
-            if (state.paginationError != null) item("pagination-error") { TarmoqdaButton(text = stringResource(Res.string.notifications_load_more_failed), onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) }
-            else if (state.hasMore && state.items.isNotEmpty()) item("load-more") { TextButton(onLoadMore) { Text(stringResource(Res.string.notifications_load_more)) } }
+        
+        if (state.mutationError != null) {
+            TarmoqdaCard(modifier = Modifier.fillMaxWidth()) { 
+                Row(
+                    Modifier.fillMaxWidth().padding(12.dp), 
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) { 
+                    Text(stringResource(Res.string.notifications_mutation_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onDismissMutationError) { 
+                        Text(stringResource(Res.string.notifications_dismiss)) 
+                    } 
+                } 
+            }
+        }
+        
+        ListStatus(
+            loading = state.loading, 
+            errorMessage = if (state.error != null && state.items.isEmpty()) stringResource(Res.string.notifications_error) else null, 
+            retryLabel = stringResource(Res.string.notifications_retry), 
+            onRetry = onRetry, 
+            emptyMessage = if (state.items.isEmpty()) stringResource(if (state.unreadOnly) Res.string.notifications_no_unread else Res.string.notifications_empty) else null
+        )
+        
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(state.items, key = AppNotification::id) { item -> 
+                NotificationCard(item, { onOpen(item) }, { onDelete(item.id) }) 
+            }
+            if (state.loadingMore) {
+                item("loading") { 
+                    Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        CircularProgressIndicator() 
+                    }
+                }
+            }
+            if (state.paginationError != null) {
+                item("pagination-error") { 
+                    TarmoqdaButton(text = stringResource(Res.string.notifications_load_more_failed), onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) 
+                }
+            } else if (state.hasMore && state.items.isNotEmpty()) {
+                item("load-more") { 
+                    TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) { 
+                        Text(stringResource(Res.string.notifications_load_more)) 
+                    } 
+                }
+            }
         }
     }
 }
 
 @Composable private fun NotificationCard(item: AppNotification, onOpen: () -> Unit, onDelete: () -> Unit) {
     TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = onOpen) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(modifier = Modifier.weight(1f)) {
-                    Text(item.title?.takeIf(String::isNotBlank) ?: stringResource(Res.string.notifications_default_title), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(), 
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text(
+                        item.title?.takeIf(String::isNotBlank) ?: stringResource(Res.string.notifications_default_title), 
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     if (!item.read) {
                         Spacer(Modifier.width(8.dp))
                         TarmoqdaStatusBadge(label = stringResource(Res.string.notifications_new))
                     }
                 }
-                TextButton(onDelete) { Text(stringResource(Res.string.notifications_delete)) }
-            };
-            item.body?.takeIf(String::isNotBlank)?.let { Text(it) };
-            item.createdAtEpochMillis?.let { Text(it.displayTime(), style = MaterialTheme.typography.bodySmall) }
+                TextButton(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { 
+                    Text(stringResource(Res.string.notifications_delete)) 
+                }
+            }
+            item.body?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            item.createdAtEpochMillis?.let { Text(it.displayTime(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 private fun Long.displayTime(): String { val value = kotlin.time.Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()); return "${value.date} ${value.hour.toString().padStart(2, '0')}:${value.minute.toString().padStart(2, '0')}" }
+
 

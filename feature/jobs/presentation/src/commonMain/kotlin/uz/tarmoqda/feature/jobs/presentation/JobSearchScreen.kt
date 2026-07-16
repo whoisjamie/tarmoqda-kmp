@@ -14,27 +14,176 @@ import uz.tarmoqda.core.designsystem.ListStatus
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
+import uz.tarmoqda.core.designsystem.premiumBackground
 import uz.tarmoqda.feature.jobs.resources.Res
 import uz.tarmoqda.feature.jobs.resources.*
 
-@Composable fun JobSearchScreen(state: JobSearchState, onAction: (JobSearchAction) -> Unit, profileCompletionPercent: Int? = null, onOpenProfile: () -> Unit = {}, recommended: RecommendedState? = null, onRetryRecommended: () -> Unit = {}, onOpenSaved: () -> Unit = {}, onOpenApplications: () -> Unit = {}, onOpenInterviews: () -> Unit = {}, onOpenNotifications: () -> Unit = {}, onOpenMessages: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(stringResource(Res.string.jobs_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f)); TextButton(onOpenSaved) { Text(stringResource(Res.string.jobs_saved)) }; OutlinedButton(onOpenProfile) { Text(stringResource(Res.string.jobs_profile)) } }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton(onOpenApplications, Modifier.weight(1f)) { Text(stringResource(Res.string.jobs_applications)) }; OutlinedButton(onOpenInterviews, Modifier.weight(1f)) { Text(stringResource(Res.string.jobs_interviews)) } }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) { TextButton(onOpenNotifications, Modifier.weight(1f)) { Text(stringResource(Res.string.jobs_notifications)) }; TextButton(onOpenMessages, Modifier.weight(1f)) { Text(stringResource(Res.string.jobs_messages)) }; TextButton(onOpenSettings, Modifier.weight(1f)) { Text(stringResource(Res.string.jobs_settings)) } }
-        profileCompletionPercent?.takeIf { it < 100 }?.let { percent -> TarmoqdaCard(Modifier.fillMaxWidth(), onClick = onOpenProfile) { Column(Modifier.padding(14.dp)) { Text(stringResource(Res.string.jobs_profile_completion, percent)); LinearProgressIndicator({ percent / 100f }, Modifier.fillMaxWidth()) } } }
-        recommended?.let { RecommendedSection(it, onRetryRecommended, onOpenProfile) { onAction(JobSearchAction.OpenJob(it)) } }
-        TarmoqdaTextField(state.filters.query, { onAction(JobSearchAction.QueryChanged(it)) }, label = stringResource(Res.string.jobs_search), modifier = Modifier.fillMaxWidth(), singleLine = true)
-        CachedStatusChip(state.isOffline, stringResource(if (state.isStale) Res.string.jobs_cached_stale else Res.string.jobs_cached))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("fulltime" to Res.string.jobs_full_time, "remote" to Res.string.jobs_remote).forEach { (value, label) -> FilterChip(selected = state.filters.type == value || state.filters.workMode == value, onClick = { val next = if (value == "remote") state.filters.copy(workMode = if (state.filters.workMode == value) null else value) else state.filters.copy(type = if (state.filters.type == value) null else value); onAction(JobSearchAction.FiltersChanged(next)) }, label = { Text(stringResource(label)) }) }
+@Composable fun JobSearchScreen(
+    state: JobSearchState, 
+    onAction: (JobSearchAction) -> Unit, 
+    profileCompletionPercent: Int? = null, 
+    onOpenProfile: () -> Unit = {}, 
+    recommended: RecommendedState? = null, 
+    onRetryRecommended: () -> Unit = {}, 
+    onOpenSaved: () -> Unit = {}, 
+    onOpenApplications: () -> Unit = {}, 
+    onOpenInterviews: () -> Unit = {}, 
+    onOpenNotifications: () -> Unit = {}, 
+    onOpenMessages: () -> Unit = {}, 
+    onOpenSettings: () -> Unit = {}
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .padding(16.dp), 
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // App Header Section
+        Row(
+            Modifier.fillMaxWidth(), 
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) { 
+            Text(
+                text = stringResource(Res.string.jobs_title), 
+                style = MaterialTheme.typography.headlineMedium, 
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onOpenSettings) {
+                Text(stringResource(Res.string.jobs_settings), style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.width(4.dp))
+            OutlinedButton(onClick = onOpenProfile) { 
+                Text(stringResource(Res.string.jobs_profile), style = MaterialTheme.typography.bodyMedium) 
+            } 
         }
-        Text(stringResource(Res.string.jobs_results, state.total), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        ListStatus(loading = state.isLoading && state.jobs.isEmpty(), errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null, retryLabel = stringResource(Res.string.jobs_retry), onRetry = { onAction(JobSearchAction.Retry) }, emptyMessage = if (!state.isLoading && state.error == null && state.jobs.isEmpty()) stringResource(Res.string.jobs_empty) else null)
+        
+        // Navigation Quick Actions Row
+        Row(
+            Modifier.fillMaxWidth(), 
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = onOpenApplications, modifier = Modifier.weight(1f)) { 
+                Text(stringResource(Res.string.jobs_applications), style = MaterialTheme.typography.bodySmall) 
+            }
+            OutlinedButton(onClick = onOpenInterviews, modifier = Modifier.weight(1f)) { 
+                Text(stringResource(Res.string.jobs_interviews), style = MaterialTheme.typography.bodySmall) 
+            }
+            OutlinedButton(onClick = onOpenSaved, modifier = Modifier.weight(1f)) { 
+                Text(stringResource(Res.string.jobs_saved), style = MaterialTheme.typography.bodySmall) 
+            }
+        }
+        
+        Row(
+            Modifier.fillMaxWidth(), 
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TextButton(onClick = onOpenNotifications, modifier = Modifier.weight(1f)) { 
+                Text(stringResource(Res.string.jobs_notifications), style = MaterialTheme.typography.bodySmall) 
+            }
+            TextButton(onClick = onOpenMessages, modifier = Modifier.weight(1f)) { 
+                Text(stringResource(Res.string.jobs_messages), style = MaterialTheme.typography.bodySmall) 
+            }
+        }
+
+        // Profile Completion Notice
+        profileCompletionPercent?.takeIf { it < 100 }?.let { percent -> 
+            TarmoqdaCard(Modifier.fillMaxWidth(), onClick = onOpenProfile) { 
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { 
+                    Text(
+                        stringResource(Res.string.jobs_profile_completion, percent),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    LinearProgressIndicator(
+                        progress = { percent / 100f }, 
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    ) 
+                } 
+            } 
+        }
+        
+        // Recommended Jobs Section
+        recommended?.let { 
+            RecommendedSection(it, onRetryRecommended, onOpenProfile) { onAction(JobSearchAction.OpenJob(it)) } 
+        }
+
+        // Search Input
+        TarmoqdaTextField(
+            value = state.filters.query, 
+            onValueChange = { onAction(JobSearchAction.QueryChanged(it)) }, 
+            label = stringResource(Res.string.jobs_search), 
+            modifier = Modifier.fillMaxWidth(), 
+            singleLine = true
+        )
+        
+        // Offline Status
+        CachedStatusChip(state.isOffline, stringResource(if (state.isStale) Res.string.jobs_cached_stale else Res.string.jobs_cached))
+        
+        // Filters chips
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("fulltime" to Res.string.jobs_full_time, "remote" to Res.string.jobs_remote).forEach { (value, label) -> 
+                FilterChip(
+                    selected = state.filters.type == value || state.filters.workMode == value, 
+                    onClick = { 
+                        val next = if (value == "remote") {
+                            state.filters.copy(workMode = if (state.filters.workMode == value) null else value)
+                        } else {
+                            state.filters.copy(type = if (state.filters.type == value) null else value)
+                        }
+                        onAction(JobSearchAction.FiltersChanged(next)) 
+                    }, 
+                    label = { Text(stringResource(label)) }
+                ) 
+            }
+        }
+        
+        // Jobs count indicator
+        Text(
+            text = stringResource(Res.string.jobs_results, state.total), 
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        
+        // Jobs results status/list
+        ListStatus(
+            loading = state.isLoading && state.jobs.isEmpty(), 
+            errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null, 
+            retryLabel = stringResource(Res.string.jobs_retry), 
+            onRetry = { onAction(JobSearchAction.Retry) }, 
+            emptyMessage = if (!state.isLoading && state.error == null && state.jobs.isEmpty()) stringResource(Res.string.jobs_empty) else null
+        )
+        
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-            items(state.jobs, key = { it.id }) { job -> JobCard(job) { onAction(JobSearchAction.OpenJob(it)) } }
-            if (state.hasMore && state.jobs.isNotEmpty()) item { TarmoqdaButton(text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more), onClick = { onAction(JobSearchAction.LoadMore) }, enabled = !state.isLoadingMore, modifier = Modifier.fillMaxWidth()) }
-            state.loadMoreError?.let { item { Text(stringResource(Res.string.jobs_load_more_error), color = MaterialTheme.colorScheme.error); OutlinedButton({ onAction(JobSearchAction.LoadMore) }) { Text(stringResource(Res.string.jobs_retry)) } } }
+            items(state.jobs, key = { it.id }) { job -> 
+                JobCard(job) { onAction(JobSearchAction.OpenJob(it)) } 
+            }
+            if (state.hasMore && state.jobs.isNotEmpty()) {
+                item { 
+                    TarmoqdaButton(
+                        text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more), 
+                        onClick = { onAction(JobSearchAction.LoadMore) }, 
+                        enabled = !state.isLoadingMore, 
+                        modifier = Modifier.fillMaxWidth()
+                    ) 
+                }
+            }
+            state.loadMoreError?.let { 
+                item { 
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(stringResource(Res.string.jobs_load_more_error), color = MaterialTheme.colorScheme.error)
+                        OutlinedButton(onClick = { onAction(JobSearchAction.LoadMore) }) { 
+                            Text(stringResource(Res.string.jobs_retry)) 
+                        } 
+                    }
+                } 
+            }
         }
     }
 }
@@ -45,3 +194,4 @@ import uz.tarmoqda.feature.jobs.resources.*
     return when { min != null && max != null -> "$min–$max UZS"; min != null -> stringResource(Res.string.jobs_salary_from, min); else -> stringResource(Res.string.jobs_salary_up_to, max.orEmpty()) }
 }
 private fun shortSalary(value: Int): String = when { value >= 1_000_000 -> "${value / 1_000_000.0}".trimEnd('0').trimEnd('.') + " mln"; value >= 1_000 -> "${value / 1_000}k"; else -> value.toString() }
+

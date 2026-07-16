@@ -22,18 +22,102 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.feature.jobs.resources.Res
 import uz.tarmoqda.feature.jobs.resources.*
 
+import uz.tarmoqda.core.designsystem.premiumBackground
+import uz.tarmoqda.core.designsystem.ScreenHeader
+
 data class JobDetailState(val job: Job? = null, val loading: Boolean = true, val error: DataError.Network? = null)
 class JobDetailViewModel(private val id: String, private val repository: JobsRepository) : ViewModel() {
     private val mutableState = MutableStateFlow(JobDetailState()); val state = mutableState.asStateFlow()
     init { load() }
     fun load() { viewModelScope.launch { mutableState.update { it.copy(loading = true, error = null) }; when (val result = repository.detail(id)) { is Result.Success -> mutableState.value = JobDetailState(result.data, false); is Result.Failure -> mutableState.value = JobDetailState(error = result.error, loading = false) } } }
 }
-@Composable fun JobDetailScreen(state: JobDetailState, onRetry: () -> Unit, onBack: () -> Unit, onCompany: (String) -> Unit = {}, onApply: (Job) -> Unit = {}) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        OutlinedButton(onBack) { Text("←") }
-        if (state.loading) CircularProgressIndicator()
-        state.error?.let { Text(stringResource(if (it == DataError.Network.NOT_FOUND) Res.string.job_removed else Res.string.job_detail_error), color = MaterialTheme.colorScheme.error); TarmoqdaButton(text = stringResource(Res.string.jobs_retry), onClick = onRetry, modifier = Modifier.fillMaxWidth()) }
-        state.job?.let { job -> Text(job.title, style = MaterialTheme.typography.headlineMedium); job.company?.let { TextButton({ onCompany(it.id) }) { Text(it.name, style = MaterialTheme.typography.titleMedium) } }; job.description?.let { Text(it) }; job.requirements?.let { Text(stringResource(Res.string.job_requirements), style = MaterialTheme.typography.titleLarge); Text(it) }; job.benefits?.let { Text(stringResource(Res.string.job_benefits), style = MaterialTheme.typography.titleLarge); Text(it) }; TarmoqdaButton(text = stringResource(Res.string.job_apply), onClick = { onApply(job) }, modifier = Modifier.fillMaxWidth()) }
+
+@Composable fun JobDetailScreen(
+    state: JobDetailState, 
+    onRetry: () -> Unit, 
+    onBack: () -> Unit, 
+    onCompany: (String) -> Unit = {}, 
+    onApply: (Job) -> Unit = {}
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .padding(16.dp), 
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        ScreenHeader(
+            title = stringResource(Res.string.jobs_title), 
+            onBack = onBack
+        )
+        
+        when {
+            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
+            state.error != null -> {
+                Column(
+                    modifier = Modifier.fillMaxSize(), 
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        stringResource(if (state.error == DataError.Network.NOT_FOUND) Res.string.job_removed else Res.string.job_detail_error), 
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    TarmoqdaButton(text = stringResource(Res.string.jobs_retry), onClick = onRetry, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            else -> state.job?.let { job ->
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Job Meta Info Card
+                    uz.tarmoqda.core.designsystem.TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(job.title, style = MaterialTheme.typography.headlineMedium)
+                            job.company?.let { company ->
+                                TextButton(
+                                    onClick = { onCompany(company.id) },
+                                    modifier = Modifier.padding(start = 0.dp)
+                                ) { 
+                                    Text(company.name, style = MaterialTheme.typography.titleMedium) 
+                                } 
+                            }
+                            Text(listOfNotNull(job.type, job.workMode).joinToString(" • "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    
+                    // Description Section
+                    job.description?.takeIf(String::isNotBlank)?.let { description ->
+                        Text(stringResource(Res.string.jobs_title), style = MaterialTheme.typography.titleLarge)
+                        Text(description, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    
+                    // Requirements Section
+                    job.requirements?.takeIf(String::isNotBlank)?.let { requirements ->
+                        Text(stringResource(Res.string.job_requirements), style = MaterialTheme.typography.titleLarge)
+                        Text(requirements, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    
+                    // Benefits Section
+                    job.benefits?.takeIf(String::isNotBlank)?.let { benefits ->
+                        Text(stringResource(Res.string.job_benefits), style = MaterialTheme.typography.titleLarge)
+                        Text(benefits, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    
+                    Spacer(Modifier.height(16.dp))
+                    
+                    TarmoqdaButton(
+                        text = stringResource(Res.string.job_apply), 
+                        onClick = { onApply(job) }, 
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
     }
 }
+
 
