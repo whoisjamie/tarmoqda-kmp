@@ -34,4 +34,41 @@ class DeepLinkResolverTest {
         val result = assertIs<DeepLinkResolution.RequireAuthentication>(resolveDeepLink("tarmoqda://messages", false))
         assertEquals(MessagesRoute, result.route)
     }
+
+    @Test
+    fun companyDeepLinkIsResolved() {
+        val result = resolveDeepLink("https://tarmoqda.uz/companies/comp-77", authenticated = true)
+        val open = assertIs<DeepLinkResolution.Open>(result)
+        assertEquals(CompanyRoute("comp-77"), open.route)
+    }
+
+    @Test
+    fun applicationsListDeepLinkIsProtected() {
+        val result = assertIs<DeepLinkResolution.RequireAuthentication>(resolveDeepLink("tarmoqda://applications", false))
+        assertEquals(ApplicationsRoute, result.route)
+    }
+
+    @Test
+    fun interviewsListDeepLinkIsProtected() {
+        val result = assertIs<DeepLinkResolution.RequireAuthentication>(resolveDeepLink("tarmoqda://interviews", false))
+        assertEquals(InterviewsRoute, result.route)
+    }
+
+    @Test
+    fun idLengthAndCharactersSafetyBounds() {
+        // Safe ID with max allowed length (128 characters)
+        val maxLenId = "a".repeat(128)
+        val maxResult = resolveDeepLink("tarmoqda://jobs/$maxLenId", authenticated = true)
+        val openMax = assertIs<DeepLinkResolution.Open>(maxResult)
+        assertEquals(JobDetailRoute(maxLenId), openMax.route)
+
+        // Unsafe ID exceeding max allowed length (129 characters)
+        val toolongId = "a".repeat(129)
+        assertIs<DeepLinkResolution.Unsupported>(resolveDeepLink("tarmoqda://jobs/$toolongId", authenticated = true))
+
+        // Unsafe ID containing illegal special characters
+        assertIs<DeepLinkResolution.Unsupported>(resolveDeepLink("tarmoqda://jobs/job$123", authenticated = true))
+        assertIs<DeepLinkResolution.Unsupported>(resolveDeepLink("tarmoqda://jobs/job.123", authenticated = true))
+        assertIs<DeepLinkResolution.Unsupported>(resolveDeepLink("tarmoqda://jobs/", authenticated = true))
+    }
 }

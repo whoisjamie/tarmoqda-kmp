@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.asSharedFlow
  * @property refreshToken The long-lived token used to obtain new access tokens when they expire.
  * @property userId Optional backend identifier of the candidate account, used as the account-isolation key for caching.
  */
-data class StoredSession(val accessToken: String, val refreshToken: String, val userId: String? = null)
+data class StoredSession(val accessToken: String, val refreshToken: String, val userId: String? = null) {
+    override fun toString(): String = "StoredSession(accessToken=[MASKED], refreshToken=[MASKED], userId=$userId)"
+}
 
 /**
  * Contract for a secure persistent storage engine handling candidate tokens and scopes.
