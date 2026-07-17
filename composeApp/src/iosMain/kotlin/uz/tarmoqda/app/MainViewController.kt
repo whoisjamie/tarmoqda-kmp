@@ -2,6 +2,7 @@ package uz.tarmoqda.app
 
 import androidx.compose.ui.window.ComposeUIViewController
 import uz.tarmoqda.core.network.ApiEnvironment
+import uz.tarmoqda.core.common.AppLogger
 import uz.tarmoqda.core.database.IosDatabaseFactory
 import uz.tarmoqda.core.network.platformHttpClient
 import uz.tarmoqda.core.navigation.DeepLinkDispatcher
@@ -45,6 +46,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
     val syncManager = OfflineSyncManager(database.pendingMutationDao())
     val bundle = NSBundle.mainBundle
     val environment = ApiEnvironment.fromBuildValue(bundle.objectForInfoDictionaryKey("TarmoqdaApiEnvironment") as? String)
+    AppLogger.enabled = environment != ApiEnvironment.Production
     val version = bundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "Unknown"
     val build = bundle.objectForInfoDictionaryKey("CFBundleVersion") as? String ?: "Unknown"
     val client = platformHttpClient(environment, storage, invalidationBus)

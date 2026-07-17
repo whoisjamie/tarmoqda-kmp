@@ -9,9 +9,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import uz.tarmoqda.core.common.AppLogger
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.feature.auth.domain.AuthRepository
 import uz.tarmoqda.core.security.SessionInvalidationBus
+
+private const val TAG = "TarmoqdaSession"
 
 sealed interface SessionState {
     data object Restoring : SessionState
@@ -32,7 +35,8 @@ class SessionViewModel(
 
     init {
         if (invalidationBus != null) viewModelScope.launch {
-            invalidationBus.events.collect {
+            invalidationBus.events.collect { reason ->
+                AppLogger.w(TAG, "invalidation event received: $reason -> forcing SessionState.Expired")
                 clearUserDataSafely()
                 mutableAccountId.value = null
                 mutableState.value = SessionState.Expired
@@ -44,8 +48,12 @@ class SessionViewModel(
                     mutableAccountId.value = session.userId
                     SessionState.Authenticated
                 } ?: SessionState.Unauthenticated
-                is Result.Failure -> SessionState.Unauthenticated
+                is Result.Failure -> {
+                    AppLogger.w(TAG, "restoreSession failed: ${result.error}")
+                    SessionState.Unauthenticated
+                }
             }
+            AppLogger.d(TAG, "restoreSession resolved to $restored")
             // An invalidation event racing this restore must win: never resurrect a session already declared expired.
             mutableState.update { current -> if (current == SessionState.Expired) current else restored }
         }
@@ -55,12 +63,14 @@ class SessionViewModel(
         viewModelScope.launch {
             val restored = repository.restoreSession()
             if (restored is Result.Success) mutableAccountId.value = restored.data?.userId
+            AppLogger.d(TAG, "onAuthenticated: accountId=${mutableAccountId.value}")
             mutableState.value = SessionState.Authenticated
         }
     }
 
     fun signOut() {
         viewModelScope.launch {
+            AppLogger.d(TAG, "signOut requested")
             // SecureAuthRepository clears local credentials before its first network suspension.
             // The remote invalidation may continue without delaying cache removal or navigation.
             launch(start = CoroutineStart.UNDISPATCHED) { repository.signOut() }

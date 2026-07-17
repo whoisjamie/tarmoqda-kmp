@@ -16,6 +16,7 @@ import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import uz.tarmoqda.core.common.Result
+import uz.tarmoqda.core.network.errorMessage
 import uz.tarmoqda.feature.auth.domain.AuthError
 import uz.tarmoqda.feature.auth.domain.AuthSession
 import uz.tarmoqda.feature.auth.domain.AccountDetails
@@ -38,7 +39,7 @@ class KtorAuthRemoteDataSource(private val client: HttpClient) : AuthRemoteDataS
     override suspend fun signIn(credentials: SignInCredentials): Result<AuthSession, AuthError> = request {
         val response = client.post("client/auth/mobile/signin") {
             contentType(ContentType.Application.Json)
-            setBody(SignInRequestDto(credentials.phone.filter(Char::isDigit), credentials.password))
+            setBody(SignInRequestDto(credentials.phone.normalizedPhone(), credentials.password))
         }
         when (response.status) {
             HttpStatusCode.OK, HttpStatusCode.Created -> {
@@ -93,9 +94,17 @@ class KtorAuthRemoteDataSource(private val client: HttpClient) : AuthRemoteDataS
         }
         when (response.status) {
             HttpStatusCode.OK, HttpStatusCode.Created -> Result.Success(AuthTokensDto.fromApi(response.body<JsonElement>())?.toDomain())
-            HttpStatusCode.Conflict -> Result.Failure(AuthError.UsernameTaken)
             HttpStatusCode.TooManyRequests -> Result.Failure(AuthError.RateLimited)
-            HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity -> Result.Failure(AuthError.Server)
+            // The backend always reports validation failures (taken username, unverified phone, etc.)
+            // as 400 with a message — it never sends 409. Classify by the message instead of a status code.
+            HttpStatusCode.BadRequest, HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity -> {
+                val message = response.body<JsonElement>().errorMessage().orEmpty().lowercase()
+                when {
+                    "username" in message -> Result.Failure(AuthError.UsernameTaken)
+                    "phone" in message -> Result.Failure(AuthError.PhoneAlreadyRegistered)
+                    else -> Result.Failure(AuthError.Server)
+                }
+            }
             else -> Result.Failure(AuthError.Server)
         }
     }
@@ -151,7 +160,8 @@ private fun io.ktor.client.statement.HttpResponse.toVerifyOtpResult(): Result<Un
     else -> Result.Failure(AuthError.Server)
 }
 
-private fun String.normalizedPhone(): String = filter(Char::isDigit)
+/** Strips formatting and the "998" Uzbek country code — the API expects the bare 9-digit local number. */
+private fun String.normalizedPhone(): String = filter(Char::isDigit).removePrefix("998")
 
 private fun io.ktor.client.statement.HttpResponse.toResetResult(): Result<Unit, AuthError> = when (status) {
     HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.NoContent -> Result.Success(Unit)

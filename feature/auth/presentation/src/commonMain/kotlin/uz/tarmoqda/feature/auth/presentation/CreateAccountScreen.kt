@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -38,7 +39,12 @@ fun CreateAccountScreen(state: CreateAccountState, onAction: (CreateAccountActio
         )
         AccountField(state.firstName, { onAction(CreateAccountAction.FirstNameChanged(it)) }, Res.string.first_name, state.fieldErrors["firstName"])
         AccountField(state.lastName, { onAction(CreateAccountAction.LastNameChanged(it)) }, Res.string.last_name, state.fieldErrors["lastName"])
-        AccountField(state.username, { onAction(CreateAccountAction.UsernameChanged(it)) }, Res.string.username_label, state.fieldErrors["username"])
+        UsernameField(
+            value = state.username,
+            onChange = { onAction(CreateAccountAction.UsernameChanged(it)) },
+            error = state.fieldErrors["username"],
+            availability = state.usernameAvailability,
+        )
         TarmoqdaTextField(
             value = state.password,
             onValueChange = { onAction(CreateAccountAction.PasswordChanged(it)) },
@@ -59,6 +65,35 @@ fun CreateAccountScreen(state: CreateAccountState, onAction: (CreateAccountActio
 @Composable
 private fun AccountField(value: String, onChange: (String) -> Unit, label: org.jetbrains.compose.resources.StringResource, error: AccountValidationError?) {
     TarmoqdaTextField(value, onChange, label = stringResource(label), isError = error != null, supportingText = error?.message(), singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+}
+
+@Composable
+private fun UsernameField(value: String, onChange: (String) -> Unit, error: AccountValidationError?, availability: UsernameAvailability) {
+    val supportingText = when {
+        error != null -> error.message()
+        availability == UsernameAvailability.TAKEN -> stringResource(Res.string.error_username_taken)
+        availability == UsernameAvailability.AVAILABLE -> stringResource(Res.string.username_available)
+        availability == UsernameAvailability.CHECKING -> stringResource(Res.string.username_checking)
+        else -> null
+    }
+    TarmoqdaTextField(
+        value = value,
+        onValueChange = onChange,
+        label = stringResource(Res.string.username_label),
+        isError = error != null || availability == UsernameAvailability.TAKEN,
+        supportingText = supportingText,
+        trailingIcon = availabilityIndicator(availability),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun availabilityIndicator(availability: UsernameAvailability): (@Composable () -> Unit)? = when (availability) {
+    UsernameAvailability.CHECKING -> { { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) } }
+    UsernameAvailability.AVAILABLE -> { { Text("✓", color = Color(0xFF059669), fontWeight = FontWeight.Bold) } }
+    UsernameAvailability.TAKEN -> { { Text("✕", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) } }
+    UsernameAvailability.IDLE -> null
 }
 
 

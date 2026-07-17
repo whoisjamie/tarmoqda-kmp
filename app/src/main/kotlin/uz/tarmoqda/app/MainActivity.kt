@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import uz.tarmoqda.core.network.ApiEnvironment
+import uz.tarmoqda.core.common.AppLogger
 import uz.tarmoqda.core.database.AndroidDatabaseFactory
 import uz.tarmoqda.core.network.platformHttpClient
 import uz.tarmoqda.core.navigation.DeepLinkDispatcher
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
         val database = AndroidDatabaseFactory(applicationContext).create()
         val syncManager = OfflineSyncManager(database.pendingMutationDao())
         val environment = ApiEnvironment.fromBuildValue(BuildConfig.API_ENVIRONMENT)
+        AppLogger.enabled = environment != ApiEnvironment.Production
         val client = platformHttpClient(environment, storage, invalidationBus)
         val repository = SecureAuthRepository(
             remote = KtorAuthRemoteDataSource(client),

@@ -7,7 +7,7 @@ import uz.tarmoqda.core.common.Result
  *
  * Rules:
  * - First and last name must not be blank.
- * - Username must be 3–30 characters, alphanumeric or underscore only.
+ * - Username must be 4–24 characters, lowercase letters, digits, or underscore only.
  * - Password must be at least 8 characters.
  *
  * Returns per-field errors keyed by field name, enabling inline form validation.
@@ -28,7 +28,7 @@ class ValidateAccountDetails {
     }
 
     private companion object {
-        /** Allowed username pattern: 3–30 ASCII alphanumeric characters or underscores. */
-        val USERNAME = Regex("^[a-zA-Z0-9_]{3,30}$")
+        /** Allowed username pattern: 4–24 lowercase ASCII letters, digits, or underscores — matches the backend contract. */
+        val USERNAME = Regex("^[a-z0-9_]{4,24}$")
     }
 }

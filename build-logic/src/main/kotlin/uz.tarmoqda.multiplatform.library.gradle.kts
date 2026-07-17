@@ -16,6 +16,9 @@ kotlin {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(libs.findVersion("jvmTarget").get().requiredVersion))
         }
+        // Works around AGP 9 / com.android.kotlin.multiplatform.library not packaging Compose
+        // Multiplatform resources into the consuming app's assets (JetBrains CMP-9547).
+        experimentalProperties["android.experimental.kmp.enableAndroidResources"] = true
     }
     iosArm64()
     iosSimulatorArm64()
