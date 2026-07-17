@@ -48,7 +48,7 @@ import uz.tarmoqda.feature.jobs.resources.*
                 TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         JobSummary(job, modifier = Modifier.clickable { onOpen(job.id) }.fillMaxWidth())
-                        Divider()
+                        HorizontalDivider()
                         TextButton(
                             onClick = { onRemove(job.id) }, 
                             enabled = state.mutationJobId == null,
