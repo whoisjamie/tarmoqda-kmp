@@ -3,7 +3,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "uz.tarmoqda.feature.profile.domain" }
+    android { namespace = "uz.tarmoqda.feature.profile.domain" }
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:common"))

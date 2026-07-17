@@ -3,7 +3,6 @@ package uz.tarmoqda.core.designsystem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -261,18 +260,22 @@ fun TarmoqdaStatusBadge(
 
 /**
  * Shared scaffold for onboarding/auth form screens: back header, branded logo badge, a form
- * card, and a bottom-pinned action [footer]. Used by every screen in the phone/OTP/password
+ * card, and a bottom-pinned primary action button. Used by every screen in the phone/OTP/password
  * signup and recovery flow so the chrome stays visually identical without copy-pasting it.
  *
  * @param onBack Callback for the header's back button.
- * @param footer Bottom-pinned content (typically the primary action button), aligned via [BoxScope].
+ * @param footerText Label of the bottom-pinned primary action button.
+ * @param onFooterClick Callback for the primary action button.
  * @param cardContent Form content placed inside the card, below the logo badge.
  */
 @Composable
 fun AuthScreenScaffold(
     onBack: () -> Unit,
-    footer: @Composable BoxScope.() -> Unit,
+    footerText: String,
+    onFooterClick: () -> Unit,
     modifier: Modifier = Modifier,
+    footerEnabled: Boolean = true,
+    footerLoading: Boolean = false,
     cardContent: @Composable ColumnScope.() -> Unit,
 ) {
     Box(modifier = modifier.fillMaxSize().premiumBackground().padding(24.dp)) {
@@ -283,7 +286,7 @@ fun AuthScreenScaffold(
             ScreenHeader(title = "", onBack = onBack, modifier = Modifier.align(Alignment.Start))
             Spacer(Modifier.height(16.dp))
             Box(
-                modifier = Modifier.size(72.dp).background(Color(0xFF0F2C59), RoundedCornerShape(18.dp)),
+                modifier = Modifier.size(72.dp).background(TarmoqdaColors.PrimaryBlue, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = "T", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
@@ -299,7 +302,13 @@ fun AuthScreenScaffold(
             }
             Spacer(Modifier.height(100.dp))
         }
-        footer()
+        TarmoqdaButton(
+            text = footerText,
+            onClick = onFooterClick,
+            enabled = footerEnabled,
+            loading = footerLoading,
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+        )
     }
 }
 

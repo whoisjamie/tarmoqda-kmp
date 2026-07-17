@@ -3,7 +3,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "uz.tarmoqda.core.security" }
+    android { namespace = "uz.tarmoqda.core.security" }
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)

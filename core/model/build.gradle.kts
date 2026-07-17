@@ -4,5 +4,5 @@ plugins {
 
 
 kotlin {
-    androidLibrary { namespace = "uz.tarmoqda.core.model" }
+    android { namespace = "uz.tarmoqda.core.model" }
 }

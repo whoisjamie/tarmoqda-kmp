@@ -13,7 +13,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
-import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.feature.auth.resources.*
 
@@ -22,15 +21,10 @@ fun PhoneEntryScreen(state: PhoneEntryState, onAction: (PhoneEntryAction) -> Uni
     AuthScreenScaffold(
         onBack = onBack,
         modifier = modifier,
-        footer = {
-            TarmoqdaButton(
-                text = stringResource(Res.string.continue_label),
-                onClick = { onAction(PhoneEntryAction.Submit) },
-                enabled = !state.isSubmitting,
-                loading = state.isSubmitting,
-                modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-            )
-        },
+        footerText = stringResource(Res.string.continue_label),
+        onFooterClick = { onAction(PhoneEntryAction.Submit) },
+        footerEnabled = !state.isSubmitting,
+        footerLoading = state.isSubmitting,
     ) {
         Text(
             text = stringResource(Res.string.signup_phone_heading),

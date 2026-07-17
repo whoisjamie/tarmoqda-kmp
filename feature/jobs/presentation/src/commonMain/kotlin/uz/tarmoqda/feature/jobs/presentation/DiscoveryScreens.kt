@@ -44,17 +44,10 @@ import uz.tarmoqda.feature.jobs.resources.*
         CachedStatusChip(state.offline, stringResource(Res.string.jobs_cached))
         ListStatus(loading = state.loading, errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null, retryLabel = stringResource(Res.string.jobs_retry), onRetry = onRetry, emptyMessage = if (state.jobs.isEmpty()) stringResource(Res.string.jobs_saved_empty) else null)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(state.jobs, key = Job::id) { job -> 
+            items(state.jobs, key = Job::id) { job ->
                 TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(
-                            modifier = Modifier.clickable { onOpen(job.id) }.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(job.title, style = MaterialTheme.typography.titleMedium)
-                            job.company?.name?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                            Text(listOfNotNull(job.type, job.workMode).joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        JobSummary(job, modifier = Modifier.clickable { onOpen(job.id) }.fillMaxWidth())
                         Divider()
                         TextButton(
                             onClick = { onRemove(job.id) }, 
@@ -151,11 +144,16 @@ import uz.tarmoqda.feature.jobs.resources.*
 
 @Composable internal fun JobCard(job: Job, onOpen: (String) -> Unit) {
     TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpen(job.id) }) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(job.title, style = MaterialTheme.typography.titleMedium)
-            job.company?.name?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Text(listOfNotNull(job.type, job.workMode).joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        JobSummary(job, modifier = Modifier.padding(16.dp))
+    }
+}
+
+/** Title/company/type-workMode summary block shared by [JobCard] and the saved-jobs list. */
+@Composable private fun JobSummary(job: Job, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(job.title, style = MaterialTheme.typography.titleMedium)
+        job.company?.name?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        Text(listOfNotNull(job.type, job.workMode).joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

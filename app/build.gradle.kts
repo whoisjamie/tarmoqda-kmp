@@ -1,15 +1,14 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
 }
 
 android {
     namespace = "uz.tarmoqda.app"
-    compileSdk = 36
+    compileSdk = libs.versions.compileSdk.get().toInt()
     defaultConfig {
         applicationId = "uz.tarmoqda.tarmoqda.kmp"
-        minSdk = 24
+        minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
@@ -29,7 +28,8 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    val javaVersion = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+    compileOptions { sourceCompatibility = javaVersion; targetCompatibility = javaVersion }
 }
 
 dependencies {
@@ -57,8 +57,5 @@ dependencies {
     implementation(project(":feature:messaging:data"))
     implementation(project(":feature:settings:domain"))
     implementation(libs.androidx.activity.compose)
-    implementation(libs.compose.runtime)
-    implementation(libs.compose.ui)
-    implementation(libs.compose.material3)
     implementation(libs.ktor.client.core)
 }

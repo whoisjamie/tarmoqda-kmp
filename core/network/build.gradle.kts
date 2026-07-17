@@ -4,7 +4,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "uz.tarmoqda.core.network" }
+    android { namespace = "uz.tarmoqda.core.network" }
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:common"))

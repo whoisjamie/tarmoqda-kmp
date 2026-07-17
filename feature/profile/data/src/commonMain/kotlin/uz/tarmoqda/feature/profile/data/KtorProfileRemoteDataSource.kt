@@ -15,9 +15,9 @@ import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
+import uz.tarmoqda.core.network.unwrapEnvelope
 import uz.tarmoqda.feature.profile.domain.CandidateProfile
 import uz.tarmoqda.feature.profile.domain.Education
 import uz.tarmoqda.feature.profile.domain.Experience
@@ -47,9 +47,8 @@ class KtorProfileRemoteDataSource(private val client: HttpClient) : ProfileRemot
             HttpStatusCode.Forbidden -> Result.Failure(DataError.Network.FORBIDDEN)
             HttpStatusCode.TooManyRequests -> Result.Failure(DataError.Network.RATE_LIMITED)
             HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.Accepted, HttpStatusCode.NoContent -> {
-                val element = response.body<JsonElement>()
-                val root = element as? JsonObject ?: return@safeRequest Result.Failure(DataError.Network.SERIALIZATION)
-                val data = root["data"] as? JsonObject ?: root
+                val data = response.body<JsonElement>().unwrapEnvelope()
+                    ?: return@safeRequest Result.Failure(DataError.Network.SERIALIZATION)
                 val resume = data["resume"] ?: data
                 val dto = runCatching { json.decodeFromJsonElement(ProfileDto.serializer(), resume) }.getOrNull()
                     ?: return@safeRequest Result.Failure(DataError.Network.SERIALIZATION)

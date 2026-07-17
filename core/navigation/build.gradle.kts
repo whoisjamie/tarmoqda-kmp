@@ -4,7 +4,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "uz.tarmoqda.core.navigation" }
+    android { namespace = "uz.tarmoqda.core.navigation" }
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)

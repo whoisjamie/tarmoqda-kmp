@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -13,7 +12,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
-import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.feature.auth.resources.*
 
@@ -22,15 +20,10 @@ fun PasswordRecoveryScreen(state: PasswordRecoveryState, onAction: (RecoveryActi
     AuthScreenScaffold(
         onBack = onBack,
         modifier = modifier,
-        footer = {
-            TarmoqdaButton(
-                text = if (state.step == RecoveryStep.PASSWORD) stringResource(Res.string.reset_password) else stringResource(Res.string.continue_label),
-                onClick = { onAction(RecoveryAction.Continue) },
-                enabled = !state.isSubmitting,
-                loading = state.isSubmitting,
-                modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-            )
-        },
+        footerText = if (state.step == RecoveryStep.PASSWORD) stringResource(Res.string.reset_password) else stringResource(Res.string.continue_label),
+        onFooterClick = { onAction(RecoveryAction.Continue) },
+        footerEnabled = !state.isSubmitting,
+        footerLoading = state.isSubmitting,
     ) {
         Text(
             text = state.heading(),

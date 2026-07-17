@@ -3,7 +3,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary { namespace = "uz.tarmoqda.feature.auth.domain" }
+    android { namespace = "uz.tarmoqda.feature.auth.domain" }
     sourceSets {
         commonMain.dependencies { api(project(":core:common")) }
         commonTest.dependencies { implementation(libs.kotlin.test) }

@@ -1,20 +1,11 @@
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    id("com.android.kotlin.multiplatform.library")
-    alias(libs.plugins.compose.multiplatform)
-    alias(libs.plugins.compose.compiler)
+    id("uz.tarmoqda.multiplatform.library")
+    id("uz.tarmoqda.compose.library")
     alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
-    androidLibrary {
-        namespace = "uz.tarmoqda.app.shared"
-        compileSdk = 36
-        minSdk = 24
-        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
-    }
-    iosArm64()
-    iosSimulatorArm64()
+    android { namespace = "uz.tarmoqda.app.shared" }
 
     targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
         binaries.framework {
