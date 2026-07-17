@@ -160,7 +160,12 @@ private fun io.ktor.client.statement.HttpResponse.toVerifyOtpResult(): Result<Un
     else -> Result.Failure(AuthError.Server)
 }
 
-/** Strips formatting and the "998" Uzbek country code — the API expects the bare 9-digit local number. */
+/**
+ * Strips formatting and the "998" Uzbek country code, leaving the bare 9-digit local number.
+ * Verified live against the production backend: OTP request/verify/resend and sign-in all
+ * resolve correctly on the 9-digit form. The API docs show a 998-prefixed example, but that
+ * does not match observed behavior — trust the live contract over the docs here.
+ */
 private fun String.normalizedPhone(): String = filter(Char::isDigit).removePrefix("998")
 
 private fun io.ktor.client.statement.HttpResponse.toResetResult(): Result<Unit, AuthError> = when (status) {
