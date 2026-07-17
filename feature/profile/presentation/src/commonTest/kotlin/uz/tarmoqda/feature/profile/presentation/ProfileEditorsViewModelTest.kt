@@ -129,7 +129,7 @@ class ProfileEditorsViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(listOf(7, 8), repository.jobPreference?.fieldIds)
         assertEquals(listOf(3), repository.jobPreference?.regionIds)
-        assertTrue(repository.jobPreference?.remote == true)
+        assertEquals(repository.jobPreference?.remote, true)
     }
 
     @Test

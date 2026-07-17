@@ -3,11 +3,10 @@ plugins {
 }
 
 kotlin {
+    androidLibrary { namespace = "uz.tarmoqda.core.platform" }
     sourceSets {
         commonMain.dependencies {}
-        androidMain.dependencies {}
+        androidMain.dependencies { implementation(libs.androidx.core.ktx) }
     }
 }
-
-android { namespace = "uz.tarmoqda.core.platform" }
 

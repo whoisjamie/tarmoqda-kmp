@@ -8,4 +8,4 @@ Run `./scripts/verify.sh` before a release candidate. It checks module/source bo
 
 Debug uses `uz.tarmoqda.tarmoqda.kmp.dev`, a `-dev` version suffix and the development environment. Release uses `uz.tarmoqda.tarmoqda.kmp` and production by default. The Flutter production identifier is not claimed until replacement approval, signing, domain association and rollback readiness are complete.
 
-CI is KMP path-filtered with read-only repository permissions. Signing credentials, Firebase configuration and store secrets remain outside source control.
+No CI pipeline is configured yet (see `docs/TESTING.md`); `scripts/verify.sh` must be run locally before a release candidate. Signing credentials, Firebase configuration and store secrets remain outside source control.

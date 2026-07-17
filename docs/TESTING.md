@@ -7,7 +7,7 @@
 - Platform: secure storage, notifications, deep links, image picker, permissions, lifecycle and external actions.
 - End to end: registration through application tracking; session expiry; offline restart; message retry/acknowledgement; upload; push routing; logout clearing.
 
-CI must run formatting checks, Detekt, dependency analysis, common tests, Android build/tests, iOS simulator build/tests, Room schema validation, coverage, secret scanning and dependency audit.
+Today `scripts/check_architecture.sh` and `scripts/verify.sh` are the only automated gates (see below); there is no CI pipeline configured yet. Formatting checks, Detekt, dependency analysis, coverage, secret scanning and dependency audit are not wired and remain open engineering debt.
 
 Session tests must verify access-token attachment, refresh authorization, flat/nested rotated-token parsing, original-request retry, definitive rejection clearing, transient failure retention and session-expiry presentation. Deep-link tests must reject unknown hosts/routes and unsafe IDs and must defer protected destinations while signed out.
 
@@ -15,4 +15,4 @@ Platform deep-link verification covers Android cold/warm intents, iOS custom URL
 
 ## Automated repository gate
 
-`scripts/check_architecture.sh` enforces feature isolation and scans production Kotlin sources for endpoint bypasses, credential-shaped literals, private keys and raw console logging. The KMP GitHub Actions workflow runs shared/Android checks on Linux and native iOS Debug/Release checks on macOS. A debug build alone is insufficient because optimized release toolchains and environment values differ.
+`scripts/check_architecture.sh` enforces feature isolation and scans production Kotlin sources for endpoint bypasses, credential-shaped literals, private keys and raw console logging. `scripts/verify.sh` runs this gate plus the shared test suite and debug/release Android and iOS builds. No GitHub Actions workflow exists yet (no `.github` directory is committed); running `scripts/verify.sh` locally before merging is the current substitute. A debug build alone is insufficient because optimized release toolchains and environment values differ.

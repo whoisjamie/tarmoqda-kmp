@@ -7,6 +7,6 @@
 - Expected failures return `Result`; cancellation is rethrown and never converted into an unknown error.
 - Lazy lists use stable keys. Searches cancel stale requests and debounce input.
 - Cross-feature navigation is a callback. Complex objects are not navigation arguments.
-- Constructor injection is mandatory. Koin `singleOf`, `factoryOf` and `viewModelOf` are preferred.
+- Constructor injection is mandatory. Koin `singleOf`, `factoryOf` and `viewModelOf` are the target pattern, but Koin is not wired yet; the current composition root (`:app`'s `MainActivity`) constructs dependencies manually (see `docs/FINAL_REVIEW.md`).
 - Tests use fakes, coroutine test dispatchers, Turbine and AssertK. Screens with three or more UI scenarios use robots.
 

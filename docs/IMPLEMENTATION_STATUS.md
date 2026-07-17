@@ -8,7 +8,7 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 
 - Product, migration, architecture, design, code, API, offline, security, test, platform, accessibility, performance and release contracts established.
 - Initial ADR accepted.
-- Reproducible Gradle 8.14 wrapper and pinned dependency catalog created.
+- Reproducible Gradle 9.6.1 wrapper and pinned dependency catalog created.
 - Android 24+/iOS 14+ Compose Multiplatform module created.
 - Shared result/error, pagination, design theme, environment and localization foundations created.
 - Android debug APK and iOS Simulator Kotlin compilation verified.
@@ -56,11 +56,11 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 - `GET /resume/me` supports direct, `data` and `data.resume` envelopes, treats 404 as no resume, rejects missing stable IDs and maps authentication/offline/server failures to typed errors.
 - Profile mapping deduplicates repeated skills, languages and interests while preserving server order.
 - Completion and Ktor resume-contract tests pass on Android and iOS Simulator.
-- Room 2.8.4 KMP with bundled SQLite 2.6.2 is configured for Android and iOS, with a committed version-1 schema export.
+- Room 2.8.4 KMP with bundled SQLite 2.7.0 is configured for Android and iOS, with a committed version-1 schema export.
 - The resume cache is keyed by authenticated account ID and stores payload plus freshness metadata without storing credentials.
 - The offline-first repository observes Room, refreshes from the API, preserves cached content on offline failure, reports refreshing/offline/stale/last-updated state and supports account-scoped clearing.
 - Repository tests verify account isolation and cached-profile retention during offline refresh on Android and iOS.
-- AGP was upgraded from 8.9.1 to stable 8.13.2: 8.10 first satisfied the KSP compiler requirement, while 8.13.2 is the minimum release whose bundled R8 supports Kotlin 2.3 release shrinking.
+- AGP was upgraded to 9.0.1 (Kotlin 2.4.10, Gradle 9.6.1). Every core/feature module was migrated from `com.android.library` + `kotlin.androidTarget()` to the new `com.android.kotlin.multiplatform.library` plugin with a `kotlin.androidLibrary {}` block, since AGP 9 no longer supports applying `com.android.library`/`com.android.application` in the same module as `kotlin.multiplatform`. `composeApp` was split into a thin `:app` Android application module (owns `MainActivity`, the manifest, and the composition root) and the `composeApp` KMP library module (owns the shared `App()` UI, unaffected on iOS).
 - Android and iOS now construct the Room database with bundled SQLite in platform-appropriate persistent locations and background query contexts.
 - Secure sessions persist the backend user ID as the cache-isolation key and preserve it across token rotation and session restoration.
 - Logout and unrecoverable refresh invoke app-provided Room cleanup before exposing unauthenticated or expired session state; tests verify both paths.
@@ -140,12 +140,11 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 - Android build types now use separate application IDs (`.dev` for debug), visible development version suffixes and build-generated API environment values; release defaults to production and unknown values fail closed to production.
 - iOS Debug and Release independently define development/production environments and bundle identifiers. Settings reads version, build and environment from the installed platform build instead of hard-coded UI values.
 - Android release enables code/resource shrinking; the first optimized unsigned APK is approximately 7 MB versus the 20 MB debug APK.
-- AGP 8.13.2 supplies the minimum officially supported R8 for Kotlin 2.3 metadata, replacing the incompatible 8.10 release shrinker while retaining the approved Kotlin/CMP baseline.
 - A repository architecture gate rejects cross-feature dependencies, hard-coded production endpoints outside the environment boundary, credential-like source text and raw console logging.
-- `scripts/verify.sh` covers architecture checks, all shared tests, debug/release Android builds, iOS compilation and native Debug/Release simulator builds.
-- Path-filtered GitHub Actions run Android/shared and iOS/native gates with read-only permissions, superseded-run cancellation and APK artifact retention.
+- `scripts/verify.sh` covers architecture checks, all shared tests, debug/release Android builds, iOS compilation and native Debug/Release simulator builds. No GitHub Actions workflow is configured yet; `scripts/verify.sh` is run locally (see `docs/TESTING.md`).
 - Final review added cancellation propagation to every network repository, endpoint path-ID/pagination preflight, immediate-local logout, legacy token-only account-scope repair, Android backup/cleartext restrictions and iOS backup-excluded cache storage.
 - `docs/FINAL_REVIEW.md` records verified guarantees, external release blockers, engineering debt and the contract boundary for the upcoming UI/UX phase.
+- Room schema reached v8: `pending_mutations` backs `OfflineSyncManager`, a safe offline mutation queue wired into messaging and notifications data sources.
 
 ## In progress
 
@@ -153,7 +152,7 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 
 ## Next
 
-- Add convention plugins and remaining core modules.
+- Wire Koin dependency injection to replace the manual composition root in `:app`'s `MainActivity`.
 - Generate and review production Android adaptive/monochrome and complete opaque iOS icon assets plus branded launch backgrounds.
 - Add Compose UI tests for login accessibility, errors and keyboard layouts.
 - Add application and interview activity summaries to Home when a verified dashboard contract exposes them.

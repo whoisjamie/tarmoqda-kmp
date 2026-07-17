@@ -1,7 +1,7 @@
 # Flutter-to-KMP parity matrix
 
 | Area | Flutter reference | KMP state | Redesign target | Verification |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Foundation | Theme, localization, router, feedback | Functional foundation; component system/UI tests incomplete | Shared adaptive design system | Android/iOS debug/release shells pass; UI evidence pending |
 | Authentication | Login, phone, OTP, registration, recovery | Complete for verified contracts | Resumable field-safe flow | Domain/data/ViewModel, refresh, deep-link, session-expiry and local-scope tests passing |
 | Profile | Setup and seven resume sections | Complete except gated avatar upload | All seven sections, adaptive dates, safe full-array writes and offline overview | Android/iOS contract, repository and ViewModel tests passing; upload contract pending |

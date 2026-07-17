@@ -4,6 +4,7 @@ plugins {
 }
 
 kotlin {
+    androidLibrary { namespace = "uz.tarmoqda.core.network" }
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:common"))
@@ -23,6 +24,4 @@ kotlin {
         iosMain.dependencies { implementation(libs.ktor.client.darwin) }
     }
 }
-
-android { namespace = "uz.tarmoqda.core.network" }
 

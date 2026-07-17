@@ -2,7 +2,7 @@
 
 Common interfaces cover secure storage, push, realtime connection, connectivity, image/file selection, calendar, maps, browser, phone/email, permissions, haptics, system UI and app lifecycle.
 
-Android uses Firebase Messaging, Keystore, WorkManager and the official Socket.IO Java client where required. iOS uses APNs through Firebase Messaging, Keychain, BG/lifecycle facilities and the native Swift Socket.IO client. Shared code owns policy and state; platform code owns SDK calls.
+Android uses Android Keystore for secure storage today; Firebase Messaging/WorkManager and a Socket.IO client are not yet integrated (see "Realtime messaging" below and `docs/FINAL_REVIEW.md`). iOS uses Keychain for secure storage; APNs through Firebase Messaging and a native Socket.IO client are likewise not yet integrated. Shared code owns policy and state; platform code owns SDK calls.
 
 All platform callbacks are converted into typed common events. Terminated notification routes are held until session restoration completes.
 

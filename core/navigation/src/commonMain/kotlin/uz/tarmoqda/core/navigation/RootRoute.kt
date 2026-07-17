@@ -4,9 +4,6 @@ import kotlinx.serialization.Serializable
 
 // --- Serializable Navigation Routes ---
 
-/** Initial loader/splash route. Determines where to route the user on app startup. */
-@Serializable data object SplashRoute
-
 /** Core sign-in landing screen. */
 @Serializable data object LoginRoute
 

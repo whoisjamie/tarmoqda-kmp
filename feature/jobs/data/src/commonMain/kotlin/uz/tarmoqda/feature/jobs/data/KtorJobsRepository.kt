@@ -26,7 +26,6 @@ import uz.tarmoqda.feature.jobs.domain.*
 // These DTOs mirror the backend JSON shapes and are kept private to prevent
 // serialization details from leaking into the domain layer.
 
-@Serializable private data class Envelope(val data: JsonElement? = null)
 @Serializable private data class CompanyContactDto(val website: String? = null, val phone: String? = null, val telegram: String? = null, val instagram: String? = null)
 @Serializable private data class CompanyDto(@SerialName("_id") val id: String? = null, val name: String? = null, val logo: String? = null, val bg: String? = null, val bio: String? = null, val industry: Int? = null, val size: Int? = null, val address: String? = null, val tin: String? = null, val status: String? = null, val verified: Boolean? = null, val contact: CompanyContactDto? = null)
 @Serializable private data class SalaryDto(val min: Int? = null, val max: Int? = null, val visible: Boolean? = null)

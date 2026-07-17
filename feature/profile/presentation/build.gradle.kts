@@ -4,6 +4,7 @@ plugins {
 }
 
 kotlin {
+    androidLibrary { namespace = "uz.tarmoqda.feature.profile.presentation" }
     sourceSets.commonMain.dependencies {
         implementation(project(":core:common"))
         implementation(project(":core:designsystem"))
@@ -23,5 +24,4 @@ kotlin {
     }
 }
 
-android { namespace = "uz.tarmoqda.feature.profile.presentation" }
 compose.resources { packageOfResClass = "uz.tarmoqda.feature.profile.resources" }

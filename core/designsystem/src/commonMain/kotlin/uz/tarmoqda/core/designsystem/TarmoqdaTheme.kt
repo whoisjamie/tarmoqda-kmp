@@ -27,19 +27,16 @@ object TarmoqdaColors {
     val LightBackground = Color(0xFFF8FAFC)   // Calm off-white (Slate 50)
     val LightSurface = Color(0xFFFFFFFF)      // Pure White
     val LightTextPrimary = Color(0xFF0F172A)  // Slate 900
-    val LightTextSecondary = Color(0xFF64748B)// Slate 500
     val LightBorder = Color(0xFFE2E8F0)       // Slate 200
-    
+
     // Dark mode palette
     val DarkBackground = Color(0xFF0F172A)    // Slate 900 (Dark bluish background)
     val DarkSurface = Color(0xFF1E293B)       // Slate 800 (Dark surface)
     val DarkTextPrimary = Color(0xFFF8FAFC)   // Slate 50
-    val DarkTextSecondary = Color(0xFF94A3B8) // Slate 400
     val DarkBorder = Color(0xFF334155)        // Slate 700
-    
+
     // Status colors
     val Success = Color(0xFF10B981)           // Emerald 500
-    val Warning = Color(0xFFF59E0B)           // Amber 500
     val Error = Color(0xFFEF4444)             // Red 500
 }
 

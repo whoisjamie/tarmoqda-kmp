@@ -21,8 +21,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="tarmoqda.uz" />
-                <data android:scheme="https" android:host="www.tarmoqda.uz" />
+                <data android:scheme="https" />
+                <data android:host="tarmoqda.uz" />
+                <data android:host="www.tarmoqda.uz" />
             </intent-filter>
         </activity>
     </application>

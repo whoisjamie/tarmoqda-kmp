@@ -2,17 +2,26 @@ package uz.tarmoqda.core.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
@@ -246,6 +256,50 @@ fun TarmoqdaStatusBadge(
         ) {
             Text(label, style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+/**
+ * Shared scaffold for onboarding/auth form screens: back header, branded logo badge, a form
+ * card, and a bottom-pinned action [footer]. Used by every screen in the phone/OTP/password
+ * signup and recovery flow so the chrome stays visually identical without copy-pasting it.
+ *
+ * @param onBack Callback for the header's back button.
+ * @param footer Bottom-pinned content (typically the primary action button), aligned via [BoxScope].
+ * @param cardContent Form content placed inside the card, below the logo badge.
+ */
+@Composable
+fun AuthScreenScaffold(
+    onBack: () -> Unit,
+    footer: @Composable BoxScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    cardContent: @Composable ColumnScope.() -> Unit,
+) {
+    Box(modifier = modifier.fillMaxSize().premiumBackground().padding(24.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ScreenHeader(title = "", onBack = onBack, modifier = Modifier.align(Alignment.Start))
+            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier = Modifier.size(72.dp).background(Color(0xFF0F2C59), RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "T", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+            }
+            Spacer(Modifier.height(28.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, content = cardContent)
+            }
+            Spacer(Modifier.height(100.dp))
+        }
+        footer()
     }
 }
 

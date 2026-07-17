@@ -22,6 +22,7 @@ import uz.tarmoqda.feature.auth.domain.AuthRepository
 import uz.tarmoqda.feature.auth.domain.AuthSession
 import uz.tarmoqda.feature.auth.domain.SignInCredentials
 import uz.tarmoqda.feature.auth.domain.AccountDetails
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class RegistrationViewModelTest {
@@ -56,7 +57,7 @@ class RegistrationViewModelTest {
         val viewModel = OtpViewModel("998901234567", repository, countdownSeconds = 1)
         viewModel.onAction(OtpAction.Resend)
         assertFalse(repository.otpResent)
-        advanceTimeBy(1_001)
+        advanceTimeBy(1_001.milliseconds)
         viewModel.onAction(OtpAction.Resend)
         advanceUntilIdle()
         assertTrue(repository.otpResent)

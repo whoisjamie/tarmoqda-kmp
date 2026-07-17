@@ -4,6 +4,7 @@ plugins {
 }
 
 kotlin {
+    androidLibrary { namespace = "uz.tarmoqda.feature.auth.data" }
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:common"))
@@ -24,4 +25,3 @@ kotlin {
     }
 }
 
-android { namespace = "uz.tarmoqda.feature.auth.data" }

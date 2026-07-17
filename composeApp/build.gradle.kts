@@ -1,13 +1,18 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.application)
+    id("com.android.kotlin.multiplatform.library")
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
-    androidTarget { compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+    androidLibrary {
+        namespace = "uz.tarmoqda.app.shared"
+        compileSdk = 36
+        minSdk = 24
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+    }
     iosArm64()
     iosSimulatorArm64()
 
@@ -61,36 +66,7 @@ kotlin {
             implementation(libs.koin.core)
             implementation(libs.ktor.client.core)
         }
-        androidMain.dependencies { implementation(libs.androidx.activity.compose) }
     }
-}
-
-android {
-    namespace = "uz.tarmoqda.app"
-    compileSdk = 36
-    defaultConfig {
-        applicationId = "uz.tarmoqda.tarmoqda.kmp"
-        minSdk = 24
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
-    }
-    buildTypes {
-        debug {
-            applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
-            buildConfigField("String", "API_ENVIRONMENT", "\"development\"")
-        }
-        release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            buildConfigField("String", "API_ENVIRONMENT", "\"production\"")
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
-    }
-    buildFeatures { compose = true; buildConfig = true }
-    packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 
 compose.resources { publicResClass = false; packageOfResClass = "uz.tarmoqda.resources" }

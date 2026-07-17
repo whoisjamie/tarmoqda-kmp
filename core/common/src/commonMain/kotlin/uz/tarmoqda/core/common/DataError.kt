@@ -16,10 +16,10 @@ sealed interface DataError : Error {
     /** Errors originating from remote HTTP / Ktor operations. */
     enum class Network : DataError {
         BAD_REQUEST, TIMEOUT, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT,
-        RATE_LIMITED, OFFLINE, PAYLOAD_TOO_LARGE, SERVER, SERIALIZATION, CANCELLED, UNKNOWN
+        RATE_LIMITED, OFFLINE, PAYLOAD_TOO_LARGE, SERVER, SERIALIZATION, UNKNOWN
     }
 
     /** Errors originating from local persistence (Room, filesystem). */
-    enum class Local : DataError { DISK_FULL, NOT_FOUND, CORRUPT, UNKNOWN }
+    enum class Local : DataError { NOT_FOUND, UNKNOWN }
 }
 

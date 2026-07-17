@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.feature.auth.domain.AuthError
 import uz.tarmoqda.feature.auth.domain.AuthRepository
+import kotlin.time.Duration.Companion.milliseconds
 
 data class OtpState(
     val code: String = "",
@@ -47,7 +48,7 @@ class OtpViewModel(
     private fun startCountdown() = viewModelScope.launch {
         mutableState.value = state.value.copy(secondsRemaining = countdownSeconds)
         while (state.value.secondsRemaining > 0) {
-            delay(1_000)
+            delay(1_000.milliseconds)
             mutableState.value = state.value.copy(secondsRemaining = state.value.secondsRemaining - 1)
         }
     }

@@ -2,6 +2,5 @@ plugins {
     id("uz.tarmoqda.multiplatform.library")
     id("uz.tarmoqda.compose.library")
 }
-kotlin { sourceSets.commonMain.dependencies { implementation(project(":core:common")); implementation(project(":core:designsystem")); implementation(project(":feature:messaging:domain")); implementation(libs.compose.runtime); implementation(libs.compose.foundation); implementation(libs.compose.material3); implementation(libs.compose.resources); implementation(libs.lifecycle.viewmodel); implementation(libs.kotlinx.coroutines.core); implementation(libs.kotlinx.datetime) }; sourceSets.commonTest.dependencies { implementation(libs.kotlin.test); implementation(libs.kotlinx.coroutines.test) } }
-android { namespace = "uz.tarmoqda.feature.messaging.presentation" }
+kotlin { androidLibrary { namespace = "uz.tarmoqda.feature.messaging.presentation" }; sourceSets.commonMain.dependencies { implementation(project(":core:common")); implementation(project(":core:designsystem")); implementation(project(":feature:messaging:domain")); implementation(libs.compose.runtime); implementation(libs.compose.foundation); implementation(libs.compose.material3); implementation(libs.compose.resources); implementation(libs.lifecycle.viewmodel); implementation(libs.kotlinx.coroutines.core); implementation(libs.kotlinx.datetime) }; sourceSets.commonTest.dependencies { implementation(libs.kotlin.test); implementation(libs.kotlinx.coroutines.test) } }
 compose.resources { packageOfResClass = "uz.tarmoqda.feature.messaging.resources" }

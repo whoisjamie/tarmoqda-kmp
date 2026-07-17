@@ -3,9 +3,9 @@ package uz.tarmoqda.feature.auth.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import uz.tarmoqda.core.network.firstString
+import uz.tarmoqda.core.network.preferredTokenSource
+import uz.tarmoqda.core.network.unwrapEnvelope
 import uz.tarmoqda.feature.auth.domain.AuthSession
 
 @Serializable
@@ -33,17 +33,11 @@ data class AuthTokensDto(
 
     companion object {
         fun fromApi(element: JsonElement): AuthTokensDto? {
-            val root = element as? JsonObject ?: return null
-            val data = root["data"]?.jsonObject ?: root
-            val source = listOf("tokens", "session", "auth")
-                .firstNotNullOfOrNull { data[it] as? JsonObject } ?: data
+            val data = element.unwrapEnvelope() ?: return null
+            val source = data.preferredTokenSource()
             val access = source.firstString("accessToken", "access_token", "access", "token") ?: return null
             val refresh = source.firstString("refreshToken", "refresh_token", "refresh") ?: return null
             return AuthTokensDto(access, refresh, data.firstString("userId", "uid", "id"))
         }
     }
-}
-
-private fun JsonObject.firstString(vararg names: String): String? = names.firstNotNullOfOrNull { name ->
-    this[name]?.jsonPrimitive?.content?.takeIf(String::isNotBlank)
 }

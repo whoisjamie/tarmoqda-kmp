@@ -4,6 +4,7 @@ plugins {
 }
 
 kotlin {
+    androidLibrary { namespace = "uz.tarmoqda.core.designsystem" }
     sourceSets.commonMain.dependencies {
         implementation(libs.compose.runtime)
         implementation(libs.compose.foundation)
@@ -11,6 +12,4 @@ kotlin {
         implementation(libs.compose.material3)
     }
 }
-
-android { namespace = "uz.tarmoqda.core.designsystem" }
 

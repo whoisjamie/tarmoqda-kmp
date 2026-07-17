@@ -55,6 +55,6 @@ inline fun <T, E : Error> Result<T, E>.onFailure(action: (E) -> Unit): Result<T,
     apply { if (this is Result.Failure) action(error) }
 
 /** Discards the success payload, converting any [Result] into an [EmptyResult]. */
-fun <T, E : Error> Result<T, E>.asEmptyResult(): EmptyResult<E> = map { Unit }
+fun <T, E : Error> Result<T, E>.asEmptyResult(): EmptyResult<E> = map { }
 
 

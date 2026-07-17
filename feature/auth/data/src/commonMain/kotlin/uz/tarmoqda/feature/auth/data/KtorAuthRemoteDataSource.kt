@@ -65,13 +65,7 @@ class KtorAuthRemoteDataSource(private val client: HttpClient) : AuthRemoteDataS
             contentType(ContentType.Application.Json)
             setBody(OtpRequestDto(phone.normalizedPhone(), otp))
         }
-        when (response.status) {
-            HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.NoContent -> Result.Success(Unit)
-            HttpStatusCode.Gone -> Result.Failure(AuthError.ExpiredOtp)
-            HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized, HttpStatusCode.UnprocessableEntity -> Result.Failure(AuthError.InvalidOtp)
-            HttpStatusCode.TooManyRequests -> Result.Failure(AuthError.RateLimited)
-            else -> Result.Failure(AuthError.Server)
-        }
+        response.toVerifyOtpResult()
     }
 
     override suspend fun resendSignupOtp(phone: String): Result<Unit, AuthError> = request {
@@ -119,13 +113,7 @@ class KtorAuthRemoteDataSource(private val client: HttpClient) : AuthRemoteDataS
             contentType(ContentType.Application.Json)
             setBody(OtpRequestDto(phone.normalizedPhone(), otp))
         }
-        when (response.status) {
-            HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.NoContent -> Result.Success(Unit)
-            HttpStatusCode.Gone -> Result.Failure(AuthError.ExpiredOtp)
-            HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized, HttpStatusCode.UnprocessableEntity -> Result.Failure(AuthError.InvalidOtp)
-            HttpStatusCode.TooManyRequests -> Result.Failure(AuthError.RateLimited)
-            else -> Result.Failure(AuthError.Server)
-        }
+        response.toVerifyOtpResult()
     }
 
     override suspend fun resetPassword(phone: String, password: String): Result<Unit, AuthError> = request {
@@ -151,6 +139,14 @@ class KtorAuthRemoteDataSource(private val client: HttpClient) : AuthRemoteDataS
 private fun io.ktor.client.statement.HttpResponse.toOtpResult(conflict: AuthError): Result<Unit, AuthError> = when (status) {
     HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.NoContent -> Result.Success(Unit)
     HttpStatusCode.Conflict, HttpStatusCode.BadRequest -> Result.Failure(conflict)
+    HttpStatusCode.TooManyRequests -> Result.Failure(AuthError.RateLimited)
+    else -> Result.Failure(AuthError.Server)
+}
+
+private fun io.ktor.client.statement.HttpResponse.toVerifyOtpResult(): Result<Unit, AuthError> = when (status) {
+    HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.NoContent -> Result.Success(Unit)
+    HttpStatusCode.Gone -> Result.Failure(AuthError.ExpiredOtp)
+    HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized, HttpStatusCode.UnprocessableEntity -> Result.Failure(AuthError.InvalidOtp)
     HttpStatusCode.TooManyRequests -> Result.Failure(AuthError.RateLimited)
     else -> Result.Failure(AuthError.Server)
 }

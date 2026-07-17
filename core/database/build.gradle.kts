@@ -4,6 +4,7 @@ plugins {
 }
 
 kotlin {
+    androidLibrary { namespace = "uz.tarmoqda.core.database" }
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     sourceSets {
         commonMain.dependencies {
@@ -18,6 +19,4 @@ kotlin {
         }
     }
 }
-
-android { namespace = "uz.tarmoqda.core.database" }
 

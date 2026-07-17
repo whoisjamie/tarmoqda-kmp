@@ -17,6 +17,7 @@ dependencyResolutionManagement {
     }
 }
 
+include(":app")
 include(":composeApp")
 include(":core:common")
 include(":core:model")

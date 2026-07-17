@@ -4,6 +4,7 @@ plugins {
 }
 
 kotlin {
+    androidLibrary { namespace = "uz.tarmoqda.feature.auth.presentation" }
     sourceSets.commonMain.dependencies {
         implementation(project(":core:designsystem"))
         implementation(project(":core:security"))
@@ -23,5 +24,4 @@ kotlin {
     }
 }
 
-android { namespace = "uz.tarmoqda.feature.auth.presentation" }
 compose.resources { packageOfResClass = "uz.tarmoqda.feature.auth.resources" }

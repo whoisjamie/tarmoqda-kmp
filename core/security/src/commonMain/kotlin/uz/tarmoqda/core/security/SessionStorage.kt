@@ -72,17 +72,3 @@ class SessionInvalidationBus {
     }
 }
 
-/**
- * Contract for securely storing a unique, persistent hardware/device identifier.
- *
- * Used for tracking authorization scopes and push notifications. Must utilize Android Keystore
- * or iOS Keychain implementations for encryption.
- */
-interface DeviceIdentifierStorage {
-    /** Reads the persisted device identifier. */
-    suspend fun readDeviceId(): String?
-    
-    /** Persists a newly generated device identifier. */
-    suspend fun writeDeviceId(value: String)
-}
-

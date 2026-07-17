@@ -2,7 +2,7 @@
 
 ## Modules
 
-`composeApp` owns app composition and shared UI entry points. Platform shells own lifecycle/bootstrap only. Core modules provide common result/error types, models, networking, database, preferences, security, design system, navigation, platform contracts, notifications and testing. Each feature is split by domain, data and presentation boundaries.
+`composeApp` is a Kotlin Multiplatform library (`com.android.kotlin.multiplatform.library`) that owns shared UI entry points (`App()`) for Android and iOS. The `:app` module is the thin Android application (`com.android.application`) that owns the composition root: it wires `MainActivity`, constructs concrete repositories/data sources, and depends on `composeApp` plus every feature `data`/`domain` module directly. The iOS host wires `composeApp`'s exported `ComposeApp.framework` from Xcode. Core modules provide common result/error types, models, networking, database, preferences, security, design system, navigation, platform contracts, notifications and testing. Each feature is split by domain, data and presentation boundaries, except `feature:settings`, which has no `data` module (its state is derived from platform build metadata, not a remote/local data source).
 
 Dependency direction is `presentation -> domain <- data`. Domain is pure Kotlin. Features never import another feature; the app connects them using callbacks and shared scalar IDs/models.
 
@@ -18,7 +18,7 @@ UI observes Room-backed repository flows. A refresh fetches remote DTOs, validat
 
 ## Navigation and DI
 
-Routes are Kotlinx-serializable objects/data classes containing scalar arguments. Each feature publishes a graph; `composeApp` wires cross-feature callbacks. Koin modules are defined per layer and assembled at the app boundary; ViewModels are injected only at Root composables.
+Routes are Kotlinx-serializable objects/data classes containing scalar arguments. Each feature publishes a graph; `composeApp` wires cross-feature callbacks. Koin is the target DI mechanism, but composition is currently manual: `:app`'s `MainActivity` constructs concrete repositories directly and passes them into `App()`. Koin module wiring remains open engineering debt (see `docs/FINAL_REVIEW.md`).
 
 Android intents and iOS `onOpenURL` submit raw URLs to a replayable shared dispatcher. The app shell consumes each URL once, resolves it through the core allowlist, navigates immediately only when authenticated, or keeps the latest valid scalar route in memory until sign-in succeeds. Platform shells never construct feature routes.
 

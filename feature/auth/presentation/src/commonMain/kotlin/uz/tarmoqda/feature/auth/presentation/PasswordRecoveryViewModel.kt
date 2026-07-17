@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.feature.auth.domain.AuthError
 import uz.tarmoqda.feature.auth.domain.AuthRepository
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class RecoveryStep { PHONE, OTP, PASSWORD }
 enum class RecoveryError { REQUIRED, PHONE_INVALID, OTP_INVALID, OTP_EXPIRED, PASSWORD_SHORT, PASSWORD_MISMATCH, OFFLINE, RATE_LIMITED, SERVER }
@@ -110,7 +111,7 @@ class PasswordRecoveryViewModel(
     private fun startCountdown() = viewModelScope.launch {
         update { copy(secondsRemaining = countdownSeconds) }
         while (state.value.step == RecoveryStep.OTP && state.value.secondsRemaining > 0) {
-            delay(1_000)
+            delay(1_000.milliseconds)
             update { copy(secondsRemaining = secondsRemaining - 1) }
         }
     }

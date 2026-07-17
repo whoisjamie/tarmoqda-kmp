@@ -26,7 +26,7 @@ interface OfflineSyncDelegate {
  */
 class OfflineSyncManager(
     private val dao: PendingMutationDao,
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    scope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 ) {
     private val syncChannel = Channel<Unit>(Channel.CONFLATED)
     private val delegates = mutableMapOf<String, OfflineSyncDelegate>()

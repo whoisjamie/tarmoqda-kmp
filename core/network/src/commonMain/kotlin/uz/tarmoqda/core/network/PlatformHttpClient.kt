@@ -123,16 +123,26 @@ fun io.ktor.client.HttpClientConfig<*>.configureTarmoqda(
  * Handles variations in API envelope structure.
  */
 private suspend fun HttpResponse.readRefreshTokens(previousRefresh: String): BearerTokens? {
-    val root = body<JsonElement>() as? JsonObject ?: return null
-    val data = root["data"] as? JsonObject ?: root
-    val source = listOf("tokens", "session", "auth").firstNotNullOfOrNull { data[it] as? JsonObject } ?: data
+    val data = body<JsonElement>().unwrapEnvelope() ?: return null
+    val source = data.preferredTokenSource()
     val access = source.firstString("accessToken", "access_token", "access", "token") ?: return null
     val refresh = source.firstString("refreshToken", "refresh_token", "refresh") ?: previousRefresh
     return BearerTokens(access, refresh)
 }
 
-/** Helper extension to lookup case variations in JSON payloads. */
-private fun JsonObject.firstString(vararg keys: String): String? = keys.firstNotNullOfOrNull {
+/**
+ * Unwraps a common `{ "data": ... }` API envelope, falling back to the element itself when absent.
+ */
+fun JsonElement.unwrapEnvelope(): JsonObject? = (this as? JsonObject)?.let { it["data"] as? JsonObject ?: it }
+
+/**
+ * Prefers a nested `tokens`/`session`/`auth` object when present, falling back to this object.
+ */
+fun JsonObject.preferredTokenSource(): JsonObject =
+    listOf("tokens", "session", "auth").firstNotNullOfOrNull { this[it] as? JsonObject } ?: this
+
+/** Looks up the first present, non-blank string value among [keys] in a JSON object. */
+fun JsonObject.firstString(vararg keys: String): String? = keys.firstNotNullOfOrNull {
     this[it]?.jsonPrimitive?.content?.takeIf(String::isNotBlank)
 }
 

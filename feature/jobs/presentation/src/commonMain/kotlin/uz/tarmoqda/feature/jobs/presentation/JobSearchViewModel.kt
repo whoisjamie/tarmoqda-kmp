@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.feature.jobs.domain.*
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * UI State representation for the Job Search screen.
@@ -81,7 +82,7 @@ class JobSearchViewModel(
             searchJob?.cancel() 
             // Debounce input to prevent network overload
             searchJob = viewModelScope.launch { 
-                delay(350) 
+                delay(350.milliseconds)
                 search(false) 
             } 
         }
