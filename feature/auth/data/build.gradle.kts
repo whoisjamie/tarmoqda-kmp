@@ -12,6 +12,7 @@ kotlin {
             implementation(project(":core:security"))
             implementation(project(":feature:auth:domain"))
             implementation(libs.ktor.client.core)
+            implementation(libs.koin.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)
             implementation(libs.kotlinx.serialization.json)

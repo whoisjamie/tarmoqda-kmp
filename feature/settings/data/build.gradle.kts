@@ -11,6 +11,7 @@ kotlin {
             implementation(project(":core:network"))
             implementation(project(":feature:settings:domain"))
             implementation(libs.ktor.client.core)
+            implementation(libs.koin.core)
             implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {

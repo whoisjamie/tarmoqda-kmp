@@ -14,6 +14,8 @@ kotlin {
         implementation(libs.compose.material3)
         implementation(libs.compose.resources)
         implementation(libs.lifecycle.viewmodel)
+        implementation(libs.koin.core)
+        implementation(libs.koin.core.viewmodel)
         implementation(libs.lifecycle.runtime.compose)
         implementation(libs.kotlinx.datetime)
         implementation(libs.coil.compose)

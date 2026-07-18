@@ -152,7 +152,6 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 
 ## Next
 
-- Wire Koin dependency injection to replace the manual composition root in `:app`'s `MainActivity`.
 - Generate and review production Android adaptive/monochrome and complete opaque iOS icon assets plus branded launch backgrounds.
 - Add Compose UI tests for login accessibility, errors and keyboard layouts.
 - Add application and interview activity summaries to Home when a verified dashboard contract exposes them.

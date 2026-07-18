@@ -1,0 +1,19 @@
+package uz.tarmoqda.app
+
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
+import org.koin.dsl.module
+import uz.tarmoqda.core.database.AndroidDatabaseFactory
+import uz.tarmoqda.core.platform.AndroidExternalActions
+import uz.tarmoqda.core.platform.ExternalActions
+import uz.tarmoqda.core.preferences.AndroidAppPreferences
+import uz.tarmoqda.core.preferences.AppPreferences
+import uz.tarmoqda.core.security.AndroidKeystoreSessionStorage
+import uz.tarmoqda.core.security.SessionStorage
+
+actual val platformModule: Module = module {
+    single<SessionStorage> { AndroidKeystoreSessionStorage(androidContext()) }
+    single<AppPreferences> { AndroidAppPreferences(androidContext()) }
+    single { AndroidDatabaseFactory(androidContext()).create() }
+    single<ExternalActions> { AndroidExternalActions(androidContext()) }
+}

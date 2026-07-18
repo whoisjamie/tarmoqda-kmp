@@ -13,10 +13,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import uz.tarmoqda.core.navigation.HomeRoute
 import uz.tarmoqda.core.navigation.LanguageSelectionRoute
 import uz.tarmoqda.core.navigation.LoginRoute
@@ -68,12 +70,14 @@ import androidx.navigation.toRoute
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.ktor3.KtorNetworkFetcherFactory
-import uz.tarmoqda.feature.auth.domain.AuthRepository
-import uz.tarmoqda.core.security.SessionInvalidationBus
 import uz.tarmoqda.core.preferences.AppPreferences
 import uz.tarmoqda.core.preferences.AppPreferencesSnapshot
 import uz.tarmoqda.core.preferences.ThemeMode
 import uz.tarmoqda.core.database.OfflineSyncManager
+import uz.tarmoqda.core.database.UserDataCleaner
+import uz.tarmoqda.core.network.ApiEnvironment
+import uz.tarmoqda.core.platform.currentEpochMillis
+import uz.tarmoqda.core.platform.observeConnectivity
 import uz.tarmoqda.feature.profile.domain.ProfileRepository
 import uz.tarmoqda.feature.profile.presentation.ProfileOverviewScreen
 import uz.tarmoqda.feature.profile.presentation.ProfileOverviewViewModel
@@ -93,7 +97,6 @@ import uz.tarmoqda.feature.profile.presentation.JobPreferenceEditorViewModel
 import uz.tarmoqda.feature.profile.domain.ProfileSection
 import uz.tarmoqda.feature.profile.domain.ProfileSnapshot
 import uz.tarmoqda.feature.profile.domain.completion
-import uz.tarmoqda.feature.jobs.domain.JobDiscoveryRepository
 import uz.tarmoqda.feature.jobs.presentation.JobSearchScreen
 import uz.tarmoqda.feature.jobs.presentation.JobSearchViewModel
 import uz.tarmoqda.feature.jobs.presentation.JobDetailScreen
@@ -103,7 +106,6 @@ import uz.tarmoqda.feature.jobs.presentation.SavedJobsViewModel
 import uz.tarmoqda.feature.jobs.presentation.SavedJobsScreen
 import uz.tarmoqda.feature.jobs.presentation.CompanyViewModel
 import uz.tarmoqda.feature.jobs.presentation.CompanyScreen
-import uz.tarmoqda.feature.applications.domain.ApplicationsRepository
 import uz.tarmoqda.feature.applications.presentation.ApplicationsViewModel
 import uz.tarmoqda.feature.applications.presentation.ApplicationsScreen
 import uz.tarmoqda.feature.applications.presentation.ApplicationDetailViewModel
@@ -111,21 +113,17 @@ import uz.tarmoqda.feature.applications.presentation.ApplicationDetailScreen
 import uz.tarmoqda.feature.applications.presentation.ApplyQuestion
 import uz.tarmoqda.feature.applications.presentation.ApplyViewModel
 import uz.tarmoqda.feature.applications.presentation.ApplyScreen
-import uz.tarmoqda.feature.interviews.domain.InterviewsRepository
 import uz.tarmoqda.feature.interviews.presentation.InterviewsViewModel
 import uz.tarmoqda.feature.interviews.presentation.InterviewsScreen
 import uz.tarmoqda.feature.interviews.presentation.InterviewDetailScreen
 import uz.tarmoqda.core.platform.ExternalActions
-import uz.tarmoqda.feature.notifications.domain.NotificationsRepository
 import uz.tarmoqda.feature.notifications.domain.NotificationDestination
 import uz.tarmoqda.feature.notifications.presentation.NotificationCenterViewModel
 import uz.tarmoqda.feature.notifications.presentation.NotificationCenterScreen
-import uz.tarmoqda.feature.messaging.domain.MessagingRepository
 import uz.tarmoqda.feature.messaging.presentation.ConversationsViewModel
 import uz.tarmoqda.feature.messaging.presentation.ConversationsScreen
 import uz.tarmoqda.feature.messaging.presentation.ChatViewModel
 import uz.tarmoqda.feature.messaging.presentation.ChatScreen
-import uz.tarmoqda.feature.settings.domain.AccountRepository
 import uz.tarmoqda.feature.settings.domain.AppMetadata
 import uz.tarmoqda.feature.settings.domain.SettingsCapabilities
 import uz.tarmoqda.feature.settings.presentation.SettingsAction
@@ -138,45 +136,22 @@ import uz.tarmoqda.feature.settings.presentation.SettingsViewModel
  * Configures [TarmoqdaTheme], manages session restoration/expiry states, coordinates deep link
  * dispatching, and holds the central navigation host ([NavHost]) connecting all feature screens.
  *
- * ViewModels are dynamically instantiated at each screen's navigation destination composable block,
- * passing platform services and repositories injected via the application composition context.
- *
- * @param repository The repository managing authentication sessions.
- * @param invalidationBus Event bus for detecting unauthorized/session-expired conditions.
- * @param deepLinkDispatcher Central receiver for incoming system deep links.
- * @param clearUserData Callback to clear user data caches upon logout or token expiry.
- * @param profileRepository Repository for candidate profile snapshot queries.
- * @param jobsRepository Repository for job posting details and search filters.
- * @param applicationsRepository Repository for submitted job applications.
- * @param interviewsRepository Repository for scheduled candidate interviews.
- * @param notificationsRepository Repository for user push notifications.
- * @param messagingRepository Repository for real-time text chats.
- * @param externalActions Platform interface to open maps, browsers, dialers, and calendar items.
- * @param appMetadata General app diagnostics details (app version, build config).
- * @param nowEpochMillis Timestamp supplier for epoch milliseconds.
- * @param assetBaseUrl Root URL for backend-served static assets (uploaded avatars, images).
- * @param accountRepository Repository for the account's email and notification preferences.
+ * All dependencies come from the Koin container started by each platform's entry point via
+ * `initKoin`: singletons are read with `koinInject`, and every screen's ViewModel is created
+ * with `koinViewModel`, passing runtime arguments (account/route IDs, navigation callbacks)
+ * through Koin parameters.
  */
 @Composable
-fun App(
-    repository: AuthRepository,
-    invalidationBus: SessionInvalidationBus,
-    deepLinkDispatcher: DeepLinkDispatcher,
-    clearUserData: suspend () -> Unit,
-    profileRepository: ProfileRepository,
-    jobsRepository: JobDiscoveryRepository,
-    applicationsRepository: ApplicationsRepository,
-    interviewsRepository: InterviewsRepository,
-    notificationsRepository: NotificationsRepository,
-    messagingRepository: MessagingRepository,
-    externalActions: ExternalActions,
-    appMetadata: AppMetadata,
-    nowEpochMillis: () -> Long,
-    appPreferences: AppPreferences,
-    syncManager: OfflineSyncManager,
-    assetBaseUrl: String,
-    accountRepository: AccountRepository,
-) {
+fun App() {
+    val appPreferences = koinInject<AppPreferences>()
+    val profileRepository = koinInject<ProfileRepository>()
+    val syncManager = koinInject<OfflineSyncManager>()
+    val externalActions = koinInject<ExternalActions>()
+    val appMetadata = koinInject<AppMetadata>()
+    val deepLinkDispatcher = koinInject<DeepLinkDispatcher>()
+    val userDataCleaner = koinInject<UserDataCleaner>()
+    val assetBaseUrl = koinInject<ApiEnvironment>().assetBaseUrl
+
     // Tracked separately from the session restore below so a returning user's start destination
     // is never briefly miscomputed as "first run" while this read is still in flight.
     var preferences by remember { mutableStateOf<AppPreferencesSnapshot?>(null) }
@@ -193,8 +168,13 @@ fun App(
             ImageLoader.Builder(it).components { add(KtorNetworkFetcherFactory()) }.build()
         }
     }
+    // Resync queued offline mutations (notification read/delete, conversation archive) the
+    // moment connectivity returns, instead of waiting for the next app launch or new mutation.
+    LaunchedEffect(Unit) {
+        observeConnectivity().collect { online -> if (online) syncManager.triggerSync() }
+    }
     TarmoqdaTheme(darkTheme = darkTheme) {
-        val sessionViewModel = viewModel { SessionViewModel(repository, invalidationBus, clearUserData) }
+        val sessionViewModel = koinViewModel<SessionViewModel>(parameters = { parametersOf(userDataCleaner::clear) })
         val sessionState = sessionViewModel.state.collectAsStateWithLifecycle().value
 
         val accountId = sessionViewModel.accountId.collectAsStateWithLifecycle().value
@@ -239,7 +219,7 @@ fun App(
         }
         NavHost(navController = navController, startDestination = startDestination) {
             composable<LanguageSelectionRoute> {
-                val viewModel = viewModel { LanguageSelectionViewModel(appPreferences) }
+                val viewModel = koinViewModel<LanguageSelectionViewModel>()
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) {
                     viewModel.events.collect { event ->
@@ -252,7 +232,7 @@ fun App(
                 LanguageSelectionScreen(state, viewModel::select, viewModel::confirm)
             }
             composable<LoginRoute> {
-                val viewModel = viewModel { LoginViewModel(repository) }
+                val viewModel = koinViewModel<LoginViewModel>()
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) {
                     viewModel.events.collect { event ->
@@ -271,7 +251,7 @@ fun App(
                 LoginScreen(state = state, onAction = viewModel::onAction)
             }
             composable<ForgotPasswordRoute> {
-                val viewModel = viewModel { PasswordRecoveryViewModel(repository) }
+                val viewModel = koinViewModel<PasswordRecoveryViewModel>()
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) {
                     viewModel.events.collect { event ->
@@ -281,7 +261,7 @@ fun App(
                 PasswordRecoveryScreen(state, viewModel::onAction, onBack = { navController.popBackStack() })
             }
             composable<PhoneEntryRoute> {
-                val viewModel = viewModel { PhoneEntryViewModel(repository) }
+                val viewModel = koinViewModel<PhoneEntryViewModel>()
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) {
                     viewModel.events.collect { event ->
@@ -292,7 +272,7 @@ fun App(
             }
             composable<OtpRoute> { entry ->
                 val route = entry.toRoute<OtpRoute>()
-                val viewModel = viewModel { OtpViewModel(route.phone, repository) }
+                val viewModel = koinViewModel<OtpViewModel>(parameters = { parametersOf(route.phone) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) {
                     viewModel.events.collect { event ->
@@ -303,7 +283,7 @@ fun App(
             }
             composable<RegisterRoute> { entry ->
                 val route = entry.toRoute<RegisterRoute>()
-                val viewModel = viewModel { CreateAccountViewModel(route.phone, repository) }
+                val viewModel = koinViewModel<CreateAccountViewModel>(parameters = { parametersOf(route.phone) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) {
                     viewModel.events.collect { event ->
@@ -318,10 +298,11 @@ fun App(
                 CreateAccountScreen(state, viewModel::onAction, onBack = { navController.popBackStack() })
             }
             composable<HomeRoute> {
-                val viewModel = viewModel { JobSearchViewModel(jobsRepository) { navController.navigate(JobDetailRoute(it)) } }
+                val openJob: (String) -> Unit = { navController.navigate(JobDetailRoute(it)) }
+                val viewModel = koinViewModel<JobSearchViewModel>(parameters = { parametersOf(openJob) })
                 val completion = accountId?.let { id -> profileRepository.observe(id).collectAsStateWithLifecycle(ProfileSnapshot(null)).value.profile.completion().percent }
-                val recommendations = accountId?.let { id -> viewModel(key = "recommendations-$id") { RecommendedJobsViewModel(id, jobsRepository) } }
-                val badges = accountId?.let { id -> viewModel(key = "home-badges-$id") { HomeBadgesViewModel(id, notificationsRepository, messagingRepository) } }
+                val recommendations = accountId?.let { id -> koinViewModel<RecommendedJobsViewModel>(key = "recommendations-$id", parameters = { parametersOf(id) }) }
+                val badges = accountId?.let { id -> koinViewModel<HomeBadgesViewModel>(key = "home-badges-$id", parameters = { parametersOf(id) }) }
                 // Re-runs each time Home re-enters composition, so counts refresh after
                 // returning from the notification center or a conversation.
                 LaunchedEffect(badges) { badges?.refresh() }
@@ -334,7 +315,7 @@ fun App(
                 if (id == null) {
                     FoundationScreen()
                 } else {
-                    val viewModel = viewModel(key = "profile-$id") { ProfileOverviewViewModel(id, profileRepository) }
+                    val viewModel = koinViewModel<ProfileOverviewViewModel>(key = "profile-$id", parameters = { parametersOf(id) })
                     val state = viewModel.state.collectAsStateWithLifecycle().value
                     LaunchedEffect(viewModel) {
                         viewModel.events.collect { event ->
@@ -358,97 +339,99 @@ fun App(
             }
             composable<ProfileBasicsRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "profile-basics-$id") { BasicsEditorViewModel(id, profileRepository) }
+                val viewModel = koinViewModel<BasicsEditorViewModel>(key = "profile-basics-$id", parameters = { parametersOf(id) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 BasicsEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileContactRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "profile-contact-$id") { ContactEditorViewModel(id, profileRepository) }
+                val viewModel = koinViewModel<ContactEditorViewModel>(key = "profile-contact-$id", parameters = { parametersOf(id) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 ContactEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileSkillsRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "profile-skills-$id") { SkillsEditorViewModel(id, profileRepository) }
+                val viewModel = koinViewModel<SkillsEditorViewModel>(key = "profile-skills-$id", parameters = { parametersOf(id) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 SkillsEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileExperienceRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "profile-experience-$id") { ExperienceEditorViewModel(id, profileRepository) }
+                val viewModel = koinViewModel<ExperienceEditorViewModel>(key = "profile-experience-$id", parameters = { parametersOf(id) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 ExperienceEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileEducationRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "profile-education-$id") { EducationEditorViewModel(id, profileRepository) }
+                val viewModel = koinViewModel<EducationEditorViewModel>(key = "profile-education-$id", parameters = { parametersOf(id) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 EducationEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileJobPreferenceRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "profile-job-preference-$id") { JobPreferenceEditorViewModel(id, profileRepository) }
+                val viewModel = koinViewModel<JobPreferenceEditorViewModel>(key = "profile-job-preference-$id", parameters = { parametersOf(id) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 JobPreferenceEditorScreen(state, viewModel::onAction)
             }
             composable<JobDetailRoute> { entry ->
                 val route = entry.toRoute<JobDetailRoute>()
-                val viewModel = viewModel(key = "job-${route.jobId}") { JobDetailViewModel(route.jobId, jobsRepository) }
+                val viewModel = koinViewModel<JobDetailViewModel>(key = "job-${route.jobId}", parameters = { parametersOf(route.jobId) })
                 JobDetailScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::load, { navController.popBackStack() }, { navController.navigate(CompanyRoute(it)) }) { navController.navigate(ApplyRoute(it.id)) }
             }
             composable<SavedJobsRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "saved-$id") { SavedJobsViewModel(id, jobsRepository) { navController.navigate(JobDetailRoute(it)) } }
+                val openJob: (String) -> Unit = { navController.navigate(JobDetailRoute(it)) }
+                val viewModel = koinViewModel<SavedJobsViewModel>(key = "saved-$id", parameters = { parametersOf(id, openJob) })
                 SavedJobsScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::retry, viewModel::loadMore, viewModel::open, viewModel::remove)
             }
             composable<CompanyRoute> { entry ->
                 val route = entry.toRoute<CompanyRoute>()
-                val viewModel = viewModel(key = "company-${route.companyId}") { CompanyViewModel(route.companyId, jobsRepository) }
+                val viewModel = koinViewModel<CompanyViewModel>(key = "company-${route.companyId}", parameters = { parametersOf(route.companyId) })
                 CompanyScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load) { navController.navigate(JobDetailRoute(it)) }
             }
             composable<ApplicationsRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "applications-$id") { ApplicationsViewModel(id, applicationsRepository) { navController.navigate(ApplicationDetailRoute(it)) } }
+                val openDetail: (String) -> Unit = { navController.navigate(ApplicationDetailRoute(it)) }
+                val viewModel = koinViewModel<ApplicationsViewModel>(key = "applications-$id", parameters = { parametersOf(id, openDetail) })
                 ApplicationsScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::select, viewModel::retry, viewModel::loadMore, viewModel::open)
             }
             composable<ApplicationDetailRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ApplicationDetailRoute>()
-                val viewModel = viewModel(key = "application-$id-${route.applicationId}") { ApplicationDetailViewModel(id, route.applicationId, applicationsRepository) }
+                val viewModel = koinViewModel<ApplicationDetailViewModel>(key = "application-$id-${route.applicationId}", parameters = { parametersOf(id, route.applicationId) })
                 ApplicationDetailScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load, viewModel::requestWithdraw, viewModel::dismissWithdraw, viewModel::confirmWithdraw) { navController.navigate(JobDetailRoute(it)) }
             }
             composable<ApplyRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ApplyRoute>()
-                val jobViewModel = viewModel(key = "apply-job-${route.jobId}") { JobDetailViewModel(route.jobId, jobsRepository) }
+                val jobViewModel = koinViewModel<JobDetailViewModel>(key = "apply-job-${route.jobId}", parameters = { parametersOf(route.jobId) })
                 val jobState = jobViewModel.state.collectAsStateWithLifecycle().value
                 val job = jobState.job
                 val snapshot = profileRepository.observe(id).collectAsStateWithLifecycle(ProfileSnapshot(null)).value
                 if (job == null) JobDetailScreen(jobState, jobViewModel::load, { navController.popBackStack() }) else {
-                    val applyViewModel = viewModel(key = "apply-$id-${route.jobId}") { ApplyViewModel(id, route.jobId, snapshot.profile != null, job.questions.map { ApplyQuestion(it.text, it.required) }, applicationsRepository) }
+                    val applyViewModel = koinViewModel<ApplyViewModel>(key = "apply-$id-${route.jobId}", parameters = { parametersOf(id, route.jobId, snapshot.profile != null, job.questions.map { ApplyQuestion(it.text, it.required) }) })
                     ApplyScreen(applyViewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, { navController.navigate(ProfileRoute) }, applyViewModel::answer, applyViewModel::submit, { navController.navigate(ApplicationsRoute) { popUpTo<ApplyRoute> { inclusive = true } } })
                 }
             }
             composable<InterviewsRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "interviews-$id") { InterviewsViewModel(id, interviewsRepository) }
-                InterviewsScreen(viewModel.state.collectAsStateWithLifecycle().value, nowEpochMillis(), { navController.popBackStack() }, viewModel::load) { navController.navigate(InterviewDetailRoute(it)) }
+                val viewModel = koinViewModel<InterviewsViewModel>(key = "interviews-$id", parameters = { parametersOf(id) })
+                InterviewsScreen(viewModel.state.collectAsStateWithLifecycle().value, currentEpochMillis(), { navController.popBackStack() }, viewModel::load) { navController.navigate(InterviewDetailRoute(it)) }
             }
             composable<InterviewDetailRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<InterviewDetailRoute>()
-                val viewModel = viewModel(key = "interviews-$id") { InterviewsViewModel(id, interviewsRepository) }
+                val viewModel = koinViewModel<InterviewsViewModel>(key = "interviews-$id", parameters = { parametersOf(id) })
                 val interviewState = viewModel.state.collectAsStateWithLifecycle().value
                 val interview = interviewState.items.firstOrNull { it.id == route.interviewId }
-                if (interviewState.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } else InterviewDetailScreen(interview, nowEpochMillis(), { navController.popBackStack() }, externalActions::openWeb, externalActions::call, externalActions::directions, externalActions.canAddCalendar, externalActions::addToCalendar) { navController.navigate(CompanyRoute(it)) }
+                if (interviewState.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } else InterviewDetailScreen(interview, currentEpochMillis(), { navController.popBackStack() }, externalActions::openWeb, externalActions::call, externalActions::directions, externalActions.canAddCalendar, externalActions::addToCalendar) { navController.navigate(CompanyRoute(it)) }
             }
             composable<NotificationsRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "notifications-$id") { NotificationCenterViewModel(id, notificationsRepository) }
+                val viewModel = koinViewModel<NotificationCenterViewModel>(key = "notifications-$id", parameters = { parametersOf(id) })
                 NotificationCenterScreen(
                     viewModel.state.collectAsStateWithLifecycle().value,
                     { navController.popBackStack() },
@@ -472,18 +455,17 @@ fun App(
             }
             composable<MessagesRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = viewModel(key = "messages-$id") { ConversationsViewModel(id, messagingRepository) }
+                val viewModel = koinViewModel<ConversationsViewModel>(key = "messages-$id", parameters = { parametersOf(id) })
                 ConversationsScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::refresh, viewModel::showArchived, { navController.navigate(ConversationRoute(it)) }, viewModel::requestArchive, viewModel::cancelArchive, viewModel::confirmArchive, viewModel::clearMutationError)
             }
             composable<ConversationRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ConversationRoute>()
-                val viewModel = viewModel(key = "chat-$id-${route.conversationId}") { ChatViewModel(id, route.conversationId, messagingRepository, nowEpochMillis) }
+                val viewModel = koinViewModel<ChatViewModel>(key = "chat-$id-${route.conversationId}", parameters = { parametersOf(id, route.conversationId) })
                 ChatScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load, viewModel::draft, viewModel::send, viewModel::retry, viewModel::cancel)
             }
             composable<SettingsRoute> {
-                val viewModel = viewModel {
-                    SettingsViewModel(appPreferences, accountRepository, onThemeModeChanged = { mode -> preferences = preferences?.copy(themeMode = mode) })
-                }
+                val onThemeModeChanged: (ThemeMode) -> Unit = { mode -> preferences = preferences?.copy(themeMode = mode) }
+                val viewModel = koinViewModel<SettingsViewModel>(parameters = { parametersOf(onThemeModeChanged) })
                 SettingsScreen(
                     state = viewModel.state.collectAsStateWithLifecycle().value,
                     metadata = appMetadata,
