@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
+import uz.tarmoqda.feature.profile.domain.ProfileMutationError
 import uz.tarmoqda.feature.profile.domain.ProfileRepository
 import uz.tarmoqda.feature.profile.domain.ProfileSnapshot
 
@@ -19,23 +20,33 @@ import uz.tarmoqda.feature.profile.domain.ProfileSnapshot
  * @property snapshot The candidate's loaded profile profile schema.
  * @property isInitialLoading True during initial DB loading, false on successful emission.
  * @property refreshError Tracks transient failures when refreshing profile detail endpoints.
+ * @property isUploadingAvatar True while an avatar image is being uploaded.
+ * @property avatarError Tracks the most recent avatar upload failure, if any.
  */
 data class ProfileOverviewState(
     val snapshot: ProfileSnapshot? = null,
     val isInitialLoading: Boolean = true,
     val refreshError: DataError? = null,
+    val isUploadingAvatar: Boolean = false,
+    val avatarError: ProfileEditorError? = null,
 )
 
 /** Actions dispatched from the Profile Overview UI. */
 sealed interface ProfileOverviewAction {
     /** Pull-to-refresh action. */
     data object Refresh : ProfileOverviewAction
-    
+
     /** Request to navigate back out of the profile tab. */
     data object Back : ProfileOverviewAction
-    
+
     /** Requests to open a sub-editor screen (Basics, Contact, Experience, Skills, etc.) */
     data class OpenSection(val section: uz.tarmoqda.feature.profile.domain.ProfileSection) : ProfileOverviewAction
+
+    /** Requests to upload a newly picked image as the candidate's avatar. */
+    class UploadAvatar(val bytes: ByteArray, val fileName: String, val mimeType: String) : ProfileOverviewAction
+
+    /** Dismisses the current avatar upload error. */
+    data object DismissAvatarError : ProfileOverviewAction
 }
 
 /** One-shot navigation events emitted by the Profile Overview model. */
@@ -77,6 +88,8 @@ class ProfileOverviewViewModel(
             is ProfileOverviewAction.OpenSection -> viewModelScope.launch {
                 mutableEvents.send(ProfileOverviewEvent.NavigateToSection(action.section))
             }
+            is ProfileOverviewAction.UploadAvatar -> uploadAvatar(action.bytes, action.fileName, action.mimeType)
+            ProfileOverviewAction.DismissAvatarError -> mutableState.update { it.copy(avatarError = null) }
         }
     }
 
@@ -87,6 +100,26 @@ class ProfileOverviewViewModel(
             when (val result = repository.refresh(accountId)) {
                 is Result.Success -> Unit
                 is Result.Failure -> mutableState.update { it.copy(refreshError = result.error, isInitialLoading = false) }
+            }
+        }
+    }
+
+    private fun uploadAvatar(bytes: ByteArray, fileName: String, mimeType: String) {
+        if (mutableState.value.isUploadingAvatar) return
+        viewModelScope.launch {
+            mutableState.update { it.copy(isUploadingAvatar = true, avatarError = null) }
+            when (val result = repository.uploadAvatar(accountId, bytes, fileName, mimeType)) {
+                is Result.Success -> mutableState.update { it.copy(isUploadingAvatar = false) }
+                is Result.Failure -> mutableState.update {
+                    val error = result.error
+                    it.copy(
+                        isUploadingAvatar = false,
+                        avatarError = when (error) {
+                            is ProfileMutationError.Validation -> null
+                            is ProfileMutationError.Data -> error.error.asProfileEditorError()
+                        },
+                    )
+                }
             }
         }
     }

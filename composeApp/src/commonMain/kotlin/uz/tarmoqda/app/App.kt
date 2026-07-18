@@ -65,6 +65,9 @@ import uz.tarmoqda.feature.auth.presentation.PasswordRecoveryScreen
 import uz.tarmoqda.feature.auth.presentation.PasswordRecoveryViewModel
 import uz.tarmoqda.feature.auth.presentation.RecoveryEvent
 import androidx.navigation.toRoute
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 import uz.tarmoqda.feature.auth.domain.AuthRepository
 import uz.tarmoqda.core.security.SessionInvalidationBus
 import uz.tarmoqda.core.preferences.AppPreferences
@@ -150,6 +153,7 @@ import uz.tarmoqda.feature.settings.presentation.SettingsViewModel
  * @param externalActions Platform interface to open maps, browsers, dialers, and calendar items.
  * @param appMetadata General app diagnostics details (app version, build config).
  * @param nowEpochMillis Timestamp supplier for epoch milliseconds.
+ * @param assetBaseUrl Root URL for backend-served static assets (uploaded avatars, images).
  */
 @Composable
 fun App(
@@ -168,6 +172,7 @@ fun App(
     nowEpochMillis: () -> Long,
     appPreferences: AppPreferences,
     syncManager: OfflineSyncManager,
+    assetBaseUrl: String,
 ) {
     // Tracked separately from the session restore below so a returning user's start destination
     // is never briefly miscomputed as "first run" while this read is still in flight.
@@ -177,6 +182,13 @@ fun App(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
+    }
+    // Registers the network fetcher once, before any AsyncImage composable can call
+    // SingletonImageLoader.get() first (which would lock in Coil's plain default loader).
+    remember {
+        SingletonImageLoader.setSafe {
+            ImageLoader.Builder(it).components { add(KtorNetworkFetcherFactory()) }.build()
+        }
     }
     TarmoqdaTheme(darkTheme = darkTheme) {
         val sessionViewModel = viewModel { SessionViewModel(repository, invalidationBus, clearUserData) }
@@ -338,7 +350,7 @@ fun App(
                             }
                         }
                     }
-                    ProfileOverviewScreen(state, viewModel::onAction)
+                    ProfileOverviewScreen(state, viewModel::onAction, assetBaseUrl)
                 }
             }
             composable<ProfileBasicsRoute> {

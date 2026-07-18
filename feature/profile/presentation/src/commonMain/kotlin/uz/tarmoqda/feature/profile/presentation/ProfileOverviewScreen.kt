@@ -1,7 +1,9 @@
 package uz.tarmoqda.feature.profile.presentation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -18,12 +22,22 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.mohamedrejeb.calf.io.getName
+import com.mohamedrejeb.calf.io.readByteArray
+import com.mohamedrejeb.calf.picker.FilePickerFileType
+import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
+import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
@@ -36,7 +50,7 @@ import uz.tarmoqda.feature.profile.resources.Res
 import uz.tarmoqda.feature.profile.resources.*
 
 @Composable
-fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOverviewAction) -> Unit) {
+fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOverviewAction) -> Unit, assetBaseUrl: String) {
     val snapshot = state.snapshot
     if (state.isInitialLoading && snapshot == null) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -55,7 +69,14 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(Res.string.profile_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        
+
+        ProfileAvatar(
+            avatarUrl = snapshot?.profile?.avatarUrl?.let { resolveAssetUrl(assetBaseUrl, it) },
+            isUploading = state.isUploadingAvatar,
+            onImagePicked = { bytes, fileName, mimeType -> onAction(ProfileOverviewAction.UploadAvatar(bytes, fileName, mimeType)) },
+        )
+        state.avatarError?.let { Text(stringResource(it.resource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+
         CachedStatusChip(
             visible = snapshot?.isOffline == true || snapshot?.isStale == true,
             label = stringResource(if (snapshot?.isOffline == true) Res.string.profile_offline else Res.string.profile_stale)
@@ -155,3 +176,66 @@ private fun ProfileSection.resource(): StringResource = when (this) {
     ProfileSection.CONTACT -> Res.string.profile_contact
     ProfileSection.JOB_PREFERENCES -> Res.string.profile_preferences
 }
+
+/** Circular avatar with a tap-to-change affordance; shows an upload spinner while saving. */
+@Composable
+private fun ProfileAvatar(
+    avatarUrl: String?,
+    isUploading: Boolean,
+    onImagePicked: (bytes: ByteArray, fileName: String, mimeType: String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val pickerLauncher = rememberFilePickerLauncher(
+        type = FilePickerFileType.Image,
+        selectionMode = FilePickerSelectionMode.Single,
+    ) { files ->
+        val file = files.firstOrNull() ?: return@rememberFilePickerLauncher
+        scope.launch {
+            val fileName = file.getName() ?: "avatar.jpg"
+            onImagePicked(file.readByteArray(), fileName, mimeTypeForFileName(fileName))
+        }
+    }
+    val changePhotoLabel = stringResource(Res.string.profile_avatar_change)
+    Box(
+        modifier = Modifier
+            .size(96.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(enabled = !isUploading) { pickerLauncher.launch() }
+            .semantics { contentDescription = changePhotoLabel },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (avatarUrl != null) {
+            AsyncImage(
+                model = avatarUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Text("+", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (isUploading) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
+
+/** Maps a picked file's extension to the MIME type sent as the upload's Content-Type. */
+private fun mimeTypeForFileName(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+    "png" -> "image/png"
+    "webp" -> "image/webp"
+    "heic" -> "image/heic"
+    "heif" -> "image/heif"
+    else -> "image/jpeg"
+}
+
+/** Resolves a backend-relative asset path (e.g. `assets/avatar/x.png`) to an absolute URL. */
+private fun resolveAssetUrl(assetBaseUrl: String, path: String): String =
+    if (path.startsWith("http://") || path.startsWith("https://")) path
+    else "${assetBaseUrl.trimEnd('/')}/${path.trimStart('/')}"

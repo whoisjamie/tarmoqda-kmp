@@ -164,4 +164,5 @@ private class EditorFakeRepository(profile: CandidateProfile?) : ProfileReposito
     override suspend fun deleteExperience(accountId: String, oneBasedIndex: Int) = Result.Success(Unit)
     override suspend fun addEducation(accountId: String, education: Education) = Result.Success(Unit)
     override suspend fun deleteEducation(accountId: String, oneBasedIndex: Int) = Result.Success(Unit)
+    override suspend fun uploadAvatar(accountId: String, bytes: ByteArray, fileName: String, mimeType: String) = Result.Success(Unit)
 }

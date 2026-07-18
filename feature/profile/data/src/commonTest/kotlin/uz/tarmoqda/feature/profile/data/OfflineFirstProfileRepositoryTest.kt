@@ -88,6 +88,7 @@ private class RecordingRemote : ProfileRemoteDataSource {
     override suspend fun addExperience(experience: Experience) = Result.Success(Unit)
     override suspend fun addEducation(education: Education) = Result.Success(Unit)
     override suspend fun deleteEducation(oneBasedIndex: Int) = Result.Success(Unit)
+    override suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mimeType: String) = Result.Success("assets/avatar/x.png")
 }
 
 private class FakeRemote(private val result: Result<CandidateProfile?, DataError.Network>) : ProfileRemoteDataSource {
@@ -100,6 +101,7 @@ private class FakeRemote(private val result: Result<CandidateProfile?, DataError
     override suspend fun deleteExperience(oneBasedIndex: Int) = Result.Success(Unit)
     override suspend fun addEducation(education: uz.tarmoqda.feature.profile.domain.Education) = Result.Success(Unit)
     override suspend fun deleteEducation(oneBasedIndex: Int) = Result.Success(Unit)
+    override suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mimeType: String) = Result.Success("assets/avatar/x.png")
 }
 
 private class MemoryResumeDao : CachedResumeDao {

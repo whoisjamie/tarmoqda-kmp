@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.EmptyResult
 import uz.tarmoqda.core.common.Result
+import uz.tarmoqda.core.common.map
 import uz.tarmoqda.core.database.CachedResumeDao
 import uz.tarmoqda.core.database.CachedResumeEntity
 import uz.tarmoqda.feature.profile.domain.ProfileRepository
@@ -138,6 +139,9 @@ class OfflineFirstProfileRepository(
         mutate(accountId, if (oneBasedIndex < 1) setOf(ProfileField.INDEX) else emptySet()) {
             remote.deleteEducation(oneBasedIndex)
         }
+
+    override suspend fun uploadAvatar(accountId: String, bytes: ByteArray, fileName: String, mimeType: String) =
+        mutate(accountId) { remote.uploadAvatar(bytes, fileName, mimeType).map { } }
 
     private suspend fun mutate(
         accountId: String,

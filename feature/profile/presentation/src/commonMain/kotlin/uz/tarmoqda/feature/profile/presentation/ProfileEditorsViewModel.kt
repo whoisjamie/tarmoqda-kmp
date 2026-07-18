@@ -16,7 +16,7 @@ import uz.tarmoqda.feature.profile.domain.ProfileField
 import uz.tarmoqda.feature.profile.domain.ProfileMutationError
 import uz.tarmoqda.feature.profile.domain.ProfileRepository
 
-enum class ProfileEditorError { OFFLINE, UNAUTHORIZED, RATE_LIMITED, SERVER, UNKNOWN }
+enum class ProfileEditorError { OFFLINE, UNAUTHORIZED, RATE_LIMITED, SERVER, FILE_TOO_LARGE, UNKNOWN }
 sealed interface ProfileEditorEvent { data object Saved : ProfileEditorEvent; data object NavigateBack : ProfileEditorEvent }
 
 data class BasicsEditorState(
@@ -209,5 +209,6 @@ internal fun DataError.asProfileEditorError() = when (this) {
     DataError.Network.UNAUTHORIZED, DataError.Network.FORBIDDEN -> ProfileEditorError.UNAUTHORIZED
     DataError.Network.RATE_LIMITED -> ProfileEditorError.RATE_LIMITED
     DataError.Network.SERVER -> ProfileEditorError.SERVER
+    DataError.Network.PAYLOAD_TOO_LARGE -> ProfileEditorError.FILE_TOO_LARGE
     else -> ProfileEditorError.UNKNOWN
 }

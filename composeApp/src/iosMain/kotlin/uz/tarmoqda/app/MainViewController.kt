@@ -109,6 +109,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
             nowEpochMillis = ::currentEpochMillis,
             appPreferences = appPreferences,
             syncManager = syncManager,
+            assetBaseUrl = environment.assetBaseUrl,
         )
     }
 }

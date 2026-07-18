@@ -3,11 +3,15 @@ package uz.tarmoqda.feature.profile.data
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.put
 import io.ktor.client.request.delete
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
@@ -15,6 +19,7 @@ import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonPrimitive
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.core.network.unwrapEnvelope
@@ -36,6 +41,7 @@ interface ProfileRemoteDataSource {
     suspend fun deleteExperience(oneBasedIndex: Int): Result<Unit, DataError.Network>
     suspend fun addEducation(education: Education): Result<Unit, DataError.Network>
     suspend fun deleteEducation(oneBasedIndex: Int): Result<Unit, DataError.Network>
+    suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mimeType: String): Result<String, DataError.Network>
 }
 
 class KtorProfileRemoteDataSource(private val client: HttpClient) : ProfileRemoteDataSource {
@@ -68,6 +74,31 @@ class KtorProfileRemoteDataSource(private val client: HttpClient) : ProfileRemot
     override suspend fun deleteExperience(oneBasedIndex: Int) = mutation { client.delete("resume/experience/$oneBasedIndex") }
     override suspend fun addEducation(education: Education) = mutation { client.put("resume/education") { jsonBody(education.toDto()) } }
     override suspend fun deleteEducation(oneBasedIndex: Int) = mutation { client.delete("resume/education/$oneBasedIndex") }
+
+    override suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mimeType: String): Result<String, DataError.Network> = safeRequest {
+        val response = client.submitFormWithBinaryData(
+            url = "upload/img/avatar",
+            formData = formData {
+                append("image", bytes, Headers.build {
+                    append(HttpHeaders.ContentType, mimeType)
+                    append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                })
+            },
+        )
+        when (response.status.value) {
+            in 200..299 -> {
+                val url = response.body<JsonElement>().unwrapEnvelope()?.get("url")?.jsonPrimitive?.content
+                if (url.isNullOrBlank()) Result.Failure(DataError.Network.SERIALIZATION) else Result.Success(url)
+            }
+            400, 422 -> Result.Failure(DataError.Network.BAD_REQUEST)
+            401 -> Result.Failure(DataError.Network.UNAUTHORIZED)
+            403 -> Result.Failure(DataError.Network.FORBIDDEN)
+            413 -> Result.Failure(DataError.Network.PAYLOAD_TOO_LARGE)
+            429 -> Result.Failure(DataError.Network.RATE_LIMITED)
+            in 500..599 -> Result.Failure(DataError.Network.SERVER)
+            else -> Result.Failure(DataError.Network.UNKNOWN)
+        }
+    }
 
     private suspend fun mutation(call: suspend () -> io.ktor.client.statement.HttpResponse): Result<Unit, DataError.Network> = safeRequest {
         val response = call()

@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
                 nowEpochMillis = System::currentTimeMillis,
                 appPreferences = appPreferences,
                 syncManager = syncManager,
+                assetBaseUrl = environment.assetBaseUrl,
             )
         }
     }

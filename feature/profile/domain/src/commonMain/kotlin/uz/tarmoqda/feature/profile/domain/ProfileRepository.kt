@@ -25,6 +25,7 @@ interface ProfileRepository {
     suspend fun deleteExperience(accountId: String, oneBasedIndex: Int): EmptyResult<ProfileMutationError>
     suspend fun addEducation(accountId: String, education: Education): EmptyResult<ProfileMutationError>
     suspend fun deleteEducation(accountId: String, oneBasedIndex: Int): EmptyResult<ProfileMutationError>
+    suspend fun uploadAvatar(accountId: String, bytes: ByteArray, fileName: String, mimeType: String): EmptyResult<ProfileMutationError>
 }
 
 data class ProfileBasicsInput(

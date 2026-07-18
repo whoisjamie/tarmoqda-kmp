@@ -18,6 +18,14 @@ enum class ApiEnvironment(val baseUrl: String) {
     Staging("https://api.tarmoqda.uz/v1"),
     Production("https://api.tarmoqda.uz/v1");
 
+    /**
+     * Root URL for static assets (uploaded avatars, backgrounds, post images).
+     *
+     * Uploaded image endpoints return paths relative to this root (e.g. `assets/avatar/x.png`),
+     * not under the `/v1` API prefix, so it is derived by stripping that suffix from [baseUrl].
+     */
+    val assetBaseUrl: String get() = baseUrl.removeSuffix("/v1")
+
     companion object {
         /** Unknown or missing release configuration fails closed to production. */
         fun fromBuildValue(value: String?): ApiEnvironment = when (value?.trim()?.lowercase()) {

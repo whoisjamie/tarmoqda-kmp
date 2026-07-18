@@ -233,10 +233,11 @@ private fun EditorField(
     )
 }
 
-private fun ProfileEditorError.resource(): StringResource = when (this) {
+internal fun ProfileEditorError.resource(): StringResource = when (this) {
     ProfileEditorError.OFFLINE -> Res.string.profile_error_offline
     ProfileEditorError.UNAUTHORIZED -> Res.string.profile_error_session
     ProfileEditorError.RATE_LIMITED -> Res.string.profile_error_rate_limit
     ProfileEditorError.SERVER -> Res.string.profile_error_server
+    ProfileEditorError.FILE_TOO_LARGE -> Res.string.profile_error_file_too_large
     ProfileEditorError.UNKNOWN -> Res.string.profile_error_unknown
 }

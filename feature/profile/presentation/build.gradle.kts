@@ -17,6 +17,9 @@ kotlin {
         implementation(libs.lifecycle.viewmodel)
         implementation(libs.lifecycle.runtime.compose)
         implementation(libs.kotlinx.datetime)
+        implementation(libs.coil.compose)
+        implementation(libs.coil.network.ktor3)
+        implementation(libs.calf.file.picker)
     }
     sourceSets.commonTest.dependencies {
         implementation(libs.kotlin.test)
