@@ -6,9 +6,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import uz.tarmoqda.core.common.DataError
+import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.core.platform.applyLanguageOverride
 import uz.tarmoqda.core.preferences.AppPreferences
 import uz.tarmoqda.core.preferences.ThemeMode
+import uz.tarmoqda.feature.settings.domain.AccountMutationError
+import uz.tarmoqda.feature.settings.domain.AccountProfile
+import uz.tarmoqda.feature.settings.domain.AccountRepository
+
+/** Notification-delivery channels the candidate can toggle from the Settings screen. */
+enum class NotificationChannel { PUSH, EMAIL, SMS, MESSAGES, APPLICATION_UPDATES, INTERVIEWS }
 
 /**
  * UI State for the Settings screen.
@@ -16,6 +24,8 @@ import uz.tarmoqda.core.preferences.ThemeMode
  * @property languageCode The persisted in-app language override ("uz"/"ru"/"en"), or `null` to
  *   follow the device's system language.
  * @property themeMode The persisted appearance choice.
+ * @property account The loaded account identity/notification-preferences snapshot, or `null` while loading/on failure.
+ * @property accountError Tracks the most recent account load or save failure, if any.
  */
 data class SettingsState(
     val showLogoutConfirmation: Boolean = false,
@@ -24,6 +34,13 @@ data class SettingsState(
     val languageCode: String? = null,
     val showThemePicker: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val account: AccountProfile? = null,
+    val isAccountLoading: Boolean = true,
+    val accountError: DataError? = null,
+    val showEmailEditor: Boolean = false,
+    val emailDraft: String = "",
+    val emailInvalid: Boolean = false,
+    val isSavingAccount: Boolean = false,
 )
 
 /**
@@ -59,6 +76,21 @@ sealed interface SettingsAction {
 
     /** Persists and applies [mode] as the app's appearance. */
     data class SelectThemeMode(val mode: ThemeMode) : SettingsAction
+
+    /** Opens the email editor dialog, pre-filled with the current account email. */
+    data object ShowEmailEditor : SettingsAction
+
+    /** Dismisses the email editor without saving. */
+    data object DismissEmailEditor : SettingsAction
+
+    /** Updates the in-progress email draft. */
+    data class EmailDraftChanged(val value: String) : SettingsAction
+
+    /** Saves the current email draft to the account. */
+    data object SaveEmail : SettingsAction
+
+    /** Toggles a notification-delivery [channel] on or off, saved immediately. */
+    data class ToggleNotification(val channel: NotificationChannel, val enabled: Boolean) : SettingsAction
 }
 
 /**
@@ -70,6 +102,7 @@ sealed interface SettingsAction {
  */
 class SettingsViewModel(
     private val appPreferences: AppPreferences,
+    private val accountRepository: AccountRepository,
     private val onThemeModeChanged: (ThemeMode) -> Unit = {},
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SettingsState())
@@ -80,6 +113,7 @@ class SettingsViewModel(
             val snapshot = appPreferences.read()
             mutableState.update { it.copy(languageCode = snapshot.languageCode, themeMode = snapshot.themeMode) }
         }
+        loadAccount()
     }
 
     fun onAction(action: SettingsAction) {
@@ -94,6 +128,13 @@ class SettingsViewModel(
             SettingsAction.ShowThemePicker -> mutableState.update { it.copy(showThemePicker = true) }
             SettingsAction.DismissThemePicker -> mutableState.update { it.copy(showThemePicker = false) }
             is SettingsAction.SelectThemeMode -> selectThemeMode(action.mode)
+            SettingsAction.ShowEmailEditor -> mutableState.update {
+                it.copy(showEmailEditor = true, emailDraft = it.account?.email.orEmpty(), emailInvalid = false)
+            }
+            SettingsAction.DismissEmailEditor -> mutableState.update { it.copy(showEmailEditor = false) }
+            is SettingsAction.EmailDraftChanged -> mutableState.update { it.copy(emailDraft = action.value, emailInvalid = false) }
+            SettingsAction.SaveEmail -> saveEmail()
+            is SettingsAction.ToggleNotification -> toggleNotification(action.channel, action.enabled)
         }
     }
 
@@ -111,5 +152,62 @@ class SettingsViewModel(
         mutableState.update { it.copy(themeMode = mode, showThemePicker = false) }
         onThemeModeChanged(mode)
         viewModelScope.launch { appPreferences.setThemeMode(mode) }
+    }
+
+    private fun loadAccount() {
+        viewModelScope.launch {
+            mutableState.update { it.copy(isAccountLoading = true, accountError = null) }
+            when (val result = accountRepository.fetch()) {
+                is Result.Success -> mutableState.update { it.copy(account = result.data, isAccountLoading = false) }
+                is Result.Failure -> mutableState.update { it.copy(isAccountLoading = false, accountError = result.error) }
+            }
+        }
+    }
+
+    private fun saveEmail() {
+        val state = mutableState.value
+        val account = state.account ?: return
+        if (state.isSavingAccount) return
+        val trimmed = state.emailDraft.trim()
+        val updated = account.copy(email = trimmed.ifBlank { null })
+        viewModelScope.launch {
+            mutableState.update { it.copy(isSavingAccount = true, accountError = null) }
+            when (val result = accountRepository.update(updated)) {
+                is Result.Success -> mutableState.update {
+                    it.copy(account = updated, isSavingAccount = false, showEmailEditor = false)
+                }
+                is Result.Failure -> mutableState.update {
+                    when (val error = result.error) {
+                        is AccountMutationError.Validation -> it.copy(isSavingAccount = false, emailInvalid = true)
+                        is AccountMutationError.Data -> it.copy(isSavingAccount = false, accountError = error.error)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun toggleNotification(channel: NotificationChannel, enabled: Boolean) {
+        val previous = mutableState.value.account ?: return
+        val prefs = previous.notificationPreferences
+        val updatedPrefs = when (channel) {
+            NotificationChannel.PUSH -> prefs.copy(push = enabled)
+            NotificationChannel.EMAIL -> prefs.copy(email = enabled)
+            NotificationChannel.SMS -> prefs.copy(sms = enabled)
+            NotificationChannel.MESSAGES -> prefs.copy(messages = enabled)
+            NotificationChannel.APPLICATION_UPDATES -> prefs.copy(applicationUpdates = enabled)
+            NotificationChannel.INTERVIEWS -> prefs.copy(interviews = enabled)
+        }
+        val updated = previous.copy(notificationPreferences = updatedPrefs)
+        // Optimistic: toggles should feel instant; roll back only if the save actually fails.
+        mutableState.update { it.copy(account = updated, accountError = null) }
+        viewModelScope.launch {
+            when (val result = accountRepository.update(updated)) {
+                is Result.Success -> Unit
+                is Result.Failure -> mutableState.update {
+                    val error = (result.error as? AccountMutationError.Data)?.error
+                    it.copy(account = previous, accountError = error)
+                }
+            }
+        }
     }
 }

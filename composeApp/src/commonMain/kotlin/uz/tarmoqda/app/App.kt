@@ -125,6 +125,7 @@ import uz.tarmoqda.feature.messaging.presentation.ConversationsViewModel
 import uz.tarmoqda.feature.messaging.presentation.ConversationsScreen
 import uz.tarmoqda.feature.messaging.presentation.ChatViewModel
 import uz.tarmoqda.feature.messaging.presentation.ChatScreen
+import uz.tarmoqda.feature.settings.domain.AccountRepository
 import uz.tarmoqda.feature.settings.domain.AppMetadata
 import uz.tarmoqda.feature.settings.domain.SettingsCapabilities
 import uz.tarmoqda.feature.settings.presentation.SettingsAction
@@ -154,6 +155,7 @@ import uz.tarmoqda.feature.settings.presentation.SettingsViewModel
  * @param appMetadata General app diagnostics details (app version, build config).
  * @param nowEpochMillis Timestamp supplier for epoch milliseconds.
  * @param assetBaseUrl Root URL for backend-served static assets (uploaded avatars, images).
+ * @param accountRepository Repository for the account's email and notification preferences.
  */
 @Composable
 fun App(
@@ -173,6 +175,7 @@ fun App(
     appPreferences: AppPreferences,
     syncManager: OfflineSyncManager,
     assetBaseUrl: String,
+    accountRepository: AccountRepository,
 ) {
     // Tracked separately from the session restore below so a returning user's start destination
     // is never briefly miscomputed as "first run" while this read is still in flight.
@@ -479,7 +482,7 @@ fun App(
             }
             composable<SettingsRoute> {
                 val viewModel = viewModel {
-                    SettingsViewModel(appPreferences, onThemeModeChanged = { mode -> preferences = preferences?.copy(themeMode = mode) })
+                    SettingsViewModel(appPreferences, accountRepository, onThemeModeChanged = { mode -> preferences = preferences?.copy(themeMode = mode) })
                 }
                 SettingsScreen(
                     state = viewModel.state.collectAsStateWithLifecycle().value,

@@ -8,7 +8,6 @@ data class AppMetadata(
 )
 
 data class SettingsCapabilities(
-    val notificationPreferences: Boolean = false,
     val accountDeletion: Boolean = false,
 )
 

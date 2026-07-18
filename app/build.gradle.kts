@@ -57,6 +57,7 @@ dependencies {
     implementation(project(":feature:messaging:domain"))
     implementation(project(":feature:messaging:data"))
     implementation(project(":feature:settings:domain"))
+    implementation(project(":feature:settings:data"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.ktor.client.core)
 }

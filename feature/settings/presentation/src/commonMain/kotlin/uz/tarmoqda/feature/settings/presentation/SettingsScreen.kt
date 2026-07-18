@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.preferences.ThemeMode
 import uz.tarmoqda.feature.settings.domain.*
 import uz.tarmoqda.feature.settings.resources.Res
@@ -69,6 +70,31 @@ fun SettingsScreen(
         },
         confirmButton = { TextButton({ onAction(SettingsAction.DismissThemePicker) }) { Text(stringResource(Res.string.settings_close)) } },
     )
+    if (state.showEmailEditor) AlertDialog(
+        onDismissRequest = { onAction(SettingsAction.DismissEmailEditor) },
+        title = { Text(stringResource(Res.string.settings_email_edit_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = state.emailDraft,
+                    onValueChange = { onAction(SettingsAction.EmailDraftChanged(it)) },
+                    label = { Text(stringResource(Res.string.settings_email_label)) },
+                    singleLine = true,
+                    isError = state.emailInvalid,
+                    enabled = !state.isSavingAccount,
+                    supportingText = if (state.emailInvalid) {
+                        { Text(stringResource(Res.string.settings_email_invalid)) }
+                    } else null,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onAction(SettingsAction.SaveEmail) }, enabled = !state.isSavingAccount) {
+                if (state.isSavingAccount) CircularProgressIndicator(Modifier.size(16.dp)) else Text(stringResource(Res.string.settings_save))
+            }
+        },
+        dismissButton = { TextButton({ onAction(SettingsAction.DismissEmailEditor) }) { Text(stringResource(Res.string.settings_cancel)) } },
+    )
     if (state.showDiagnostics) AlertDialog(
         onDismissRequest = { onAction(SettingsAction.DismissDiagnostics) },
         title = { Text(stringResource(Res.string.settings_diagnostics)) },
@@ -100,13 +126,23 @@ fun SettingsScreen(
             SettingsRow(Res.string.settings_language, languageLabelResource(state.languageCode), onClick = { onAction(SettingsAction.ShowLanguagePicker) })
             HorizontalDivider()
             SettingsRow(Res.string.settings_appearance, themeLabelResource(state.themeMode), onClick = { onAction(SettingsAction.ShowThemePicker) })
-            HorizontalDivider()
-            SettingsRow(
-                Res.string.settings_notification_preferences,
-                if (capabilities.notificationPreferences) Res.string.settings_available else Res.string.settings_coming_later,
-                enabled = capabilities.notificationPreferences,
-            )
         }
+        SettingsSection(Res.string.settings_notification_preferences) {
+            val prefs = state.account?.notificationPreferences
+            val enabled = prefs != null && !state.isAccountLoading
+            NotificationSwitchRow(Res.string.settings_notification_push, prefs?.push == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.PUSH, it)) }
+            HorizontalDivider()
+            NotificationSwitchRow(Res.string.settings_notification_email, prefs?.email == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.EMAIL, it)) }
+            HorizontalDivider()
+            NotificationSwitchRow(Res.string.settings_notification_sms, prefs?.sms == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.SMS, it)) }
+            HorizontalDivider()
+            NotificationSwitchRow(Res.string.settings_notification_messages, prefs?.messages == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.MESSAGES, it)) }
+            HorizontalDivider()
+            NotificationSwitchRow(Res.string.settings_notification_application_updates, prefs?.applicationUpdates == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.APPLICATION_UPDATES, it)) }
+            HorizontalDivider()
+            NotificationSwitchRow(Res.string.settings_notification_interviews, prefs?.interviews == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.INTERVIEWS, it)) }
+        }
+        state.accountError?.let { Text(stringResource(it.settingsResource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         SettingsSection(Res.string.settings_help_legal) {
             SettingsRow(Res.string.settings_support, Res.string.settings_support_value, onContactSupport)
             HorizontalDivider(); SettingsRow(Res.string.settings_privacy, null, onOpenPrivacy)
@@ -114,11 +150,19 @@ fun SettingsScreen(
             HorizontalDivider(); SettingsRow(Res.string.settings_diagnostics, Res.string.settings_diagnostics_subtitle, onClick = { onAction(SettingsAction.ShowDiagnostics) })
         }
         SettingsSection(Res.string.settings_account) {
+            SettingsRow(
+                Res.string.settings_email,
+                null,
+                onClick = { onAction(SettingsAction.ShowEmailEditor) },
+                valueText = state.account?.email?.takeIf(String::isNotBlank),
+                placeholderText = stringResource(Res.string.settings_email_add),
+            )
+            HorizontalDivider()
             SettingsRow(Res.string.settings_logout, Res.string.settings_logout_subtitle, onClick = { onAction(SettingsAction.RequestLogout) })
             HorizontalDivider()
             SettingsRow(
                 Res.string.settings_delete_account,
-                if (capabilities.accountDeletion) Res.string.settings_available else Res.string.settings_delete_unavailable,
+                if (capabilities.accountDeletion) null else Res.string.settings_delete_unavailable,
                 enabled = capabilities.accountDeletion,
                 destructive = true,
             )
@@ -134,12 +178,23 @@ fun SettingsScreen(
     }
 }
 
-@Composable private fun SettingsRow(title: StringResource, subtitle: StringResource?, onClick: (() -> Unit)? = null, enabled: Boolean = true, destructive: Boolean = false) {
+@Composable private fun SettingsRow(
+    title: StringResource,
+    subtitle: StringResource?,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    valueText: String? = null,
+    placeholderText: String? = null,
+) {
     val modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 64.dp).then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(title), color = when { !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = .48f); destructive -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurface })
             subtitle?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            (valueText ?: placeholderText)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (onClick != null && enabled) Text("›", style = MaterialTheme.typography.titleLarge)
     }
@@ -166,4 +221,26 @@ private fun themeLabelResource(themeMode: ThemeMode): StringResource = when (the
         Text(label, Modifier.weight(1f))
         if (selected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
     }
+}
+
+@Composable private fun NotificationSwitchRow(title: StringResource, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().sizeIn(minHeight = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(title),
+            Modifier.weight(1f),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .48f),
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+private fun DataError.settingsResource(): StringResource = when (this) {
+    DataError.Network.OFFLINE, DataError.Network.TIMEOUT -> Res.string.settings_account_error_offline
+    DataError.Network.UNAUTHORIZED, DataError.Network.FORBIDDEN -> Res.string.settings_account_error_session
+    DataError.Network.RATE_LIMITED -> Res.string.settings_account_error_rate_limit
+    DataError.Network.SERVER -> Res.string.settings_account_error_server
+    else -> Res.string.settings_account_error_unknown
 }

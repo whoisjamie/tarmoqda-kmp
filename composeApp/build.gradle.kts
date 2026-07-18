@@ -47,6 +47,7 @@ kotlin {
             implementation(project(":feature:messaging:data"))
             implementation(project(":feature:messaging:presentation"))
             implementation(project(":feature:settings:domain"))
+            implementation(project(":feature:settings:data"))
             implementation(project(":feature:settings:presentation"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

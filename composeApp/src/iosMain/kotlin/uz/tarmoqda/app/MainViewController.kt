@@ -24,6 +24,7 @@ import uz.tarmoqda.feature.notifications.data.OfflineNotificationsRepository
 import uz.tarmoqda.feature.messaging.data.KtorMessagingRepository
 import uz.tarmoqda.feature.messaging.data.OfflineMessagingRepository
 import uz.tarmoqda.core.platform.IosExternalActions
+import uz.tarmoqda.feature.settings.data.KtorAccountRepository
 import uz.tarmoqda.feature.settings.domain.AppMetadata
 import uz.tarmoqda.core.database.OfflineSyncManager
 import uz.tarmoqda.core.platform.observeConnectivity
@@ -110,6 +111,7 @@ fun MainViewController(): platform.UIKit.UIViewController {
             appPreferences = appPreferences,
             syncManager = syncManager,
             assetBaseUrl = environment.assetBaseUrl,
+            accountRepository = KtorAccountRepository(client),
         )
     }
 }
