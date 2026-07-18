@@ -4,6 +4,9 @@ import kotlinx.serialization.Serializable
 
 // --- Serializable Navigation Routes ---
 
+/** First-run language selection screen, shown once before Login/Home. */
+@Serializable data object LanguageSelectionRoute
+
 /** Core sign-in landing screen. */
 @Serializable data object LoginRoute
 

@@ -11,6 +11,13 @@ import uz.tarmoqda.core.network.platformHttpClient
 import uz.tarmoqda.core.navigation.DeepLinkDispatcher
 import uz.tarmoqda.core.security.AndroidKeystoreSessionStorage
 import uz.tarmoqda.core.security.SessionInvalidationBus
+import uz.tarmoqda.core.preferences.AndroidAppPreferences
+import uz.tarmoqda.core.platform.initPlatformContext
+import uz.tarmoqda.core.platform.observeConnectivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import uz.tarmoqda.feature.auth.data.KtorAuthRemoteDataSource
 import uz.tarmoqda.feature.auth.data.SecureAuthRepository
 import uz.tarmoqda.feature.profile.data.KtorProfileRemoteDataSource
@@ -34,10 +41,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initPlatformContext(applicationContext)
         val storage = AndroidKeystoreSessionStorage(applicationContext)
+        val appPreferences = AndroidAppPreferences(applicationContext)
         val invalidationBus = SessionInvalidationBus()
         val database = AndroidDatabaseFactory(applicationContext).create()
         val syncManager = OfflineSyncManager(database.pendingMutationDao())
+        // Resync queued offline mutations (notification read/delete, conversation archive) the
+        // moment connectivity returns, instead of waiting for the next app launch or new mutation.
+        CoroutineScope(Dispatchers.Default + SupervisorJob()).launch {
+            observeConnectivity().collect { online -> if (online) syncManager.triggerSync() }
+        }
         val environment = ApiEnvironment.fromBuildValue(BuildConfig.API_ENVIRONMENT)
         AppLogger.enabled = environment != ApiEnvironment.Production
         val client = platformHttpClient(environment, storage, invalidationBus)
@@ -87,6 +101,8 @@ class MainActivity : ComponentActivity() {
                 externalActions = AndroidExternalActions(applicationContext),
                 appMetadata = AppMetadata(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString(), "Android", environment.name),
                 nowEpochMillis = System::currentTimeMillis,
+                appPreferences = appPreferences,
+                syncManager = syncManager,
             )
         }
     }

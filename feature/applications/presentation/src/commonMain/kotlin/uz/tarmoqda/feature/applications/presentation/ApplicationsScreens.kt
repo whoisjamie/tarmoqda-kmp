@@ -139,7 +139,7 @@ fun ApplicationDetailScreen(
                                 ) {
                                     Text("• ${stage.label()}", style = MaterialTheme.typography.bodyMedium)
                                     if (stage == app.stage) {
-                                        TarmoqdaStatusBadge(label = "Active")
+                                        TarmoqdaStatusBadge(label = stringResource(Res.string.stage_active))
                                     }
                                 }
                             }
@@ -269,17 +269,28 @@ fun ApplicationDetailScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) 
                     } 
-                    state.error?.let { 
+                    state.error?.let {
                         Text(
                             text = stringResource(
-                                if (it == DataError.Network.CONFLICT) Res.string.apply_duplicate 
-                                else if (it == DataError.Network.BAD_REQUEST) Res.string.apply_required_error 
-                                else Res.string.apply_error
-                            ), 
+                                when (it) {
+                                    DataError.Network.CONFLICT -> Res.string.apply_duplicate
+                                    DataError.Network.NOT_FOUND -> Res.string.apply_no_resume
+                                    DataError.Network.BAD_REQUEST -> Res.string.apply_required_error
+                                    else -> Res.string.apply_error
+                                }
+                            ),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium
-                        ) 
-                    } 
+                        )
+                        if (it == DataError.Network.NOT_FOUND) {
+                            TarmoqdaButton(
+                                text = stringResource(Res.string.apply_complete_profile),
+                                onClick = onProfile,
+                                secondary = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
                     TarmoqdaButton(
                         text = stringResource(if (state.submitting) Res.string.apply_submitting else Res.string.apply_submit), 

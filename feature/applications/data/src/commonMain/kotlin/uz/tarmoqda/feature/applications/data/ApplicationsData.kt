@@ -50,7 +50,7 @@ class KtorApplicationsRepository(private val client: HttpClient, private val jso
     override suspend fun submit(accountId: String, request: SubmitApplication): Result<Application?, DataError.Network> = request call@{
         if (accountId.isBlank()) return@call Result.Failure(DataError.Network.UNAUTHORIZED); if (!request.jobId.isSafeId()) return@call Result.Failure(DataError.Network.BAD_REQUEST)
         val response = client.post("client/applications/${request.jobId}") { contentType(ContentType.Application.Json); setBody(SubmitDto(request.answers.map { AnswerDto(it.question, it.answer) })) }
-        if (!response.status.isSuccess()) return@call Result.Failure(response.error())
+        if (!response.status.isSuccess()) return@call Result.Failure(response.submitError())
         val element = runCatching { response.body<JsonElement>().unwrap() }.getOrNull()
         val application = element?.let { value -> val nested = if (value is JsonObject && value["application"] != null) value.getValue("application") else value; runCatching { json.decodeFromJsonElement<ApplicationDto>(nested).domain() }.getOrNull() }
         Result.Success(application)
@@ -71,6 +71,20 @@ class OfflineApplicationsRepository(private val remote: ApplicationsRepository, 
 
 private fun JsonElement.unwrap() = if (this is JsonObject && this["data"] != null) getValue("data") else this
 private fun HttpResponse.error() = when (status.value) { 400 -> DataError.Network.BAD_REQUEST; 401 -> DataError.Network.UNAUTHORIZED; 403 -> DataError.Network.FORBIDDEN; 404 -> DataError.Network.NOT_FOUND; 409 -> DataError.Network.CONFLICT; 429 -> DataError.Network.RATE_LIMITED; in 500..599 -> DataError.Network.SERVER; else -> DataError.Network.UNKNOWN }
+
+/**
+ * The backend reports "no resume on file" as a 400 whose message is the documented
+ * "Rezyume topilmadi" marker — the status alone cannot distinguish it from other
+ * validation failures, so submit peeks at the message and surfaces it as NOT_FOUND.
+ */
+private suspend fun HttpResponse.submitError(): DataError.Network {
+    if (status.value == 400 || status.value == 404) {
+        val message = runCatching { body<JsonElement>() }.getOrNull()
+            ?.let { (it as? JsonObject)?.get("error")?.jsonPrimitive?.contentOrNull }
+        if (message?.contains("rezyume", ignoreCase = true) == true) return DataError.Network.NOT_FOUND
+    }
+    return error()
+}
 private fun String.isSafeId() = length in 1..128 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
 private fun DataError.Network.allowsCache() = this == DataError.Network.OFFLINE || this == DataError.Network.TIMEOUT || this == DataError.Network.SERVER
 private fun ApplicationDto.domain(): Application? { val stable = id?.takeIf(String::isNotBlank) ?: return null; return Application(stable, ApplicationStage.from(stage), appliedAt, post?.let { ApplicationPost(it.id, it.title.orEmpty(), it.company?.let { c -> ApplicationCompany(c.id, c.name.orEmpty(), c.logo) }) }, answers.orEmpty().mapNotNull { a -> a.question?.takeIf(String::isNotBlank)?.let { q -> ScreeningAnswer(q, a.answer.orEmpty()) } }) }

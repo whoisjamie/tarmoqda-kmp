@@ -1,1 +1,1 @@
-<resources><string name="jobs_profile_completion">Профиль заполнен на %1$d%% — завершите для лучших рекомендаций</string></resources>
+<resources><string name="jobs_profile_completion">Профиль заполнен на %1$d%% — завершите для лучших рекомендаций</string><string name="jobs_pending_sync">В очереди на синхронизацию: %1$d</string></resources>

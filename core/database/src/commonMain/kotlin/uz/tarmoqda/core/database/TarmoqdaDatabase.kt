@@ -253,6 +253,9 @@ interface PendingMutationDao {
     @Query("SELECT * FROM pending_mutations ORDER BY createdAtEpochMillis ASC")
     suspend fun getPendingAll(): List<PendingMutationEntity>
 
+    @Query("SELECT COUNT(*) FROM pending_mutations")
+    fun observePendingCount(): Flow<Int>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: PendingMutationEntity)
 

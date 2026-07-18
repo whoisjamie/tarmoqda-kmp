@@ -80,6 +80,18 @@ fun CachedStatusChip(visible: Boolean, label: String) {
 }
 
 /**
+ * Chip indicating that offline changes are queued and will sync automatically once the device
+ * is back online (e.g. a notification marked read, or a conversation archived, while offline).
+ *
+ * @param count Number of mutations currently queued; the chip renders only when this is positive.
+ * @param label Pre-localized text to show (e.g. "3 changes will sync when online").
+ */
+@Composable
+fun PendingSyncChip(count: Int, label: String) {
+    if (count > 0) AssistChip(onClick = {}, label = { Text(label) })
+}
+
+/**
  * Helper component representing standard states of paginated or detailed lists.
  * Handles circular loaders, errors with retry callbacks, and empty list messages.
  */

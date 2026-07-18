@@ -163,7 +163,7 @@ fun InterviewDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Duration", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.interview_duration_label), style = MaterialTheme.typography.bodyMedium)
                             Text(stringResource(Res.string.interview_duration, it), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -172,7 +172,7 @@ fun InterviewDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Interviewer", style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(Res.string.interview_interviewer_label), style = MaterialTheme.typography.bodyMedium)
                             Text(stringResource(Res.string.interview_with, it), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -182,7 +182,7 @@ fun InterviewDetailScreen(
             interview.location?.takeIf(String::isNotBlank)?.let { location ->
                 TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Location", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(Res.string.interview_location_label), style = MaterialTheme.typography.titleMedium)
                         Text(location, style = MaterialTheme.typography.bodyMedium)
                     }
                 }

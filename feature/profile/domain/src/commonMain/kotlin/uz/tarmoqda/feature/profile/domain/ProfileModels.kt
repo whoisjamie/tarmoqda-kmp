@@ -43,7 +43,11 @@ data class ProfileContact(
     val x: String? = null,
     val instagram: String? = null,
     val phone: String? = null,
-)
+) {
+    /** True when at least one contact channel is actually filled in. */
+    fun hasAnyValue(): Boolean =
+        listOf(website, linkedin, telegram, github, x, instagram, phone).any { !it.isNullOrBlank() }
+}
 
 /**
  * A single work-experience entry. Dates are epoch milliseconds.
@@ -86,7 +90,12 @@ data class JobPreference(
     val minimumSalary: Int? = null,
     val maximumSalary: Int? = null,
     val remote: Boolean = false,
-)
+) {
+    /** True when the candidate has expressed at least one concrete preference. */
+    fun hasAnyValue(): Boolean =
+        jobType != null || fieldIds.isNotEmpty() || regionIds.isNotEmpty() ||
+            minimumSalary != null || maximumSalary != null || remote
+}
 
 /** Logical sections of the candidate profile used for completion tracking and navigation. */
 enum class ProfileSection { BASICS, SUMMARY, EXPERIENCE, EDUCATION, SKILLS, CONTACT, JOB_PREFERENCES }
@@ -107,8 +116,8 @@ fun CandidateProfile?.completion(): ProfileCompletion {
         ProfileSection.EXPERIENCE to (this?.experience?.isNotEmpty() == true),
         ProfileSection.EDUCATION to (this?.education?.isNotEmpty() == true),
         ProfileSection.SKILLS to (this?.skills?.isNotEmpty() == true),
-        ProfileSection.CONTACT to (this?.contact != null),
-        ProfileSection.JOB_PREFERENCES to (this?.jobPreference != null),
+        ProfileSection.CONTACT to (this?.contact?.hasAnyValue() == true),
+        ProfileSection.JOB_PREFERENCES to (this?.jobPreference?.hasAnyValue() == true),
     )
     val complete = checks.values.count(Boolean::not).let { checks.size - it }
     return ProfileCompletion(

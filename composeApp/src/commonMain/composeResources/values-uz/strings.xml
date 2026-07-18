@@ -2,4 +2,10 @@
     <string name="app_name">Tarmoqda</string>
     <string name="foundation_message">Karyerangizni ishonch bilan rivojlantiring.</string>
     <string name="open_profile">Profilni ko‘rish</string>
+    <string name="language_selection_heading">Tilni tanlang</string>
+    <string name="language_selection_supporting">Buni keyinroq Sozlamalarda o‘zgartirishingiz mumkin.</string>
+    <string name="language_continue">Davom etish</string>
+    <string name="language_uz">O‘zbekcha</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
 </resources>

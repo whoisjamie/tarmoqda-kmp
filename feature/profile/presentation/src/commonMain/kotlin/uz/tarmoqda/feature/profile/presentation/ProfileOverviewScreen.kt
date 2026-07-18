@@ -99,9 +99,10 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
             val editableSections = setOf(ProfileSection.BASICS, ProfileSection.CONTACT, ProfileSection.SKILLS, ProfileSection.EXPERIENCE, ProfileSection.EDUCATION, ProfileSection.JOB_PREFERENCES)
             val visibleSections = editableSections.toList() + completion.missing.filterNot(editableSections::contains)
             visibleSections.forEach { section ->
+                // Every section routes somewhere: SUMMARY has no dedicated editor and opens the Basics editor.
                 SectionCard(
                     label = section.resource(),
-                    enabled = section in editableSections,
+                    enabled = true,
                     onClick = { onAction(ProfileOverviewAction.OpenSection(section)) },
                 )
             }

@@ -8,6 +8,7 @@ import uz.tarmoqda.core.network.platformHttpClient
 import uz.tarmoqda.core.navigation.DeepLinkDispatcher
 import uz.tarmoqda.core.security.IosKeychainSessionStorage
 import uz.tarmoqda.core.security.SessionInvalidationBus
+import uz.tarmoqda.core.preferences.IosAppPreferences
 import uz.tarmoqda.feature.auth.data.KtorAuthRemoteDataSource
 import uz.tarmoqda.feature.auth.data.SecureAuthRepository
 import uz.tarmoqda.feature.profile.data.KtorProfileRemoteDataSource
@@ -25,6 +26,11 @@ import uz.tarmoqda.feature.messaging.data.OfflineMessagingRepository
 import uz.tarmoqda.core.platform.IosExternalActions
 import uz.tarmoqda.feature.settings.domain.AppMetadata
 import uz.tarmoqda.core.database.OfflineSyncManager
+import uz.tarmoqda.core.platform.observeConnectivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
@@ -41,9 +47,15 @@ fun handleDeepLink(uri: String) {
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 fun MainViewController(): platform.UIKit.UIViewController {
     val storage = IosKeychainSessionStorage()
+    val appPreferences = IosAppPreferences()
     val invalidationBus = SessionInvalidationBus()
     val database = IosDatabaseFactory().create()
     val syncManager = OfflineSyncManager(database.pendingMutationDao())
+    // Resync queued offline mutations (notification read/delete, conversation archive) the
+    // moment connectivity returns, instead of waiting for the next app launch or new mutation.
+    CoroutineScope(Dispatchers.Default + SupervisorJob()).launch {
+        observeConnectivity().collect { online -> if (online) syncManager.triggerSync() }
+    }
     val bundle = NSBundle.mainBundle
     val environment = ApiEnvironment.fromBuildValue(bundle.objectForInfoDictionaryKey("TarmoqdaApiEnvironment") as? String)
     AppLogger.enabled = environment != ApiEnvironment.Production
@@ -95,6 +107,8 @@ fun MainViewController(): platform.UIKit.UIViewController {
             externalActions = IosExternalActions(),
             appMetadata = AppMetadata(version, build, "iOS", environment.name),
             nowEpochMillis = ::currentEpochMillis,
+            appPreferences = appPreferences,
+            syncManager = syncManager,
         )
     }
 }

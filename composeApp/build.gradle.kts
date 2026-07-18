@@ -34,6 +34,7 @@ kotlin {
         implementation(project(":feature:applications:presentation"))
             implementation(project(":core:network"))
             implementation(project(":core:security"))
+            implementation(project(":core:preferences"))
             implementation(project(":core:database"))
             implementation(project(":core:platform"))
             implementation(project(":feature:interviews:domain"))

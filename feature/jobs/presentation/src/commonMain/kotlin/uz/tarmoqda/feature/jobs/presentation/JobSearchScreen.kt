@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
+import uz.tarmoqda.core.designsystem.PendingSyncChip
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
@@ -28,9 +29,12 @@ import uz.tarmoqda.feature.jobs.resources.*
     onOpenSaved: () -> Unit = {}, 
     onOpenApplications: () -> Unit = {}, 
     onOpenInterviews: () -> Unit = {}, 
-    onOpenNotifications: () -> Unit = {}, 
-    onOpenMessages: () -> Unit = {}, 
-    onOpenSettings: () -> Unit = {}
+    onOpenNotifications: () -> Unit = {},
+    onOpenMessages: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    unreadNotifications: Int = 0,
+    unreadMessages: Int = 0,
+    pendingSyncCount: Int = 0,
 ) {
     Column(
         Modifier
@@ -58,7 +62,9 @@ import uz.tarmoqda.feature.jobs.resources.*
                 Text(stringResource(Res.string.jobs_profile), style = MaterialTheme.typography.bodyMedium) 
             } 
         }
-        
+
+        PendingSyncChip(pendingSyncCount, stringResource(Res.string.jobs_pending_sync, pendingSyncCount))
+
         // Navigation Quick Actions Row
         Row(
             Modifier.fillMaxWidth(), 
@@ -79,11 +85,13 @@ import uz.tarmoqda.feature.jobs.resources.*
             Modifier.fillMaxWidth(), 
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            TextButton(onClick = onOpenNotifications, modifier = Modifier.weight(1f)) { 
-                Text(stringResource(Res.string.jobs_notifications), style = MaterialTheme.typography.bodySmall) 
+            TextButton(onClick = onOpenNotifications, modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.jobs_notifications), style = MaterialTheme.typography.bodySmall)
+                UnreadBadge(unreadNotifications)
             }
-            TextButton(onClick = onOpenMessages, modifier = Modifier.weight(1f)) { 
-                Text(stringResource(Res.string.jobs_messages), style = MaterialTheme.typography.bodySmall) 
+            TextButton(onClick = onOpenMessages, modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.jobs_messages), style = MaterialTheme.typography.bodySmall)
+                UnreadBadge(unreadMessages)
             }
         }
 
@@ -185,6 +193,13 @@ import uz.tarmoqda.feature.jobs.resources.*
                 } 
             }
         }
+    }
+}
+
+@Composable private fun UnreadBadge(count: Int) {
+    if (count > 0) {
+        Spacer(Modifier.width(6.dp))
+        Badge { Text(if (count > 99) "99+" else count.toString()) }
     }
 }
 

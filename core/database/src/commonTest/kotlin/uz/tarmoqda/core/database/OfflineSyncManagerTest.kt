@@ -5,6 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -162,6 +165,7 @@ class OfflineSyncManagerTest {
 
 class FakePendingMutationDao : PendingMutationDao {
     val mutations = mutableListOf<PendingMutationEntity>()
+    private val pendingCount = MutableStateFlow(0)
 
     override suspend fun getPending(accountId: String): List<PendingMutationEntity> {
         return mutations.filter { it.accountId == accountId }.sortedBy { it.createdAtEpochMillis }
@@ -171,19 +175,25 @@ class FakePendingMutationDao : PendingMutationDao {
         return mutations.sortedBy { it.createdAtEpochMillis }
     }
 
+    override fun observePendingCount(): Flow<Int> = pendingCount.asStateFlow()
+
     override suspend fun insert(entity: PendingMutationEntity) {
         mutations.add(entity)
+        pendingCount.value = mutations.size
     }
 
     override suspend fun delete(id: Long) {
         mutations.removeAll { it.id == id }
+        pendingCount.value = mutations.size
     }
 
     override suspend fun clear(accountId: String) {
         mutations.removeAll { it.accountId == accountId }
+        pendingCount.value = mutations.size
     }
 
     override suspend fun clearAll() {
         mutations.clear()
+        pendingCount.value = mutations.size
     }
 }

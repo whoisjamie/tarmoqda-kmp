@@ -2,4 +2,10 @@
     <string name="app_name">Tarmoqda</string>
     <string name="foundation_message">Развивайте карьеру уверенно и спокойно.</string>
     <string name="open_profile">Открыть профиль</string>
+    <string name="language_selection_heading">Выберите язык</string>
+    <string name="language_selection_supporting">Вы можете изменить это позже в настройках.</string>
+    <string name="language_continue">Продолжить</string>
+    <string name="language_uz">O‘zbekcha</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
 </resources>

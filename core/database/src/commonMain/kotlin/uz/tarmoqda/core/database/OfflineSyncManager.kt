@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -31,6 +32,9 @@ class OfflineSyncManager(
     private val syncChannel = Channel<Unit>(Channel.CONFLATED)
     private val delegates = mutableMapOf<String, OfflineSyncDelegate>()
     private val mutex = Mutex()
+
+    /** Number of mutations currently queued, waiting to sync — drives a "will sync when online" indicator. */
+    val pendingCount: Flow<Int> = dao.observePendingCount()
 
     init {
         scope.launch {
@@ -62,9 +66,6 @@ class OfflineSyncManager(
      * Stops and schedules a retry if a transient network error (e.g. OFFLINE, TIMEOUT) is encountered.
      */
     private suspend fun processQueue() = mutex.withLock {
-        
-        // Since getPending(accountId) gets per account, we can query all by adding a query or using accountId.
-        // Let's implement a query in Dao to get ALL pending mutations for queue processing.
         val mutations = dao.getPendingAll()
         
         for (mutation in mutations) {
@@ -95,6 +96,3 @@ class OfflineSyncManager(
     private fun DataError.Network.isTransient(): Boolean =
         this == DataError.Network.OFFLINE || this == DataError.Network.TIMEOUT || this == DataError.Network.SERVER
 }
-
-// Extension to PendingMutationDao to query all items
-// Let's add @Query("SELECT * FROM pending_mutations ORDER BY createdAtEpochMillis ASC") in PendingMutationDao.

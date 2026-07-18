@@ -12,10 +12,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.preferences.ThemeMode
 import uz.tarmoqda.feature.settings.domain.*
 import uz.tarmoqda.feature.settings.resources.Res
 import uz.tarmoqda.feature.settings.resources.*
@@ -30,7 +32,6 @@ fun SettingsScreen(
     capabilities: SettingsCapabilities,
     onBack: () -> Unit,
     onAction: (SettingsAction) -> Unit,
-    onOpenSystemSettings: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
     onContactSupport: () -> Unit,
@@ -42,6 +43,31 @@ fun SettingsScreen(
         text = { Text(stringResource(Res.string.settings_logout_body)) },
         confirmButton = { TextButton(onLogout) { Text(stringResource(Res.string.settings_logout_confirm)) } },
         dismissButton = { TextButton({ onAction(SettingsAction.DismissLogout) }) { Text(stringResource(Res.string.settings_cancel)) } },
+    )
+    if (state.showLanguagePicker) AlertDialog(
+        onDismissRequest = { onAction(SettingsAction.DismissLanguagePicker) },
+        title = { Text(stringResource(Res.string.settings_language_picker_title)) },
+        text = {
+            Column {
+                PickerOption(stringResource(Res.string.settings_language_device), state.languageCode == null) { onAction(SettingsAction.SelectLanguage(null)) }
+                PickerOption(stringResource(Res.string.settings_language_uz), state.languageCode == "uz") { onAction(SettingsAction.SelectLanguage("uz")) }
+                PickerOption(stringResource(Res.string.settings_language_ru), state.languageCode == "ru") { onAction(SettingsAction.SelectLanguage("ru")) }
+                PickerOption(stringResource(Res.string.settings_language_en), state.languageCode == "en") { onAction(SettingsAction.SelectLanguage("en")) }
+            }
+        },
+        confirmButton = { TextButton({ onAction(SettingsAction.DismissLanguagePicker) }) { Text(stringResource(Res.string.settings_close)) } },
+    )
+    if (state.showThemePicker) AlertDialog(
+        onDismissRequest = { onAction(SettingsAction.DismissThemePicker) },
+        title = { Text(stringResource(Res.string.settings_theme_picker_title)) },
+        text = {
+            Column {
+                PickerOption(stringResource(Res.string.settings_appearance_device), state.themeMode == ThemeMode.SYSTEM) { onAction(SettingsAction.SelectThemeMode(ThemeMode.SYSTEM)) }
+                PickerOption(stringResource(Res.string.settings_theme_light), state.themeMode == ThemeMode.LIGHT) { onAction(SettingsAction.SelectThemeMode(ThemeMode.LIGHT)) }
+                PickerOption(stringResource(Res.string.settings_theme_dark), state.themeMode == ThemeMode.DARK) { onAction(SettingsAction.SelectThemeMode(ThemeMode.DARK)) }
+            }
+        },
+        confirmButton = { TextButton({ onAction(SettingsAction.DismissThemePicker) }) { Text(stringResource(Res.string.settings_close)) } },
     )
     if (state.showDiagnostics) AlertDialog(
         onDismissRequest = { onAction(SettingsAction.DismissDiagnostics) },
@@ -71,9 +97,9 @@ fun SettingsScreen(
             titleModifier = Modifier.semantics { heading() }
         )
         SettingsSection(Res.string.settings_preferences) {
-            SettingsRow(Res.string.settings_language, Res.string.settings_language_device, onOpenSystemSettings)
+            SettingsRow(Res.string.settings_language, languageLabelResource(state.languageCode), onClick = { onAction(SettingsAction.ShowLanguagePicker) })
             HorizontalDivider()
-            SettingsRow(Res.string.settings_appearance, Res.string.settings_appearance_device, onOpenSystemSettings)
+            SettingsRow(Res.string.settings_appearance, themeLabelResource(state.themeMode), onClick = { onAction(SettingsAction.ShowThemePicker) })
             HorizontalDivider()
             SettingsRow(
                 Res.string.settings_notification_preferences,
@@ -116,5 +142,28 @@ fun SettingsScreen(
             subtitle?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         if (onClick != null && enabled) Text("›", style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+private fun languageLabelResource(languageCode: String?): StringResource = when (languageCode) {
+    "uz" -> Res.string.settings_language_uz
+    "ru" -> Res.string.settings_language_ru
+    "en" -> Res.string.settings_language_en
+    else -> Res.string.settings_language_device
+}
+
+private fun themeLabelResource(themeMode: ThemeMode): StringResource = when (themeMode) {
+    ThemeMode.SYSTEM -> Res.string.settings_appearance_device
+    ThemeMode.LIGHT -> Res.string.settings_theme_light
+    ThemeMode.DARK -> Res.string.settings_theme_dark
+}
+
+@Composable private fun PickerOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        if (selected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
     }
 }

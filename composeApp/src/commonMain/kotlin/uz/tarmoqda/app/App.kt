@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -17,6 +18,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import uz.tarmoqda.core.navigation.HomeRoute
+import uz.tarmoqda.core.navigation.LanguageSelectionRoute
 import uz.tarmoqda.core.navigation.LoginRoute
 import uz.tarmoqda.core.navigation.PhoneEntryRoute
 import uz.tarmoqda.core.navigation.OtpRoute
@@ -65,6 +67,10 @@ import uz.tarmoqda.feature.auth.presentation.RecoveryEvent
 import androidx.navigation.toRoute
 import uz.tarmoqda.feature.auth.domain.AuthRepository
 import uz.tarmoqda.core.security.SessionInvalidationBus
+import uz.tarmoqda.core.preferences.AppPreferences
+import uz.tarmoqda.core.preferences.AppPreferencesSnapshot
+import uz.tarmoqda.core.preferences.ThemeMode
+import uz.tarmoqda.core.database.OfflineSyncManager
 import uz.tarmoqda.feature.profile.domain.ProfileRepository
 import uz.tarmoqda.feature.profile.presentation.ProfileOverviewScreen
 import uz.tarmoqda.feature.profile.presentation.ProfileOverviewViewModel
@@ -160,19 +166,35 @@ fun App(
     externalActions: ExternalActions,
     appMetadata: AppMetadata,
     nowEpochMillis: () -> Long,
+    appPreferences: AppPreferences,
+    syncManager: OfflineSyncManager,
 ) {
-    TarmoqdaTheme {
+    // Tracked separately from the session restore below so a returning user's start destination
+    // is never briefly miscomputed as "first run" while this read is still in flight.
+    var preferences by remember { mutableStateOf<AppPreferencesSnapshot?>(null) }
+    LaunchedEffect(Unit) { preferences = appPreferences.read() }
+    val darkTheme = when (preferences?.themeMode ?: ThemeMode.SYSTEM) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    TarmoqdaTheme(darkTheme = darkTheme) {
         val sessionViewModel = viewModel { SessionViewModel(repository, invalidationBus, clearUserData) }
         val sessionState = sessionViewModel.state.collectAsStateWithLifecycle().value
 
         val accountId = sessionViewModel.accountId.collectAsStateWithLifecycle().value
-        if (sessionState == SessionState.Restoring) {
+        val loadedPreferences = preferences
+        if (sessionState == SessionState.Restoring || loadedPreferences == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@TarmoqdaTheme
         }
         val navController = rememberNavController()
         var deferredRoute by remember { mutableStateOf<Any?>(null) }
-        val startDestination = if (sessionState == SessionState.Authenticated) HomeRoute else LoginRoute
+        val startDestination = when {
+            !loadedPreferences.onboardingComplete -> LanguageSelectionRoute
+            sessionState == SessionState.Authenticated -> HomeRoute
+            else -> LoginRoute
+        }
         LaunchedEffect(sessionState) {
             if (sessionState == SessionState.Expired) {
                 navController.navigate(LoginRoute) {
@@ -201,6 +223,19 @@ fun App(
             }
         }
         NavHost(navController = navController, startDestination = startDestination) {
+            composable<LanguageSelectionRoute> {
+                val viewModel = viewModel { LanguageSelectionViewModel(appPreferences) }
+                val state = viewModel.state.collectAsStateWithLifecycle().value
+                LaunchedEffect(viewModel) {
+                    viewModel.events.collect { event ->
+                        if (event == LanguageSelectionEvent.Completed) {
+                            val destination = if (sessionState == SessionState.Authenticated) HomeRoute else LoginRoute
+                            navController.navigate(destination) { popUpTo<LanguageSelectionRoute> { inclusive = true } }
+                        }
+                    }
+                }
+                LanguageSelectionScreen(state, viewModel::select, viewModel::confirm)
+            }
             composable<LoginRoute> {
                 val viewModel = viewModel { LoginViewModel(repository) }
                 val state = viewModel.state.collectAsStateWithLifecycle().value
@@ -271,7 +306,13 @@ fun App(
                 val viewModel = viewModel { JobSearchViewModel(jobsRepository) { navController.navigate(JobDetailRoute(it)) } }
                 val completion = accountId?.let { id -> profileRepository.observe(id).collectAsStateWithLifecycle(ProfileSnapshot(null)).value.profile.completion().percent }
                 val recommendations = accountId?.let { id -> viewModel(key = "recommendations-$id") { RecommendedJobsViewModel(id, jobsRepository) } }
-                JobSearchScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::onAction, completion, { navController.navigate(ProfileRoute) }, recommendations?.state?.collectAsStateWithLifecycle()?.value, { recommendations?.load() }, { navController.navigate(SavedJobsRoute) }, { navController.navigate(ApplicationsRoute) }, { navController.navigate(InterviewsRoute) }, { navController.navigate(NotificationsRoute) }, { navController.navigate(MessagesRoute) }, { navController.navigate(SettingsRoute) })
+                val badges = accountId?.let { id -> viewModel(key = "home-badges-$id") { HomeBadgesViewModel(id, notificationsRepository, messagingRepository) } }
+                // Re-runs each time Home re-enters composition, so counts refresh after
+                // returning from the notification center or a conversation.
+                LaunchedEffect(badges) { badges?.refresh() }
+                val badgesState = badges?.state?.collectAsStateWithLifecycle()?.value
+                val pendingSyncCount = syncManager.pendingCount.collectAsStateWithLifecycle(0).value
+                JobSearchScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::onAction, completion, { navController.navigate(ProfileRoute) }, recommendations?.state?.collectAsStateWithLifecycle()?.value, { recommendations?.load() }, { navController.navigate(SavedJobsRoute) }, { navController.navigate(ApplicationsRoute) }, { navController.navigate(InterviewsRoute) }, { navController.navigate(NotificationsRoute) }, { navController.navigate(MessagesRoute) }, { navController.navigate(SettingsRoute) }, unreadNotifications = badgesState?.unreadNotifications ?: 0, unreadMessages = badgesState?.unreadMessages ?: 0, pendingSyncCount = pendingSyncCount)
             }
             composable<ProfileRoute> {
                 val id = accountId
@@ -286,12 +327,13 @@ fun App(
                                 ProfileOverviewEvent.NavigateBack -> navController.popBackStack()
                                 is ProfileOverviewEvent.NavigateToSection -> when (event.section) {
                                     ProfileSection.BASICS -> navController.navigate(ProfileBasicsRoute)
+                                    // Summary is a field inside the Basics editor, not a standalone screen.
+                                    ProfileSection.SUMMARY -> navController.navigate(ProfileBasicsRoute)
                                     ProfileSection.CONTACT -> navController.navigate(ProfileContactRoute)
                                     ProfileSection.SKILLS -> navController.navigate(ProfileSkillsRoute)
                                     ProfileSection.EXPERIENCE -> navController.navigate(ProfileExperienceRoute)
                                     ProfileSection.EDUCATION -> navController.navigate(ProfileEducationRoute)
                                     ProfileSection.JOB_PREFERENCES -> navController.navigate(ProfileJobPreferenceRoute)
-                                    else -> Unit
                                 }
                             }
                         }
@@ -424,14 +466,15 @@ fun App(
                 ChatScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load, viewModel::draft, viewModel::send, viewModel::retry, viewModel::cancel)
             }
             composable<SettingsRoute> {
-                val viewModel = viewModel { SettingsViewModel() }
+                val viewModel = viewModel {
+                    SettingsViewModel(appPreferences, onThemeModeChanged = { mode -> preferences = preferences?.copy(themeMode = mode) })
+                }
                 SettingsScreen(
                     state = viewModel.state.collectAsStateWithLifecycle().value,
                     metadata = appMetadata,
                     capabilities = SettingsCapabilities(),
                     onBack = { navController.popBackStack() },
                     onAction = viewModel::onAction,
-                    onOpenSystemSettings = { externalActions.openAppSettings() },
                     onOpenPrivacy = { externalActions.openWeb("https://tarmoqda.uz/privacy") },
                     onOpenTerms = { externalActions.openWeb("https://tarmoqda.uz/terms") },
                     onContactSupport = { externalActions.email("support@tarmoqda.uz") },
