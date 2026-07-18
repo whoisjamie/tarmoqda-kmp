@@ -39,6 +39,21 @@ class MessagingContractTest {
         assertTrue(conversation.archived) // backend has no top-level "archived" field, only status
     }
 
+    @Test fun `unreadMessagesCount hits the lightweight combined polling endpoint and excludes archived conversations`() = runTest {
+        var request: HttpRequestData? = null
+        val repository = repository {
+            request = it
+            respond(
+                """{"data":{"conversations":[{"_id":"c1","status":"active","participants":[{"userId":"u1","unreadCount":2}]},{"_id":"c2","status":"archived","participants":[{"userId":"u1","unreadCount":5}]}],"notifications":[]}}""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val count = assertIs<Result.Success<Int>>(repository.unreadMessagesCount("u1")).data
+        assertEquals("/messaging", request?.url?.encodedPath)
+        assertEquals(2, count) // archived conversation's unread count must not contribute
+    }
+
     @Test fun `unknown successful list and unacknowledged send are malformed`() = runTest {
         assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository { respond("""{"data":{"items":[]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.conversations("u1")).error)
         assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository { respond("""{"data":{"message":{"text":"No id"}}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.send("u1", "c1", "Hello")).error)

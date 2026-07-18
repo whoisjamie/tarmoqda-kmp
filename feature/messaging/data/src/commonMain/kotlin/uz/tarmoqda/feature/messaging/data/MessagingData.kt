@@ -50,6 +50,19 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
     }
     override suspend fun markRead(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/read/$conversationId")
     override suspend fun toggleArchive(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/archive/$conversationId")
+
+    // The backend's combined polling endpoint (GET /messaging) already filters to conversations
+    // with a nonzero unread count for this user, so this reuses the same DTO mapping as the full
+    // list rather than a second parsing path.
+    override suspend fun unreadMessagesCount(accountId: String): Result<Int, DataError.Network> = request {
+        if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED)
+        val response = client.get("messaging")
+        if (!response.status.isSuccess()) return@request Result.Failure(response.error())
+        val raw = (response.body<JsonElement>().unwrap() as? JsonObject)?.get("conversations") as? JsonArray
+            ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+        val dtos = json.decodeFromJsonElement<List<ConversationDto>>(raw)
+        Result.Success(dtos.mapNotNull { it.domain(accountId) }.filterNot { it.archived }.sumOf { it.unreadCount })
+    }
     private suspend fun mutation(accountId: String, id: String, path: String): Result<Unit, DataError.Network> = request { if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED); if (!id.isSafeId()) return@request Result.Failure(DataError.Network.BAD_REQUEST); val response = client.put(path); if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error()) }
     private suspend fun <T> request(block: suspend () -> Result<T, DataError.Network>) = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (_: HttpRequestTimeoutException) { Result.Failure(DataError.Network.TIMEOUT) } catch (_: IOException) { Result.Failure(DataError.Network.OFFLINE) } catch (_: kotlinx.serialization.SerializationException) { Result.Failure(DataError.Network.SERIALIZATION) } catch (_: Throwable) { Result.Failure(DataError.Network.UNKNOWN) }
 }
@@ -107,6 +120,10 @@ class OfflineMessagingRepository(
             dao.upsert(row.copy(payload = json.encodeToString(updated), updatedAtEpochMillis = now()))
         }
     }
+
+    // Always live: a badge poll gains nothing from an offline-cached count, and the underlying
+    // GET /messaging call is already the cheapest one this feature makes.
+    override suspend fun unreadMessagesCount(accountId: String): Result<Int, DataError.Network> = remote.unreadMessagesCount(accountId)
 }
 
 private fun JsonElement.unwrap() = if (this is JsonObject && this["data"] != null) getValue("data") else this

@@ -34,6 +34,8 @@ import uz.tarmoqda.feature.jobs.resources.*
     onOpenSettings: () -> Unit = {},
     unreadNotifications: Int = 0,
     unreadMessages: Int = 0,
+    activeApplications: Int = 0,
+    upcomingInterviews: Int = 0,
     pendingSyncCount: Int = 0,
 ) {
     Column(
@@ -70,11 +72,13 @@ import uz.tarmoqda.feature.jobs.resources.*
             Modifier.fillMaxWidth(), 
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = onOpenApplications, modifier = Modifier.weight(1f)) { 
-                Text(stringResource(Res.string.jobs_applications), style = MaterialTheme.typography.bodySmall) 
+            OutlinedButton(onClick = onOpenApplications, modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.jobs_applications), style = MaterialTheme.typography.bodySmall)
+                CountBadge(activeApplications)
             }
-            OutlinedButton(onClick = onOpenInterviews, modifier = Modifier.weight(1f)) { 
-                Text(stringResource(Res.string.jobs_interviews), style = MaterialTheme.typography.bodySmall) 
+            OutlinedButton(onClick = onOpenInterviews, modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.jobs_interviews), style = MaterialTheme.typography.bodySmall)
+                CountBadge(upcomingInterviews)
             }
             OutlinedButton(onClick = onOpenSaved, modifier = Modifier.weight(1f)) { 
                 Text(stringResource(Res.string.jobs_saved), style = MaterialTheme.typography.bodySmall) 
@@ -87,11 +91,11 @@ import uz.tarmoqda.feature.jobs.resources.*
         ) {
             TextButton(onClick = onOpenNotifications, modifier = Modifier.weight(1f)) {
                 Text(stringResource(Res.string.jobs_notifications), style = MaterialTheme.typography.bodySmall)
-                UnreadBadge(unreadNotifications)
+                CountBadge(unreadNotifications)
             }
             TextButton(onClick = onOpenMessages, modifier = Modifier.weight(1f)) {
                 Text(stringResource(Res.string.jobs_messages), style = MaterialTheme.typography.bodySmall)
-                UnreadBadge(unreadMessages)
+                CountBadge(unreadMessages)
             }
         }
 
@@ -196,7 +200,7 @@ import uz.tarmoqda.feature.jobs.resources.*
     }
 }
 
-@Composable private fun UnreadBadge(count: Int) {
+@Composable private fun CountBadge(count: Int) {
     if (count > 0) {
         Spacer(Modifier.width(6.dp))
         Badge { Text(if (count > 99) "99+" else count.toString()) }

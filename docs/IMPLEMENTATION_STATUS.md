@@ -145,6 +145,9 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 - Final review added cancellation propagation to every network repository, endpoint path-ID/pagination preflight, immediate-local logout, legacy token-only account-scope repair, Android backup/cleartext restrictions and iOS backup-excluded cache storage.
 - `docs/FINAL_REVIEW.md` records verified guarantees, external release blockers, engineering debt and the contract boundary for the upcoming UI/UX phase.
 - Room schema reached v8: `pending_mutations` backs `OfflineSyncManager`, a safe offline mutation queue wired into messaging and notifications data sources.
+- Dependency injection migrated to Koin: one data/presentation module per feature, assembled via `initKoin` in each platform's composition root (`TarmoqdaApplication` on Android, `MainViewController` on iOS). `App()` is now a zero-parameter composable.
+- Home now shows an application/interview activity summary (active applications, upcoming interviews) alongside the existing notification/message badges. Computed client-side from the already-loaded `ApplicationsRepository`/`InterviewsRepository` data rather than `/client/dashboard` — that endpoint's `totalApplications` counts every stage including hired/rejected/withdrawn, and it exposes no interview data at all, so it couldn't have produced this summary correctly on its own.
+- The Home badges/messages count both now read from the backend's lightweight combined polling endpoint (`GET /messaging`) instead of full paginated/list fetches.
 
 ## In progress
 
@@ -154,7 +157,6 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 
 - Generate and review production Android adaptive/monochrome and complete opaque iOS icon assets plus branded launch backgrounds.
 - Add Compose UI tests for login accessibility, errors and keyboard layouts.
-- Add application and interview activity summaries to Home when a verified dashboard contract exposes them.
 - Add company search and safe native external contact actions.
 - Expand filters to named region/field lookup values and sorting only when backend contracts are confirmed.
 - Add profile overview Compose tests for 200% text, offline/error semantics and compact screens.

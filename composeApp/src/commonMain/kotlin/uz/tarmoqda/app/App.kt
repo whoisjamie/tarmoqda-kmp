@@ -302,13 +302,13 @@ fun App() {
                 val viewModel = koinViewModel<JobSearchViewModel>(parameters = { parametersOf(openJob) })
                 val completion = accountId?.let { id -> profileRepository.observe(id).collectAsStateWithLifecycle(ProfileSnapshot(null)).value.profile.completion().percent }
                 val recommendations = accountId?.let { id -> koinViewModel<RecommendedJobsViewModel>(key = "recommendations-$id", parameters = { parametersOf(id) }) }
-                val badges = accountId?.let { id -> koinViewModel<HomeBadgesViewModel>(key = "home-badges-$id", parameters = { parametersOf(id) }) }
+                val summary = accountId?.let { id -> koinViewModel<HomeSummaryViewModel>(key = "home-summary-$id", parameters = { parametersOf(id) }) }
                 // Re-runs each time Home re-enters composition, so counts refresh after
-                // returning from the notification center or a conversation.
-                LaunchedEffect(badges) { badges?.refresh() }
-                val badgesState = badges?.state?.collectAsStateWithLifecycle()?.value
+                // returning from the notification center, a conversation, applications, or interviews.
+                LaunchedEffect(summary) { summary?.refresh() }
+                val summaryState = summary?.state?.collectAsStateWithLifecycle()?.value
                 val pendingSyncCount = syncManager.pendingCount.collectAsStateWithLifecycle(0).value
-                JobSearchScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::onAction, completion, { navController.navigate(ProfileRoute) }, recommendations?.state?.collectAsStateWithLifecycle()?.value, { recommendations?.load() }, { navController.navigate(SavedJobsRoute) }, { navController.navigate(ApplicationsRoute) }, { navController.navigate(InterviewsRoute) }, { navController.navigate(NotificationsRoute) }, { navController.navigate(MessagesRoute) }, { navController.navigate(SettingsRoute) }, unreadNotifications = badgesState?.unreadNotifications ?: 0, unreadMessages = badgesState?.unreadMessages ?: 0, pendingSyncCount = pendingSyncCount)
+                JobSearchScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::onAction, completion, { navController.navigate(ProfileRoute) }, recommendations?.state?.collectAsStateWithLifecycle()?.value, { recommendations?.load() }, { navController.navigate(SavedJobsRoute) }, { navController.navigate(ApplicationsRoute) }, { navController.navigate(InterviewsRoute) }, { navController.navigate(NotificationsRoute) }, { navController.navigate(MessagesRoute) }, { navController.navigate(SettingsRoute) }, unreadNotifications = summaryState?.unreadNotifications ?: 0, unreadMessages = summaryState?.unreadMessages ?: 0, activeApplications = summaryState?.activeApplications ?: 0, upcomingInterviews = summaryState?.upcomingInterviews ?: 0, pendingSyncCount = pendingSyncCount)
             }
             composable<ProfileRoute> {
                 val id = accountId

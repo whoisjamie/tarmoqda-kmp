@@ -6,6 +6,8 @@ import uz.tarmoqda.core.model.PageData
 
 enum class ApplicationStage(val wire: String) { APPLIED("applied"), SCREENING("screening"), INTERVIEW("interview"), OFFER("offer"), HIRED("hired"), REJECTED("rejected"), WITHDRAWN("withdrawn"), UNKNOWN("unknown");
     val canWithdraw get() = this == APPLIED || this == SCREENING
+    /** True while the application is still progressing toward an outcome — excludes terminal stages and the unrecognised fallback. */
+    val isActive get() = this != HIRED && this != REJECTED && this != WITHDRAWN && this != UNKNOWN
     companion object { fun from(value: String?) = entries.firstOrNull { it.wire == value } ?: UNKNOWN }
 }
 data class ApplicationCompany(val id: String?, val name: String, val logoUrl: String? = null)

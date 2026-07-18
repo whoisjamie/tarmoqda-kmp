@@ -71,6 +71,13 @@ interface MessagingRepository {
 
     /** Toggles the archive state of [conversationId]. */
     suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network>
+
+    /**
+     * Lightweight unread-message count across non-archived conversations, for frequent polling
+     * (e.g. Home badges). Uses the backend's combined polling endpoint rather than a full
+     * conversation list fetch.
+     */
+    suspend fun unreadMessagesCount(accountId: String): Result<Int, DataError.Network>
 }
 
 /**
