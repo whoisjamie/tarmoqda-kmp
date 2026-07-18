@@ -4,13 +4,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +86,7 @@ fun SettingsScreen(
                     singleLine = true,
                     isError = state.emailInvalid,
                     enabled = !state.isSavingAccount,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     supportingText = if (state.emailInvalid) {
                         { Text(stringResource(Res.string.settings_email_invalid)) }
                     } else null,
@@ -215,7 +220,7 @@ private fun themeLabelResource(themeMode: ThemeMode): StringResource = when (the
 
 @Composable private fun PickerOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick).padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f))
@@ -225,7 +230,13 @@ private fun themeLabelResource(themeMode: ThemeMode): StringResource = when (the
 
 @Composable private fun NotificationSwitchRow(title: StringResource, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().sizeIn(minHeight = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .sizeIn(minHeight = 56.dp)
+            // The whole row is the toggle target: a larger touch area, and TalkBack/VoiceOver
+            // announce label + switch as one element instead of an unlabeled switch.
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -233,7 +244,7 @@ private fun themeLabelResource(themeMode: ThemeMode): StringResource = when (the
             Modifier.weight(1f),
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .48f),
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

@@ -56,7 +56,6 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.navigation.compose)
             implementation(libs.lifecycle.viewmodel.compose)
-            implementation(libs.koin.core)
             implementation(libs.ktor.client.core)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)

@@ -1,5 +1,4 @@
-@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
-@file:Suppress("DEPRECATION")
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package uz.tarmoqda.feature.profile.presentation
 
@@ -32,8 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.backhandler.BackHandler
 import org.jetbrains.compose.resources.StringResource
+import uz.tarmoqda.core.designsystem.TarmoqdaBackHandler
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.feature.profile.domain.ProfileField
 import uz.tarmoqda.feature.profile.resources.Res
@@ -44,7 +43,7 @@ import kotlin.time.Instant
 
 @Composable
 fun BasicsEditorScreen(state: BasicsEditorState, onAction: (BasicsEditorAction) -> Unit) {
-    BackHandler { onAction(BasicsEditorAction.Back) }
+    TarmoqdaBackHandler { onAction(BasicsEditorAction.Back) }
     EditorLayout(Res.string.profile_edit_basics, state.isLoading, state.isSaving, state.error, state.showDiscardDialog, { onAction(BasicsEditorAction.Back) }, { onAction(BasicsEditorAction.Save) }, { onAction(BasicsEditorAction.DiscardChanges) }, { onAction(BasicsEditorAction.KeepEditing) }) {
         EditorField(state.firstName, { onAction(BasicsEditorAction.FirstNameChanged(it)) }, Res.string.profile_first_name, state.invalidFields.contains(ProfileField.FIRST_NAME), Res.string.profile_required)
         EditorField(state.lastName, { onAction(BasicsEditorAction.LastNameChanged(it)) }, Res.string.profile_last_name)
@@ -56,7 +55,7 @@ fun BasicsEditorScreen(state: BasicsEditorState, onAction: (BasicsEditorAction) 
 
 @Composable
 fun ContactEditorScreen(state: ContactEditorState, onAction: (ContactEditorAction) -> Unit) {
-    BackHandler { onAction(ContactEditorAction.Back) }
+    TarmoqdaBackHandler { onAction(ContactEditorAction.Back) }
     EditorLayout(Res.string.profile_edit_contact, state.isLoading, state.isSaving, state.error, state.showDiscardDialog, { onAction(ContactEditorAction.Back) }, { onAction(ContactEditorAction.Save) }, { onAction(ContactEditorAction.DiscardChanges) }, { onAction(ContactEditorAction.KeepEditing) }) {
         EditorField(state.phone, { onAction(ContactEditorAction.PhoneChanged(it)) }, Res.string.profile_phone, keyboardType = KeyboardType.Phone)
         EditorField(state.website, { onAction(ContactEditorAction.WebsiteChanged(it)) }, Res.string.profile_website, keyboardType = KeyboardType.Uri)
@@ -68,7 +67,7 @@ fun ContactEditorScreen(state: ContactEditorState, onAction: (ContactEditorActio
 
 @Composable
 fun SkillsEditorScreen(state: SkillsEditorState, onAction: (SkillsEditorAction) -> Unit) {
-    BackHandler { onAction(SkillsEditorAction.Back) }
+    TarmoqdaBackHandler { onAction(SkillsEditorAction.Back) }
     EditorLayout(Res.string.profile_edit_skills, state.isLoading, state.isSaving, state.error, state.showDiscardDialog, { onAction(SkillsEditorAction.Back) }, { onAction(SkillsEditorAction.Save) }, { onAction(SkillsEditorAction.DiscardChanges) }, { onAction(SkillsEditorAction.KeepEditing) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SkillGroup.entries.forEach { group ->
@@ -94,7 +93,7 @@ fun SkillsEditorScreen(state: SkillsEditorState, onAction: (SkillsEditorAction) 
 
 @Composable
 fun ExperienceEditorScreen(state: ExperienceEditorState, onAction: (ExperienceEditorAction) -> Unit) {
-    BackHandler { onAction(ExperienceEditorAction.Back) }
+    TarmoqdaBackHandler { onAction(ExperienceEditorAction.Back) }
     TimelineDialogs(state.pendingDeleteIndex, state.pendingDeleteIndex?.let { state.items.getOrNull(it - 1)?.title }, state.showDiscardDialog, { onAction(ExperienceEditorAction.ConfirmDelete) }, { onAction(ExperienceEditorAction.CancelDelete) }, { onAction(ExperienceEditorAction.DiscardChanges) }, { onAction(ExperienceEditorAction.KeepEditing) })
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         EditorHeader(Res.string.profile_experience, state.isMutating) { onAction(ExperienceEditorAction.Back) }
@@ -115,7 +114,7 @@ fun ExperienceEditorScreen(state: ExperienceEditorState, onAction: (ExperienceEd
 
 @Composable
 fun EducationEditorScreen(state: EducationEditorState, onAction: (EducationEditorAction) -> Unit) {
-    BackHandler { onAction(EducationEditorAction.Back) }
+    TarmoqdaBackHandler { onAction(EducationEditorAction.Back) }
     TimelineDialogs(state.pendingDeleteIndex, state.pendingDeleteIndex?.let { state.items.getOrNull(it - 1)?.school }, state.showDiscardDialog, { onAction(EducationEditorAction.ConfirmDelete) }, { onAction(EducationEditorAction.CancelDelete) }, { onAction(EducationEditorAction.DiscardChanges) }, { onAction(EducationEditorAction.KeepEditing) })
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         EditorHeader(Res.string.profile_education, state.isMutating) { onAction(EducationEditorAction.Back) }
@@ -136,7 +135,7 @@ fun EducationEditorScreen(state: EducationEditorState, onAction: (EducationEdito
 
 @Composable
 fun JobPreferenceEditorScreen(state: JobPreferenceEditorState, onAction: (JobPreferenceEditorAction) -> Unit) {
-    BackHandler { onAction(JobPreferenceEditorAction.Back) }
+    TarmoqdaBackHandler { onAction(JobPreferenceEditorAction.Back) }
     if (state.showDiscardDialog) AlertDialog(onDismissRequest = { onAction(JobPreferenceEditorAction.KeepEditing) }, title = { Text(stringResource(Res.string.profile_unsaved_title)) }, text = { Text(stringResource(Res.string.profile_unsaved_message)) }, confirmButton = { Button({ onAction(JobPreferenceEditorAction.DiscardChanges) }) { Text(stringResource(Res.string.profile_discard)) } }, dismissButton = { OutlinedButton({ onAction(JobPreferenceEditorAction.KeepEditing) }) { Text(stringResource(Res.string.profile_keep_editing)) } })
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         EditorHeader(Res.string.profile_preferences, state.isSaving) { onAction(JobPreferenceEditorAction.Back) }

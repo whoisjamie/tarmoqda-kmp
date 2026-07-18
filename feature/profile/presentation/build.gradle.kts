@@ -13,7 +13,6 @@ kotlin {
         implementation(libs.compose.foundation)
         implementation(libs.compose.material3)
         implementation(libs.compose.resources)
-        implementation(libs.compose.ui.backhandler)
         implementation(libs.lifecycle.viewmodel)
         implementation(libs.lifecycle.runtime.compose)
         implementation(libs.kotlinx.datetime)
