@@ -74,15 +74,53 @@ class RegistrationViewModelTest {
         advanceUntilIdle()
         assertEquals(OtpEvent.Verified("998901234567"), event.await())
     }
+
+    @Test
+    fun completeNumberDebouncesThenChecksAvailability() = runTest(dispatcher) {
+        val repository = RegistrationRepository(phoneAvailable = false)
+        val viewModel = PhoneEntryViewModel(repository)
+        viewModel.onAction(PhoneEntryAction.NumberChanged("901234567"))
+
+        // Not yet checked: still within the debounce window.
+        advanceTimeBy(100.milliseconds)
+        assertEquals(PhoneAvailability.IDLE, viewModel.state.value.phoneAvailability)
+        assertFalse(repository.phoneChecked)
+
+        advanceUntilIdle()
+        assertTrue(repository.phoneChecked)
+        assertEquals("998901234567", repository.lastCheckedPhone)
+        assertEquals(PhoneAvailability.TAKEN, viewModel.state.value.phoneAvailability)
+    }
+
+    @Test
+    fun editingNumberCancelsAStalePendingCheck() = runTest(dispatcher) {
+        val repository = RegistrationRepository()
+        val viewModel = PhoneEntryViewModel(repository)
+        viewModel.onAction(PhoneEntryAction.NumberChanged("901234567"))
+        advanceTimeBy(100.milliseconds)
+        viewModel.onAction(PhoneEntryAction.NumberChanged("901234568"))
+        advanceUntilIdle()
+
+        assertEquals(1, repository.checkCount) // the first (stale) check must not run to completion
+        assertEquals("998901234568", repository.lastCheckedPhone)
+        assertEquals(PhoneAvailability.AVAILABLE, viewModel.state.value.phoneAvailability)
+    }
 }
 
-private class RegistrationRepository : AuthRepository {
+private class RegistrationRepository(private val phoneAvailable: Boolean = true) : AuthRepository {
     var otpRequested = false
     var otpResent = false
+    var phoneChecked = false
+    var checkCount = 0
+    var lastCheckedPhone: String? = null
     override suspend fun requestSignupOtp(phone: String): EmptyResult<AuthError> { otpRequested = true; return Result.Success(Unit) }
     override suspend fun verifySignupOtp(phone: String, otp: String): EmptyResult<AuthError> = Result.Success(Unit)
     override suspend fun resendSignupOtp(phone: String): EmptyResult<AuthError> { otpResent = true; return Result.Success(Unit) }
     override suspend fun isUsernameAvailable(username: String): Result<Boolean, AuthError> = Result.Success(true)
+    override suspend fun isPhoneAvailable(phone: String): Result<Boolean, AuthError> {
+        phoneChecked = true; checkCount++; lastCheckedPhone = phone
+        return Result.Success(phoneAvailable)
+    }
     override suspend fun createAccount(details: AccountDetails): Result<AuthSession, AuthError> = Result.Failure(AuthError.Unknown)
     override suspend fun requestPasswordReset(phone: String): EmptyResult<AuthError> = Result.Success(Unit)
     override suspend fun verifyPasswordResetOtp(phone: String, otp: String): EmptyResult<AuthError> = Result.Success(Unit)

@@ -19,9 +19,13 @@ import uz.tarmoqda.core.common.*
 import uz.tarmoqda.core.database.*
 import uz.tarmoqda.feature.messaging.domain.*
 
-@Serializable private data class ParticipantDto(val userId: String? = null, val userType: String? = null)
+// unreadCount/muted are per-participant fields on the backend's Conversation.participants
+// subdocuments (see conversationSchema/participantSchema in messaging.model.ts) — there is no
+// top-level equivalent, and the top-level "archived" field the earlier DTO expected does not
+// exist at all; the backend tracks that as a top-level `status: "active" | "archived"` string.
+@Serializable private data class ParticipantDto(val userId: String? = null, val userType: String? = null, val unreadCount: Int? = null, val muted: Boolean? = null)
 @Serializable private data class MessageDto(@SerialName("_id") val id: String? = null, val text: String? = null, val senderId: String? = null, val sentAt: Long? = null, val messageType: String? = null)
-@Serializable private data class ConversationDto(@SerialName("_id") val id: String? = null, val chatType: String? = null, val title: String? = null, val lastMessage: MessageDto? = null, val unreadCount: Int? = null, val muted: Boolean? = null, val archived: Boolean? = null, val participants: List<ParticipantDto>? = null)
+@Serializable private data class ConversationDto(@SerialName("_id") val id: String? = null, val chatType: String? = null, val title: String? = null, val lastMessage: MessageDto? = null, val status: String? = null, val participants: List<ParticipantDto>? = null)
 @Serializable private data class SendBody(val text: String, val messageType: String = "text")
 
 class KtorMessagingRepository(private val client: HttpClient, private val json: Json = Json { ignoreUnknownKeys = true }) : MessagingRepository {
@@ -31,7 +35,7 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
         val element = response.body<JsonElement>().unwrap()
         val raw = when { element is JsonArray -> element; element is JsonObject && element["conversations"] is JsonArray -> element.getValue("conversations") as JsonArray; else -> return@request Result.Failure(DataError.Network.SERIALIZATION) }
         val dtos = json.decodeFromJsonElement<List<ConversationDto>>(raw)
-        val items = dtos.mapNotNull(ConversationDto::domain).distinctBy(Conversation::id).sortedByDescending { it.lastMessage?.sentAtEpochMillis ?: 0L }
+        val items = dtos.mapNotNull { it.domain(accountId) }.distinctBy(Conversation::id).sortedByDescending { it.lastMessage?.sentAtEpochMillis ?: 0L }
         if (dtos.isNotEmpty() && items.isEmpty()) return@request Result.Failure(DataError.Network.SERIALIZATION)
         Result.Success(ConversationSnapshot(items))
     }
@@ -110,7 +114,20 @@ private fun HttpResponse.error() = when (status.value) { 400 -> DataError.Networ
 private fun DataError.Network.allowsCache() = this == DataError.Network.OFFLINE || this == DataError.Network.TIMEOUT || this == DataError.Network.SERVER
 private fun String.isSafeId() = length in 1..128 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
 private fun MessageDto.domain(): Message? { val stable = id?.takeIf(String::isSafeId) ?: return null; val value = text?.trim()?.takeIf(String::isNotEmpty) ?: return null; return Message(stable, value, senderId, sentAt?.takeIf { it > 0 }, messageType ?: "text") }
-private fun ConversationDto.domain(): Conversation? { val stable = id?.takeIf(String::isSafeId) ?: return null; return Conversation(stable, chatType, title?.takeIf(String::isNotBlank) ?: "Conversation", lastMessage?.domain(), (unreadCount ?: 0).coerceAtLeast(0), muted == true, archived == true, participants.orEmpty().map { Participant(it.userId, it.userType) }) }
+private fun ConversationDto.domain(accountId: String): Conversation? {
+    val stable = id?.takeIf(String::isSafeId) ?: return null
+    val me = participants.orEmpty().find { it.userId == accountId }
+    return Conversation(
+        stable,
+        chatType,
+        title?.takeIf(String::isNotBlank) ?: "Conversation",
+        lastMessage?.domain(),
+        (me?.unreadCount ?: 0).coerceAtLeast(0),
+        me?.muted == true,
+        status == "archived",
+        participants.orEmpty().map { Participant(it.userId, it.userType) },
+    )
+}
 @Serializable private data class CachedMessage(val id: String, val text: String, val senderId: String? = null, val sentAt: Long? = null, val type: String)
 @Serializable private data class CachedConversation(val id: String, val type: String? = null, val title: String, val last: CachedMessage? = null, val unread: Int, val muted: Boolean, val archived: Boolean, val participants: List<CachedParticipant>)
 @Serializable private data class CachedParticipant(val id: String? = null, val type: String? = null)

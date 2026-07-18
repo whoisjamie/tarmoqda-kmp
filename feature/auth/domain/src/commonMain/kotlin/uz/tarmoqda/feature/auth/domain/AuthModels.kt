@@ -72,6 +72,9 @@ interface AuthRepository {
     /** Check whether [username] is available. Returns `false` for taken or invalid usernames. */
     suspend fun isUsernameAvailable(username: String): Result<Boolean, AuthError>
 
+    /** Check whether [phone] is available (not already registered). */
+    suspend fun isPhoneAvailable(phone: String): Result<Boolean, AuthError>
+
     /** Register a new account. Falls back to sign-in if the backend returns no tokens. */
     suspend fun createAccount(details: AccountDetails): Result<AuthSession, AuthError>
 

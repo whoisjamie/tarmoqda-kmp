@@ -70,6 +70,7 @@ private class FakeAuthRepository : AuthRepository {
     override suspend fun verifySignupOtp(phone: String, otp: String): EmptyResult<AuthError> = Result.Success(Unit)
     override suspend fun resendSignupOtp(phone: String): EmptyResult<AuthError> = Result.Success(Unit)
     override suspend fun isUsernameAvailable(username: String): Result<Boolean, AuthError> = Result.Success(true)
+    override suspend fun isPhoneAvailable(phone: String): Result<Boolean, AuthError> = Result.Success(true)
     override suspend fun createAccount(details: AccountDetails): Result<AuthSession, AuthError> = Result.Failure(AuthError.Unknown)
     override suspend fun requestPasswordReset(phone: String): EmptyResult<AuthError> = Result.Success(Unit)
     override suspend fun verifyPasswordResetOtp(phone: String, otp: String): EmptyResult<AuthError> = Result.Success(Unit)

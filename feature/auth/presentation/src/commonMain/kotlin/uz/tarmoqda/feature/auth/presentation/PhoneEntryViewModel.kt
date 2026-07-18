@@ -2,20 +2,26 @@ package uz.tarmoqda.feature.auth.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.feature.auth.domain.AuthError
 import uz.tarmoqda.feature.auth.domain.AuthRepository
+
+enum class PhoneAvailability { IDLE, CHECKING, AVAILABLE, TAKEN }
 
 data class PhoneEntryState(
     val localNumber: String = "",
     val isSubmitting: Boolean = false,
     val fieldError: PhoneEntryError? = null,
     val submissionError: PhoneSubmissionError? = null,
+    val phoneAvailability: PhoneAvailability = PhoneAvailability.IDLE,
 )
 
 enum class PhoneEntryError { REQUIRED, INCOMPLETE }
@@ -33,15 +39,36 @@ class PhoneEntryViewModel(private val repository: AuthRepository) : ViewModel() 
     val state = mutableState.asStateFlow()
     private val eventsChannel = Channel<PhoneEntryEvent>(Channel.BUFFERED)
     val events = eventsChannel.receiveAsFlow()
+    private var phoneCheckJob: Job? = null
 
     fun onAction(action: PhoneEntryAction) {
         when (action) {
-            is PhoneEntryAction.NumberChanged -> mutableState.value = state.value.copy(
-                localNumber = action.value.filter(Char::isDigit).take(9),
-                fieldError = null,
-                submissionError = null,
-            )
+            is PhoneEntryAction.NumberChanged -> onNumberChanged(action.value)
             PhoneEntryAction.Submit -> submit()
+        }
+    }
+
+    private fun onNumberChanged(raw: String) {
+        val local = raw.filter(Char::isDigit).take(9)
+        phoneCheckJob?.cancel()
+        mutableState.value = state.value.copy(
+            localNumber = local,
+            fieldError = null,
+            submissionError = null,
+            phoneAvailability = PhoneAvailability.IDLE,
+        )
+        if (local.length != 9) return
+        phoneCheckJob = viewModelScope.launch {
+            delay(400.milliseconds)
+            mutableState.value = state.value.copy(phoneAvailability = PhoneAvailability.CHECKING)
+            when (val result = repository.isPhoneAvailable("998$local")) {
+                is Result.Success -> if (state.value.localNumber == local) {
+                    mutableState.value = state.value.copy(phoneAvailability = if (result.data) PhoneAvailability.AVAILABLE else PhoneAvailability.TAKEN)
+                }
+                is Result.Failure -> if (state.value.localNumber == local) {
+                    mutableState.value = state.value.copy(phoneAvailability = PhoneAvailability.IDLE)
+                }
+            }
         }
     }
 

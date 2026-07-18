@@ -56,6 +56,7 @@ class CreateAccountViewModelTest {
 private class AccountRepository(private val usernameAvailable: Boolean = true) : AuthRepository {
     var created = false
     override suspend fun isUsernameAvailable(username: String): Result<Boolean, AuthError> = Result.Success(usernameAvailable)
+    override suspend fun isPhoneAvailable(phone: String): Result<Boolean, AuthError> = Result.Success(true)
     override suspend fun createAccount(details: AccountDetails): Result<AuthSession, AuthError> { created = true; return Result.Success(AuthSession(accessToken = "a", refreshToken = "r")) }
     override suspend fun signIn(credentials: SignInCredentials): Result<AuthSession, AuthError> = Result.Failure(AuthError.Unknown)
     override suspend fun requestSignupOtp(phone: String): EmptyResult<AuthError> = Result.Success(Unit)

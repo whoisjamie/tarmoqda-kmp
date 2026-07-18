@@ -26,6 +26,13 @@ class NotificationsContractTest {
         assertEquals(1, page.data.items.size); assertFalse(page.data.hasMore)
     }
     @Test fun `unknown successful envelope is malformed`() = runTest { assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository { respond("""{"data":{"value":[]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.list("u1", false, 1, 20)).error) }
+    @Test fun `unreadCount hits the lightweight combined polling endpoint and counts the notifications array`() = runTest {
+        var request: HttpRequestData? = null
+        val repository = repository { incoming -> request = incoming; respond("""{"data":{"notifications":[{"_id":"n1"},{"_id":"n2"}],"conversations":[]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+        val count = assertIs<Result.Success<Int>>(repository.unreadCount("u1")).data
+        assertEquals("/messaging", request?.url?.encodedPath)
+        assertEquals(2, count)
+    }
     @Test fun `mutation methods and paths match contract`() = runTest {
         val requests = mutableListOf<HttpRequestData>(); val repository = repository { requests += it; respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
         assertIs<Result.Success<Unit>>(repository.markRead("u1", listOf("n1"))); assertIs<Result.Success<Unit>>(repository.delete("u1", "n1"))

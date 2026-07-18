@@ -46,8 +46,9 @@ fun PhoneEntryScreen(state: PhoneEntryState, onAction: (PhoneEntryAction) -> Uni
                 onValueChange = { onAction(PhoneEntryAction.NumberChanged(it)) },
                 label = stringResource(Res.string.phone_label),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                isError = state.fieldError != null,
-                supportingText = state.fieldError?.message(),
+                isError = state.fieldError != null || state.phoneAvailability == PhoneAvailability.TAKEN,
+                supportingText = state.fieldError?.message() ?: phoneAvailabilityMessage(state.phoneAvailability),
+                trailingIcon = phoneAvailabilityIndicator(state.phoneAvailability),
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -69,4 +70,18 @@ fun PhoneEntryScreen(state: PhoneEntryState, onAction: (PhoneEntryAction) -> Uni
     PhoneSubmissionError.OFFLINE -> stringResource(Res.string.error_offline)
     PhoneSubmissionError.RATE_LIMITED -> stringResource(Res.string.error_rate_limited)
     PhoneSubmissionError.SERVER -> stringResource(Res.string.error_server)
+}
+
+@Composable private fun phoneAvailabilityMessage(availability: PhoneAvailability): String? = when (availability) {
+    PhoneAvailability.TAKEN -> stringResource(Res.string.error_phone_registered)
+    PhoneAvailability.AVAILABLE -> stringResource(Res.string.phone_available)
+    PhoneAvailability.CHECKING -> stringResource(Res.string.phone_checking)
+    PhoneAvailability.IDLE -> null
+}
+
+@Composable private fun phoneAvailabilityIndicator(availability: PhoneAvailability): (@Composable () -> Unit)? = when (availability) {
+    PhoneAvailability.CHECKING -> { { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) } }
+    PhoneAvailability.AVAILABLE -> { { Text("✓", color = Color(0xFF059669), fontWeight = FontWeight.Bold) } }
+    PhoneAvailability.TAKEN -> { { Text("✕", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) } }
+    PhoneAvailability.IDLE -> null
 }

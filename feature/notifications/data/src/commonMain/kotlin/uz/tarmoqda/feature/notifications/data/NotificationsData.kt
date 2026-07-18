@@ -61,6 +61,17 @@ class KtorNotificationsRepository(private val client: HttpClient, private val js
         if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error())
     }
 
+    // The backend's combined polling endpoint (GET /messaging) already filters to unread
+    // notifications server-side, so the array length is the unread count directly.
+    override suspend fun unreadCount(accountId: String): Result<Int, DataError.Network> = request {
+        if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED)
+        val response = client.get("messaging")
+        if (!response.status.isSuccess()) return@request Result.Failure(response.error())
+        val notifications = (response.body<JsonElement>().unwrap() as? JsonObject)?.get("notifications") as? JsonArray
+            ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+        Result.Success(notifications.size)
+    }
+
     private suspend fun <T> request(block: suspend () -> Result<T, DataError.Network>) = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (_: HttpRequestTimeoutException) { Result.Failure(DataError.Network.TIMEOUT) } catch (_: IOException) { Result.Failure(DataError.Network.OFFLINE) } catch (_: kotlinx.serialization.SerializationException) { Result.Failure(DataError.Network.SERIALIZATION) } catch (_: Throwable) { Result.Failure(DataError.Network.UNKNOWN) }
 }
 
@@ -122,6 +133,10 @@ class OfflineNotificationsRepository(
         syncManager.triggerSync()
         return Result.Success(Unit)
     }
+
+    // Always live: a badge poll gains nothing from an offline-cached count, and the underlying
+    // GET /messaging call is already the cheapest one this feature makes.
+    override suspend fun unreadCount(accountId: String): Result<Int, DataError.Network> = remote.unreadCount(accountId)
 
     private suspend fun optimisticMarkRead(accountId: String, ids: List<String>) {
         val pages = dao.allPages(accountId)

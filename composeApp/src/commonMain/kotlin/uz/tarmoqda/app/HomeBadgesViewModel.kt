@@ -29,11 +29,11 @@ class HomeBadgesViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            // limit matches the notification center's page size so the shared offline cache
-            // entry stays interchangeable between this count query and the full list screen.
-            val notifications = notificationsRepository.list(accountId, unreadOnly = true, page = 1, limit = 20)
+            // Uses the backend's lightweight combined polling endpoint rather than a full
+            // paginated notification-center query — this badge only needs a count.
+            val notifications = notificationsRepository.unreadCount(accountId)
             if (notifications is Result.Success) {
-                mutableState.value = mutableState.value.copy(unreadNotifications = notifications.data.data.total)
+                mutableState.value = mutableState.value.copy(unreadNotifications = notifications.data)
             }
         }
         viewModelScope.launch {

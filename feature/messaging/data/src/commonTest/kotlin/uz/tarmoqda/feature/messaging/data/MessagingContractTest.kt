@@ -25,6 +25,20 @@ class MessagingContractTest {
         assertIs<Result.Success<Message>>(repository.send("u1", "c1", " Hello ")); assertIs<Result.Success<Unit>>(repository.markRead("u1", "c1")); assertIs<Result.Success<Unit>>(repository.toggleArchive("u1", "c1"))
         assertEquals(listOf(HttpMethod.Post, HttpMethod.Put, HttpMethod.Put), requests.map { it.method }); assertEquals(listOf("/messaging/send/c1", "/messaging/read/c1", "/messaging/archive/c1"), requests.map { it.url.encodedPath })
     }
+    @Test fun `unread count muted and archived are read from the current user's participant entry and top-level status`() = runTest {
+        val repository = repository {
+            respond(
+                """{"data":{"conversations":[{"_id":"c1","title":"Mine","status":"archived","participants":[{"userId":"u1","unreadCount":3,"muted":true},{"userId":"other","unreadCount":9}]}]}}""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val conversation = assertIs<Result.Success<ConversationSnapshot>>(repository.conversations("u1")).data.items.single()
+        assertEquals(3, conversation.unreadCount) // must read the requesting user's own entry, not another participant's
+        assertTrue(conversation.muted)
+        assertTrue(conversation.archived) // backend has no top-level "archived" field, only status
+    }
+
     @Test fun `unknown successful list and unacknowledged send are malformed`() = runTest {
         assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository { respond("""{"data":{"items":[]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.conversations("u1")).error)
         assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository { respond("""{"data":{"message":{"text":"No id"}}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.send("u1", "c1", "Hello")).error)

@@ -30,6 +30,7 @@ class SecureAuthRepository(
     override suspend fun verifySignupOtp(phone: String, otp: String) = remote.verifySignupOtp(phone, otp)
     override suspend fun resendSignupOtp(phone: String) = remote.resendSignupOtp(phone)
     override suspend fun isUsernameAvailable(username: String) = remote.isUsernameAvailable(username)
+    override suspend fun isPhoneAvailable(phone: String) = remote.isPhoneAvailable(phone)
 
     override suspend fun createAccount(details: AccountDetails): Result<AuthSession, AuthError> {
         val created = remote.createAccount(details)

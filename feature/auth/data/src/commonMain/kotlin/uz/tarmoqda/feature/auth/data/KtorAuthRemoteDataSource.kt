@@ -28,6 +28,7 @@ interface AuthRemoteDataSource {
     suspend fun verifySignupOtp(phone: String, otp: String): Result<Unit, AuthError>
     suspend fun resendSignupOtp(phone: String): Result<Unit, AuthError>
     suspend fun isUsernameAvailable(username: String): Result<Boolean, AuthError>
+    suspend fun isPhoneAvailable(phone: String): Result<Boolean, AuthError>
     suspend fun createAccount(details: AccountDetails): Result<AuthSession?, AuthError>
     suspend fun requestPasswordReset(phone: String): Result<Unit, AuthError>
     suspend fun verifyPasswordResetOtp(phone: String, otp: String): Result<Unit, AuthError>
@@ -79,6 +80,16 @@ class KtorAuthRemoteDataSource(private val client: HttpClient) : AuthRemoteDataS
 
     override suspend fun isUsernameAvailable(username: String): Result<Boolean, AuthError> = request {
         val response = client.get("client/auth/check/username/$username")
+        when (response.status) {
+            HttpStatusCode.OK -> Result.Success(true)
+            HttpStatusCode.BadRequest, HttpStatusCode.Conflict -> Result.Success(false)
+            HttpStatusCode.TooManyRequests -> Result.Failure(AuthError.RateLimited)
+            else -> Result.Failure(AuthError.Server)
+        }
+    }
+
+    override suspend fun isPhoneAvailable(phone: String): Result<Boolean, AuthError> = request {
+        val response = client.get("client/auth/check/phone/${phone.normalizedPhone()}")
         when (response.status) {
             HttpStatusCode.OK -> Result.Success(true)
             HttpStatusCode.BadRequest, HttpStatusCode.Conflict -> Result.Success(false)
