@@ -59,6 +59,14 @@ data class CachedCompanyEntity(
     val updatedAtEpochMillis: Long,
 )
 
+@Entity(tableName = "cached_company_page", primaryKeys = ["searchKey", "page"])
+data class CachedCompanyPageEntity(
+    val searchKey: String,
+    val page: Int,
+    val payload: String,
+    val updatedAtEpochMillis: Long,
+)
+
 @Entity(tableName = "cached_application_page", primaryKeys = ["accountId", "stage", "page"])
 data class CachedApplicationPageEntity(
     val accountId: String,
@@ -163,11 +171,20 @@ interface CachedJobsDao {
     @Query("DELETE FROM cached_user_job_page") 
     suspend fun clearAllUserPages()
     
-    @Query("SELECT * FROM cached_company WHERE companyId = :companyId LIMIT 1") 
+    @Query("SELECT * FROM cached_company WHERE companyId = :companyId LIMIT 1")
     suspend fun company(companyId: String): CachedCompanyEntity?
-    
-    @Insert(onConflict = OnConflictStrategy.REPLACE) 
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCompany(entity: CachedCompanyEntity)
+
+    @Query("SELECT * FROM cached_company_page WHERE searchKey = :searchKey AND page = :page LIMIT 1")
+    suspend fun companyPage(searchKey: String, page: Int): CachedCompanyPageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCompanyPage(entity: CachedCompanyPageEntity)
+
+    @Query("DELETE FROM cached_company_page")
+    suspend fun clearCompanyPages()
 }
 
 @Dao 
@@ -279,15 +296,16 @@ interface PendingMutationDao {
         CachedJobPageEntity::class, 
         CachedJobDetailEntity::class, 
         CachedUserJobPageEntity::class, 
-        CachedCompanyEntity::class, 
-        CachedApplicationPageEntity::class, 
-        CachedApplicationDetailEntity::class, 
-        CachedInterviewsEntity::class, 
-        CachedNotificationPageEntity::class, 
+        CachedCompanyEntity::class,
+        CachedCompanyPageEntity::class,
+        CachedApplicationPageEntity::class,
+        CachedApplicationDetailEntity::class,
+        CachedInterviewsEntity::class,
+        CachedNotificationPageEntity::class,
         CachedConversationsEntity::class,
         PendingMutationEntity::class
-    ], 
-    version = 8, 
+    ],
+    version = 9,
     exportSchema = true
 )
 @ConstructedBy(TarmoqdaDatabaseConstructor::class)
@@ -345,6 +363,12 @@ val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
 val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS pending_mutations (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, accountId TEXT NOT NULL, type TEXT NOT NULL, targetId TEXT NOT NULL, createdAtEpochMillis INTEGER NOT NULL)")
+    }
+}
+
+val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS cached_company_page (searchKey TEXT NOT NULL, page INTEGER NOT NULL, payload TEXT NOT NULL, updatedAtEpochMillis INTEGER NOT NULL, PRIMARY KEY(searchKey, page))")
     }
 }
 

@@ -33,6 +33,9 @@ import uz.tarmoqda.feature.jobs.domain.*
 @Serializable private data class JobDto(@SerialName("_id") val id: String? = null, val title: String? = null, @SerialName("BID") val company: CompanyDto? = null, val location: String? = null, val type: String? = null, val experienceLevel: String? = null, val salary: SalaryDto? = null, val region: Int? = null, val field: Int? = null, val createdAt: Long? = null, val expiresAt: Long? = null, val description: String? = null, val requirements: String? = null, val benefits: String? = null, val address: String? = null, val questions: List<QuestionDto>? = null)
 @Serializable private data class PaginationDto(val page: Int = 1, val limit: Int = 20, val total: Int = 0, val pages: Int? = null, val hasMore: Boolean? = null)
 @Serializable private data class JobPageDto(val jobs: List<JobDto> = emptyList(), val items: List<JobDto> = emptyList(), val pagination: PaginationDto? = null)
+// /open/biz/search's pagination object has no "pages" field (unlike job search) — reuses
+// PaginationDto anyway since it's optional there too, computed the same way when absent.
+@Serializable private data class CompanyPageDto(val companies: List<CompanyDto> = emptyList(), val items: List<CompanyDto> = emptyList(), val pagination: PaginationDto? = null)
 
 /**
  * Network-first implementation of [JobDiscoveryRepository] backed by Ktor HTTP client.
@@ -102,6 +105,17 @@ class KtorJobsRepository(private val client: HttpClient, private val json: Json 
             is Result.Success -> Result.Success(CompanySnapshot(company, jobs.data.data.items))
             is Result.Failure -> jobs
         }
+    }
+    override suspend fun searchCompanies(filters: CompanyFilters, page: Int, limit: Int): Result<CompanyPage, DataError.Network> = request {
+        if (page < 1 || limit !in 1..100) return@request Result.Failure(DataError.Network.BAD_REQUEST)
+        val response = client.get("open/biz/search") { parameter("page", page); parameter("limit", limit); parameter("search", filters.query.takeIf(String::isNotBlank)); parameter("industry", filters.industryId); parameter("region", filters.regionId); parameter("size", filters.sizeId) }
+        if (!response.status.isSuccess()) return@request Result.Failure(response.error())
+        val element = response.body<JsonElement>().unwrap()
+        val dto = json.decodeFromJsonElement<CompanyPageDto>(element)
+        val meta = dto.pagination ?: PaginationDto(page, limit, dto.companies.size + dto.items.size)
+        val companies = (dto.companies.ifEmpty { dto.items }).mapNotNull(CompanyDto::domainCompany).distinctBy(Company::id)
+        val pages = meta.pages ?: if (meta.limit > 0) ((meta.total + meta.limit - 1) / meta.limit).coerceAtLeast(1) else 1
+        Result.Success(CompanyPage(PageData(companies, meta.page, meta.limit, meta.total, pages, meta.hasMore ?: (meta.page < pages))))
     }
 
     /**

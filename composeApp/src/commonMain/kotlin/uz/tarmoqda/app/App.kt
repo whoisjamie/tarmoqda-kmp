@@ -32,6 +32,7 @@ import uz.tarmoqda.core.navigation.DeepLinkResolution
 import uz.tarmoqda.core.navigation.JobDetailRoute
 import uz.tarmoqda.core.navigation.SavedJobsRoute
 import uz.tarmoqda.core.navigation.CompanyRoute
+import uz.tarmoqda.core.navigation.CompanySearchRoute
 import uz.tarmoqda.core.navigation.ApplicationsRoute
 import uz.tarmoqda.core.navigation.ApplicationDetailRoute
 import uz.tarmoqda.core.navigation.ApplyRoute
@@ -106,6 +107,8 @@ import uz.tarmoqda.feature.jobs.presentation.SavedJobsViewModel
 import uz.tarmoqda.feature.jobs.presentation.SavedJobsScreen
 import uz.tarmoqda.feature.jobs.presentation.CompanyViewModel
 import uz.tarmoqda.feature.jobs.presentation.CompanyScreen
+import uz.tarmoqda.feature.jobs.presentation.CompanySearchViewModel
+import uz.tarmoqda.feature.jobs.presentation.CompanySearchScreen
 import uz.tarmoqda.feature.applications.presentation.ApplicationsViewModel
 import uz.tarmoqda.feature.applications.presentation.ApplicationsScreen
 import uz.tarmoqda.feature.applications.presentation.ApplicationDetailViewModel
@@ -308,7 +311,7 @@ fun App() {
                 LaunchedEffect(summary) { summary?.refresh() }
                 val summaryState = summary?.state?.collectAsStateWithLifecycle()?.value
                 val pendingSyncCount = syncManager.pendingCount.collectAsStateWithLifecycle(0).value
-                JobSearchScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::onAction, completion, { navController.navigate(ProfileRoute) }, recommendations?.state?.collectAsStateWithLifecycle()?.value, { recommendations?.load() }, { navController.navigate(SavedJobsRoute) }, { navController.navigate(ApplicationsRoute) }, { navController.navigate(InterviewsRoute) }, { navController.navigate(NotificationsRoute) }, { navController.navigate(MessagesRoute) }, { navController.navigate(SettingsRoute) }, unreadNotifications = summaryState?.unreadNotifications ?: 0, unreadMessages = summaryState?.unreadMessages ?: 0, activeApplications = summaryState?.activeApplications ?: 0, upcomingInterviews = summaryState?.upcomingInterviews ?: 0, pendingSyncCount = pendingSyncCount)
+                JobSearchScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::onAction, completion, { navController.navigate(ProfileRoute) }, recommendations?.state?.collectAsStateWithLifecycle()?.value, { recommendations?.load() }, { navController.navigate(SavedJobsRoute) }, { navController.navigate(CompanySearchRoute) }, { navController.navigate(ApplicationsRoute) }, { navController.navigate(InterviewsRoute) }, { navController.navigate(NotificationsRoute) }, { navController.navigate(MessagesRoute) }, { navController.navigate(SettingsRoute) }, unreadNotifications = summaryState?.unreadNotifications ?: 0, unreadMessages = summaryState?.unreadMessages ?: 0, activeApplications = summaryState?.activeApplications ?: 0, upcomingInterviews = summaryState?.upcomingInterviews ?: 0, pendingSyncCount = pendingSyncCount)
             }
             composable<ProfileRoute> {
                 val id = accountId
@@ -394,6 +397,11 @@ fun App() {
                 val route = entry.toRoute<CompanyRoute>()
                 val viewModel = koinViewModel<CompanyViewModel>(key = "company-${route.companyId}", parameters = { parametersOf(route.companyId) })
                 CompanyScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load) { navController.navigate(JobDetailRoute(it)) }
+            }
+            composable<CompanySearchRoute> {
+                val openCompany: (String) -> Unit = { navController.navigate(CompanyRoute(it)) }
+                val viewModel = koinViewModel<CompanySearchViewModel>(parameters = { parametersOf(openCompany) })
+                CompanySearchScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::onAction)
             }
             composable<ApplicationsRoute> {
                 val id = accountId ?: return@composable

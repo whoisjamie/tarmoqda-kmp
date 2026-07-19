@@ -118,6 +118,24 @@ data class Company(
 data class CompanySnapshot(val company: Company, val jobs: List<Job>, val fromCache: Boolean = false, val cachedAtEpochMillis: Long? = null, val isStale: Boolean = false)
 
 /**
+ * Search filters for [JobDiscoveryRepository.searchCompanies].
+ *
+ * [industryId] and [regionId] remain opaque backend numeric codes until a lookup endpoint is
+ * confirmed — mirrors [JobFilters.regionId]/[JobFilters.fieldId].
+ */
+data class CompanyFilters(val query: String = "", val industryId: Int? = null, val regionId: Int? = null, val sizeId: Int? = null)
+
+/**
+ * A paginated page of companies with optional offline/cache metadata.
+ *
+ * @property data The paginated company items and pagination metadata.
+ * @property fromCache `true` when the data was served from the Room cache instead of the network.
+ * @property cachedAtEpochMillis Timestamp when the cached data was stored, `null` for live data.
+ * @property isStale `true` when the cache age exceeds the staleness threshold.
+ */
+data class CompanyPage(val data: PageData<Company>, val fromCache: Boolean = false, val cachedAtEpochMillis: Long? = null, val isStale: Boolean = false)
+
+/**
  * Extended job repository contract for authenticated discovery features.
  *
  * Adds personalized recommendations, saved jobs management, and company
@@ -140,4 +158,7 @@ interface JobDiscoveryRepository : JobsRepository {
 
     /** Load a company profile along with a slice of its open job postings. */
     suspend fun company(companyId: String, limit: Int = 20): Result<CompanySnapshot, DataError.Network>
+
+    /** Search public company profiles with the given [filters], returning a paginated result. Unauthenticated. */
+    suspend fun searchCompanies(filters: CompanyFilters, page: Int, limit: Int): Result<CompanyPage, DataError.Network>
 }

@@ -26,9 +26,10 @@ import uz.tarmoqda.feature.jobs.resources.*
     onOpenProfile: () -> Unit = {}, 
     recommended: RecommendedState? = null, 
     onRetryRecommended: () -> Unit = {}, 
-    onOpenSaved: () -> Unit = {}, 
-    onOpenApplications: () -> Unit = {}, 
-    onOpenInterviews: () -> Unit = {}, 
+    onOpenSaved: () -> Unit = {},
+    onOpenCompanies: () -> Unit = {},
+    onOpenApplications: () -> Unit = {},
+    onOpenInterviews: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenMessages: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -80,8 +81,11 @@ import uz.tarmoqda.feature.jobs.resources.*
                 Text(stringResource(Res.string.jobs_interviews), style = MaterialTheme.typography.bodySmall)
                 CountBadge(upcomingInterviews)
             }
-            OutlinedButton(onClick = onOpenSaved, modifier = Modifier.weight(1f)) { 
-                Text(stringResource(Res.string.jobs_saved), style = MaterialTheme.typography.bodySmall) 
+            OutlinedButton(onClick = onOpenSaved, modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.jobs_saved), style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedButton(onClick = onOpenCompanies, modifier = Modifier.weight(1f)) {
+                Text(stringResource(Res.string.jobs_companies), style = MaterialTheme.typography.bodySmall)
             }
         }
         

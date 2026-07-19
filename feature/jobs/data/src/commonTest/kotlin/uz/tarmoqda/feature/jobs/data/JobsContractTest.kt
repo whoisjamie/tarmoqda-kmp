@@ -61,6 +61,28 @@ class JobsContractTest {
         assertEquals(listOf(HttpMethod.Post, HttpMethod.Delete), methods)
     }
 
+    @Test fun searchCompaniesParsesEnvelopePaginationAndDeduplicates() = runTest {
+        var requestedUrl = ""
+        val engine = MockEngine { request -> requestedUrl = request.url.toString(); respond("""{"ok":true,"data":{"companies":[{"_id":"c1","name":"Acme","status":"verified"},{"_id":"c1","name":"Acme","status":"verified"}],"pagination":{"page":1,"limit":20,"total":1,"hasMore":false}}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+        val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        val result = KtorJobsRepository(client).searchCompanies(uz.tarmoqda.feature.jobs.domain.CompanyFilters(query = "Acme"), 1, 20)
+        val page = (assertIs<Result.Success<*>>(result).data as uz.tarmoqda.feature.jobs.domain.CompanyPage).data
+        assertEquals(1, page.items.size) // deduplicated by stable id
+        assertTrue(page.items.single().verified)
+        assertFalse(page.hasMore)
+        assertTrue("/open/biz/search" in requestedUrl)
+        assertTrue("search=Acme" in requestedUrl)
+    }
+
+    @Test fun searchCompaniesComputesPagesWhenBackendOmitsThem() = runTest {
+        // /open/biz/search's pagination object has no "pages" field, unlike job search.
+        val engine = MockEngine { respond("""{"data":{"companies":[{"_id":"c1","name":"Acme"}],"pagination":{"page":1,"limit":20,"total":45,"hasMore":true}}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+        val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        val result = KtorJobsRepository(client).searchCompanies(uz.tarmoqda.feature.jobs.domain.CompanyFilters(), 1, 20)
+        val page = (assertIs<Result.Success<*>>(result).data as uz.tarmoqda.feature.jobs.domain.CompanyPage).data
+        assertEquals(3, page.pages) // ceil(45 / 20)
+    }
+
     @Test fun companyCombinesProfileAndOpenJobs() = runTest {
         var call = 0
         val engine = MockEngine { request -> call++; val body = if (request.url.encodedPath.endsWith("/jobs")) """{"data":{"jobs":[{"_id":"j1","title":"Engineer"}]}}""" else """{"data":{"company":{"_id":"c1","name":"Acme","status":"verified"}}}"""; respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }

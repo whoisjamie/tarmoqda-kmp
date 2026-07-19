@@ -11,4 +11,5 @@ val jobsPresentationModule: Module = module {
     viewModel { (accountId: String, onOpenJob: (String) -> Unit) -> SavedJobsViewModel(accountId, get(), onOpenJob) }
     viewModel { (jobId: String) -> JobDetailViewModel(jobId, get<JobsRepository>()) }
     viewModel { (companyId: String) -> CompanyViewModel(companyId, get()) }
+    viewModel { (onOpenCompany: (String) -> Unit) -> CompanySearchViewModel(get(), onOpenCompany) }
 }

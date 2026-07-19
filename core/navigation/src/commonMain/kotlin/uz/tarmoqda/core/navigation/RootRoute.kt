@@ -55,6 +55,9 @@ import kotlinx.serialization.Serializable
 /** Company detail and info profile card. Requires a scalar [companyId]. */
 @Serializable data class CompanyRoute(val companyId: String)
 
+/** Public company search/browse tab, opened from Home. */
+@Serializable data object CompanySearchRoute
+
 /** Applications list dashboard showing status stages. */
 @Serializable data object ApplicationsRoute
 
@@ -96,6 +99,7 @@ private val protectedRouteNames = setOf(
     JobDetailRoute::class.simpleName,
     SavedJobsRoute::class.simpleName,
     CompanyRoute::class.simpleName,
+    CompanySearchRoute::class.simpleName,
     ApplicationsRoute::class.simpleName,
     ApplicationDetailRoute::class.simpleName,
     ApplyRoute::class.simpleName,

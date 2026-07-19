@@ -6,7 +6,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
@@ -14,7 +16,10 @@ import uz.tarmoqda.core.designsystem.ListStatus
 import uz.tarmoqda.core.designsystem.ScreenHeader
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
+import uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge
+import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.core.designsystem.premiumBackground
+import uz.tarmoqda.feature.jobs.domain.Company
 import uz.tarmoqda.feature.jobs.domain.Job
 import uz.tarmoqda.feature.jobs.resources.Res
 import uz.tarmoqda.feature.jobs.resources.*
@@ -138,6 +143,75 @@ import uz.tarmoqda.feature.jobs.resources.*
                     }
                 }
             } 
+        }
+    }
+}
+
+@Composable fun CompanySearchScreen(state: CompanySearchState, onBack: () -> Unit, onAction: (CompanySearchAction) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        ScreenHeader(stringResource(Res.string.company_search_title), onBack)
+        TarmoqdaTextField(
+            value = state.query,
+            onValueChange = { onAction(CompanySearchAction.QueryChanged(it)) },
+            label = stringResource(Res.string.company_search_hint),
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        CachedStatusChip(state.isOffline, stringResource(Res.string.jobs_cached))
+        ListStatus(
+            loading = state.isLoading && state.companies.isEmpty(),
+            errorMessage = if (state.error != null && state.companies.isEmpty()) stringResource(Res.string.company_search_error) else null,
+            retryLabel = stringResource(Res.string.jobs_retry),
+            onRetry = { onAction(CompanySearchAction.Retry) },
+            emptyMessage = if (!state.isLoading && state.error == null && state.companies.isEmpty()) stringResource(Res.string.company_search_empty) else null,
+        )
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(state.companies, key = Company::id) { company ->
+                CompanyResultCard(company) { onAction(CompanySearchAction.OpenCompany(company.id)) }
+            }
+            if (state.hasMore && state.companies.isNotEmpty()) {
+                item {
+                    TarmoqdaButton(
+                        text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more),
+                        onClick = { onAction(CompanySearchAction.LoadMore) },
+                        enabled = !state.isLoadingMore,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun CompanyResultCard(company: Company, onOpen: () -> Unit) {
+    TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = onOpen) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(company.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (company.verified) {
+                    TarmoqdaStatusBadge(
+                        label = stringResource(Res.string.company_verified),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            company.bio?.takeIf(String::isNotBlank)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            company.address?.takeIf(String::isNotBlank)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
