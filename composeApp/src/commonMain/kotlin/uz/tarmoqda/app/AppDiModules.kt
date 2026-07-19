@@ -56,7 +56,7 @@ val coreModule: Module = module {
     single { get<TarmoqdaDatabase>().cachedConversationsDao() }
     single { get<TarmoqdaDatabase>().pendingMutationDao() }
     viewModelOf(::LanguageSelectionViewModel)
-    viewModel { (accountId: String) -> HomeSummaryViewModel(accountId, get(), get(), get(), get(), get<EpochClock>()::now) }
+    viewModel { (accountId: String) -> HomeSummaryViewModel(accountId, get(), get(), get(), get<EpochClock>()::now) }
 }
 
 private fun appModules(): List<Module> = listOf(

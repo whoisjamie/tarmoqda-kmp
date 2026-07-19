@@ -10,7 +10,6 @@ import uz.tarmoqda.feature.applications.domain.ApplicationsRepository
 import uz.tarmoqda.feature.interviews.domain.InterviewBucket
 import uz.tarmoqda.feature.interviews.domain.InterviewsRepository
 import uz.tarmoqda.feature.messaging.domain.MessagingRepository
-import uz.tarmoqda.feature.notifications.domain.NotificationsRepository
 
 /** Lightweight indicators and activity counts shown on the Home screen. */
 data class HomeSummaryState(
@@ -24,13 +23,12 @@ data class HomeSummaryState(
  * Loads lightweight counts for the Home header and its Applications/Interviews quick actions.
  *
  * Refresh is triggered by the Home destination each time it (re)enters composition, so counts
- * update after the user returns from any of the four destinations this summarizes. Every count
+ * update after the user returns from any of the four destinations this summarizes. Each source
  * is fetched independently and failures are silent — this is best-effort decoration and must
  * never surface errors on Home.
  */
 class HomeSummaryViewModel(
     private val accountId: String,
-    private val notificationsRepository: NotificationsRepository,
     private val messagingRepository: MessagingRepository,
     private val applicationsRepository: ApplicationsRepository,
     private val interviewsRepository: InterviewsRepository,
@@ -40,19 +38,16 @@ class HomeSummaryViewModel(
     val state = mutableState.asStateFlow()
 
     fun refresh() {
-        // Both badges read from the backend's lightweight combined polling endpoint
-        // (GET /messaging) rather than a full paginated notification-center query or a full
-        // conversation list fetch — this screen only ever needs the two counts.
+        // Both badges come from one call to the backend's lightweight combined polling endpoint
+        // (GET /messaging), which returns unread conversations and unread notifications together —
+        // fetching them separately would hit the same endpoint twice per refresh.
         viewModelScope.launch {
-            val notifications = notificationsRepository.unreadCount(accountId)
-            if (notifications is Result.Success) {
-                mutableState.value = mutableState.value.copy(unreadNotifications = notifications.data)
-            }
-        }
-        viewModelScope.launch {
-            val messages = messagingRepository.unreadMessagesCount(accountId)
-            if (messages is Result.Success) {
-                mutableState.value = mutableState.value.copy(unreadMessages = messages.data)
+            val counts = messagingRepository.unreadCounts(accountId)
+            if (counts is Result.Success) {
+                mutableState.value = mutableState.value.copy(
+                    unreadNotifications = counts.data.notifications,
+                    unreadMessages = counts.data.messages,
+                )
             }
         }
         viewModelScope.launch {

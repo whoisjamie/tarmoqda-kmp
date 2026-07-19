@@ -73,12 +73,23 @@ interface MessagingRepository {
     suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network>
 
     /**
-     * Lightweight unread-message count across non-archived conversations, for frequent polling
-     * (e.g. Home badges). Uses the backend's combined polling endpoint rather than a full
-     * conversation list fetch.
+     * Lightweight unread counts for frequent polling (e.g. Home badges).
+     *
+     * Served by the backend's combined polling endpoint (`GET /messaging`), which returns both
+     * unread conversations and unread notifications in a single response — hence this one call
+     * carries the notification count too, so pollers don't fetch the same endpoint twice.
+     * Muted and archived conversations do not contribute to [UnreadCounts.messages].
      */
-    suspend fun unreadMessagesCount(accountId: String): Result<Int, DataError.Network>
+    suspend fun unreadCounts(accountId: String): Result<UnreadCounts, DataError.Network>
 }
+
+/**
+ * Badge counts from the combined polling endpoint.
+ *
+ * @property messages Total unread messages across non-archived, non-muted conversations.
+ * @property notifications Number of unread notifications.
+ */
+data class UnreadCounts(val messages: Int, val notifications: Int)
 
 /**
  * Client-side delivery lifecycle of a chat message.

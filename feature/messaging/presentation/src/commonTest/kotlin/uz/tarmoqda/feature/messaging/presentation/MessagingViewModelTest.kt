@@ -22,5 +22,5 @@ private class FakeMessaging : MessagingRepository {
     override suspend fun send(accountId: String, conversationId: String, text: String): Result<Message, DataError.Network> = if (failSend) Result.Failure(DataError.Network.OFFLINE) else Result.Success(Message("server-1", text.trim(), accountId, 2L))
     override suspend fun markRead(accountId: String, conversationId: String) = Result.Success(Unit)
     override suspend fun toggleArchive(accountId: String, conversationId: String) = if (failArchive) Result.Failure(DataError.Network.OFFLINE) else Result.Success(Unit)
-    override suspend fun unreadMessagesCount(accountId: String) = Result.Success(0)
+    override suspend fun unreadCounts(accountId: String) = Result.Success(UnreadCounts(0, 0))
 }

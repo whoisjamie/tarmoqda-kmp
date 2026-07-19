@@ -39,19 +39,27 @@ class MessagingContractTest {
         assertTrue(conversation.archived) // backend has no top-level "archived" field, only status
     }
 
-    @Test fun `unreadMessagesCount hits the lightweight combined polling endpoint and excludes archived conversations`() = runTest {
-        var request: HttpRequestData? = null
+    @Test fun `unreadCounts reads both badges from one polling call and excludes archived and muted conversations`() = runTest {
+        val requests = mutableListOf<HttpRequestData>()
         val repository = repository {
-            request = it
+            requests += it
             respond(
-                """{"data":{"conversations":[{"_id":"c1","status":"active","participants":[{"userId":"u1","unreadCount":2}]},{"_id":"c2","status":"archived","participants":[{"userId":"u1","unreadCount":5}]}],"notifications":[]}}""",
+                """{"data":{"conversations":[{"_id":"c1","status":"active","participants":[{"userId":"u1","unreadCount":2}]},{"_id":"c2","status":"archived","participants":[{"userId":"u1","unreadCount":5}]},{"_id":"c3","status":"active","participants":[{"userId":"u1","unreadCount":7,"muted":true}]}],"notifications":[{"_id":"n1"},{"_id":"n2"},{"_id":"n3"}]}}""",
                 HttpStatusCode.OK,
                 headersOf(HttpHeaders.ContentType, "application/json"),
             )
         }
-        val count = assertIs<Result.Success<Int>>(repository.unreadMessagesCount("u1")).data
-        assertEquals("/messaging", request?.url?.encodedPath)
-        assertEquals(2, count) // archived conversation's unread count must not contribute
+        val counts = assertIs<Result.Success<UnreadCounts>>(repository.unreadCounts("u1")).data
+        assertEquals(listOf("/messaging"), requests.map { it.url.encodedPath }) // both badges, one request
+        assertEquals(2, counts.messages) // archived and muted conversations must not contribute
+        assertEquals(3, counts.notifications)
+    }
+
+    @Test fun `unreadCounts without a notifications array is malformed`() = runTest {
+        val repository = repository {
+            respond("""{"data":{"conversations":[]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository.unreadCounts("u1")).error)
     }
 
     @Test fun `unknown successful list and unacknowledged send are malformed`() = runTest {

@@ -26,8 +26,7 @@ import uz.tarmoqda.feature.interviews.domain.InterviewsRepository
 import uz.tarmoqda.feature.messaging.domain.ConversationSnapshot
 import uz.tarmoqda.feature.messaging.domain.Message
 import uz.tarmoqda.feature.messaging.domain.MessagingRepository
-import uz.tarmoqda.feature.notifications.domain.NotificationPage
-import uz.tarmoqda.feature.notifications.domain.NotificationsRepository
+import uz.tarmoqda.feature.messaging.domain.UnreadCounts
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class HomeSummaryViewModelTest {
@@ -49,8 +48,7 @@ class HomeSummaryViewModelTest {
         )
         val viewModel = HomeSummaryViewModel(
             accountId = "u1",
-            notificationsRepository = FakeNotifications(3),
-            messagingRepository = FakeMessaging(2),
+            messagingRepository = FakeMessaging(messages = 2, notifications = 3),
             applicationsRepository = FakeApplications(applications),
             interviewsRepository = FakeInterviews(interviews),
             nowEpochMillis = { 2_000L },
@@ -69,8 +67,7 @@ class HomeSummaryViewModelTest {
     @Test fun `a failed source leaves its own count at the default without affecting the others`() = runTest(dispatcher) {
         val viewModel = HomeSummaryViewModel(
             accountId = "u1",
-            notificationsRepository = FakeNotifications(5),
-            messagingRepository = FakeMessaging(1),
+            messagingRepository = FakeMessaging(messages = 1, notifications = 5),
             applicationsRepository = FakeApplications(emptyList(), fails = true),
             interviewsRepository = FakeInterviews(emptyList()),
             nowEpochMillis = { 0L },
@@ -90,19 +87,12 @@ class HomeSummaryViewModelTest {
 private fun interview(id: String, status: InterviewStatus, scheduledAtEpochMillis: Long) =
     Interview(id, "Title", InterviewType.VIDEO, status, scheduledAtEpochMillis, durationMinutes = 30, location = null, interviewer = null, postTitle = null, company = null)
 
-private class FakeNotifications(private val count: Int) : NotificationsRepository {
-    override suspend fun list(accountId: String, unreadOnly: Boolean, page: Int, limit: Int): Result<NotificationPage, DataError.Network> = Result.Failure(DataError.Network.UNKNOWN)
-    override suspend fun markRead(accountId: String, ids: List<String>): Result<Unit, DataError.Network> = Result.Success(Unit)
-    override suspend fun delete(accountId: String, id: String): Result<Unit, DataError.Network> = Result.Success(Unit)
-    override suspend fun unreadCount(accountId: String): Result<Int, DataError.Network> = Result.Success(count)
-}
-
-private class FakeMessaging(private val count: Int) : MessagingRepository {
+private class FakeMessaging(private val messages: Int, private val notifications: Int) : MessagingRepository {
     override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = Result.Failure(DataError.Network.UNKNOWN)
     override suspend fun send(accountId: String, conversationId: String, text: String): Result<Message, DataError.Network> = Result.Failure(DataError.Network.UNKNOWN)
     override suspend fun markRead(accountId: String, conversationId: String): Result<Unit, DataError.Network> = Result.Success(Unit)
     override suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network> = Result.Success(Unit)
-    override suspend fun unreadMessagesCount(accountId: String): Result<Int, DataError.Network> = Result.Success(count)
+    override suspend fun unreadCounts(accountId: String): Result<UnreadCounts, DataError.Network> = Result.Success(UnreadCounts(messages, notifications))
 }
 
 private class FakeApplications(private val items: List<Application>, private val fails: Boolean = false) : ApplicationsRepository {

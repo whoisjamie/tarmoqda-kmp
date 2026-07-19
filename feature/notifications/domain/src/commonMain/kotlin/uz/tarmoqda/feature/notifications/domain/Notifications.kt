@@ -115,12 +115,4 @@ interface NotificationsRepository {
 
     /** Deletes a single notification by [id]. */
     suspend fun delete(accountId: String, id: String): Result<Unit, DataError.Network>
-
-    /**
-     * Lightweight unread-notification count for frequent polling (e.g. Home badges).
-     *
-     * Unlike [list], this hits the backend's purpose-built combined polling endpoint — a single,
-     * uncomputed, unpaginated call — rather than a full paginated notification-center query.
-     */
-    suspend fun unreadCount(accountId: String): Result<Int, DataError.Network>
 }
