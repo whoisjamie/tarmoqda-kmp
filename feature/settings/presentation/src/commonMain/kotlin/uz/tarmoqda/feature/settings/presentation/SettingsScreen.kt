@@ -39,7 +39,6 @@ fun SettingsScreen(
     onAction: (SettingsAction) -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
-    onContactSupport: () -> Unit,
     onLogout: () -> Unit,
 ) {
     if (state.showLogoutConfirmation) AlertDialog(
@@ -100,6 +99,65 @@ fun SettingsScreen(
         },
         dismissButton = { TextButton({ onAction(SettingsAction.DismissEmailEditor) }) { Text(stringResource(Res.string.settings_cancel)) } },
     )
+    if (state.showSupportDialog) AlertDialog(
+        onDismissRequest = { onAction(SettingsAction.DismissSupportDialog) },
+        title = { Text(stringResource(Res.string.settings_support)) },
+        text = {
+            if (state.supportSent) {
+                Text(stringResource(Res.string.settings_support_sent))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = state.supportName,
+                        onValueChange = { onAction(SettingsAction.SupportNameChanged(it)) },
+                        label = { Text(stringResource(Res.string.settings_support_name)) },
+                        singleLine = true,
+                        isError = SupportField.NAME in state.supportInvalidFields,
+                        enabled = !state.isSubmittingSupport,
+                    )
+                    OutlinedTextField(
+                        value = state.supportEmail,
+                        onValueChange = { onAction(SettingsAction.SupportEmailChanged(it)) },
+                        label = { Text(stringResource(Res.string.settings_email_label)) },
+                        singleLine = true,
+                        isError = SupportField.EMAIL in state.supportInvalidFields,
+                        enabled = !state.isSubmittingSupport,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        supportingText = if (SupportField.EMAIL in state.supportInvalidFields) {
+                            { Text(stringResource(Res.string.settings_email_invalid)) }
+                        } else null,
+                    )
+                    OutlinedTextField(
+                        value = state.supportText,
+                        onValueChange = { onAction(SettingsAction.SupportTextChanged(it)) },
+                        label = { Text(stringResource(Res.string.settings_support_message)) },
+                        singleLine = false,
+                        minLines = 3,
+                        isError = SupportField.TEXT in state.supportInvalidFields,
+                        enabled = !state.isSubmittingSupport,
+                        supportingText = { Text("${state.supportText.length}/3000") },
+                    )
+                    state.supportError?.let {
+                        Text(stringResource(it.settingsResource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (state.supportSent) {
+                TextButton({ onAction(SettingsAction.DismissSupportDialog) }) { Text(stringResource(Res.string.settings_close)) }
+            } else {
+                TextButton(onClick = { onAction(SettingsAction.SubmitSupport) }, enabled = !state.isSubmittingSupport) {
+                    if (state.isSubmittingSupport) CircularProgressIndicator(Modifier.size(16.dp)) else Text(stringResource(Res.string.settings_support_send))
+                }
+            }
+        },
+        dismissButton = {
+            if (!state.supportSent) {
+                TextButton({ onAction(SettingsAction.DismissSupportDialog) }) { Text(stringResource(Res.string.settings_cancel)) }
+            }
+        },
+    )
     if (state.showDiagnostics) AlertDialog(
         onDismissRequest = { onAction(SettingsAction.DismissDiagnostics) },
         title = { Text(stringResource(Res.string.settings_diagnostics)) },
@@ -149,7 +207,7 @@ fun SettingsScreen(
         }
         state.accountError?.let { Text(stringResource(it.settingsResource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         SettingsSection(Res.string.settings_help_legal) {
-            SettingsRow(Res.string.settings_support, Res.string.settings_support_value, onContactSupport)
+            SettingsRow(Res.string.settings_support, Res.string.settings_support_value, onClick = { onAction(SettingsAction.ShowSupportDialog) })
             HorizontalDivider(); SettingsRow(Res.string.settings_privacy, null, onOpenPrivacy)
             HorizontalDivider(); SettingsRow(Res.string.settings_terms, null, onOpenTerms)
             HorizontalDivider(); SettingsRow(Res.string.settings_diagnostics, Res.string.settings_diagnostics_subtitle, onClick = { onAction(SettingsAction.ShowDiagnostics) })

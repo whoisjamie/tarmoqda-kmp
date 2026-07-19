@@ -20,10 +20,10 @@ class MessagingContractTest {
         val result = assertIs<Result.Success<ConversationSnapshot>>(repository.conversations("u1"))
         assertEquals("/messaging/list", request?.url?.encodedPath); assertEquals(listOf("c2", "c1"), result.data.items.map { it.id })
     }
-    @Test fun `send read and archive use verified paths`() = runTest {
+    @Test fun `send read archive and mute use verified paths`() = runTest {
         val requests = mutableListOf<HttpRequestData>(); val repository = repository { request -> requests += request; val body = if (request.url.encodedPath.contains("/send/")) """{"data":{"message":{"_id":"m1","text":"Hello","sentAt":1000}}}""" else "{}"; respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
-        assertIs<Result.Success<Message>>(repository.send("u1", "c1", " Hello ")); assertIs<Result.Success<Unit>>(repository.markRead("u1", "c1")); assertIs<Result.Success<Unit>>(repository.toggleArchive("u1", "c1"))
-        assertEquals(listOf(HttpMethod.Post, HttpMethod.Put, HttpMethod.Put), requests.map { it.method }); assertEquals(listOf("/messaging/send/c1", "/messaging/read/c1", "/messaging/archive/c1"), requests.map { it.url.encodedPath })
+        assertIs<Result.Success<Message>>(repository.send("u1", "c1", " Hello ")); assertIs<Result.Success<Unit>>(repository.markRead("u1", "c1")); assertIs<Result.Success<Unit>>(repository.toggleArchive("u1", "c1")); assertIs<Result.Success<Unit>>(repository.toggleMute("u1", "c1"))
+        assertEquals(listOf(HttpMethod.Post, HttpMethod.Put, HttpMethod.Put, HttpMethod.Put), requests.map { it.method }); assertEquals(listOf("/messaging/send/c1", "/messaging/read/c1", "/messaging/archive/c1", "/messaging/mute/c1"), requests.map { it.url.encodedPath })
     }
     @Test fun `unread count muted and archived are read from the current user's participant entry and top-level status`() = runTest {
         val repository = repository {

@@ -73,6 +73,14 @@ interface MessagingRepository {
     suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network>
 
     /**
+     * Toggles this account's mute flag for [conversationId].
+     *
+     * Muting only affects notification/badge behavior ([unreadCounts] excludes muted
+     * conversations); it does not mark anything read.
+     */
+    suspend fun toggleMute(accountId: String, conversationId: String): Result<Unit, DataError.Network>
+
+    /**
      * Lightweight unread counts for frequent polling (e.g. Home badges).
      *
      * Served by the backend's combined polling endpoint (`GET /messaging`), which returns both

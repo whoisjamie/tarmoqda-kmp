@@ -41,8 +41,12 @@ sealed interface JobSearchAction {
     /** Triggered on typing inside the search text field. Runs a debounced search query. */
     data class QueryChanged(val value: String) : JobSearchAction
     
-    /** Triggered when filters (experience, location) are customized. */
-    data class FiltersChanged(val value: JobFilters) : JobSearchAction
+    /**
+     * Triggered when filters (experience, location, salary) are customized.
+     * [debounce] delays the search like text input — used by the salary fields,
+     * where every typed digit would otherwise fire a request.
+     */
+    data class FiltersChanged(val value: JobFilters, val debounce: Boolean = false) : JobSearchAction
     
     /** Manual request to refresh search results. */
     data object Search : JobSearchAction
@@ -86,9 +90,17 @@ class JobSearchViewModel(
                 search(false) 
             } 
         }
-        is JobSearchAction.FiltersChanged -> { 
+        is JobSearchAction.FiltersChanged -> {
             mutableState.update { it.copy(filters = action.value) }
-            search(false) 
+            searchJob?.cancel()
+            if (action.debounce) {
+                searchJob = viewModelScope.launch {
+                    delay(350.milliseconds)
+                    search(false)
+                }
+            } else {
+                search(false)
+            }
         }
         JobSearchAction.Search, JobSearchAction.Retry -> search(false)
         JobSearchAction.LoadMore -> search(true)

@@ -16,11 +16,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +79,7 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
             avatarUrl = snapshot?.profile?.avatarUrl?.let { resolveAssetUrl(assetBaseUrl, it) },
             isUploading = state.isUploadingAvatar,
             onImagePicked = { bytes, fileName, mimeType -> onAction(ProfileOverviewAction.UploadAvatar(bytes, fileName, mimeType)) },
+            onRemove = { onAction(ProfileOverviewAction.RemoveAvatar) },
         )
         state.avatarError?.let { Text(stringResource(it.resource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 
@@ -176,14 +183,19 @@ private fun ProfileSection.resource(): StringResource = when (this) {
     ProfileSection.JOB_PREFERENCES -> Res.string.profile_preferences
 }
 
-/** Circular avatar with a tap-to-change affordance; shows an upload spinner while saving. */
+/**
+ * Circular avatar with a tap-to-change affordance; shows an upload spinner while saving.
+ * With an avatar set, tapping opens a change/remove menu; without one it opens the picker directly.
+ */
 @Composable
 private fun ProfileAvatar(
     avatarUrl: String?,
     isUploading: Boolean,
     onImagePicked: (bytes: ByteArray, fileName: String, mimeType: String) -> Unit,
+    onRemove: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    var menuOpen by remember { mutableStateOf(false) }
     val pickerLauncher = rememberFilePickerLauncher(
         type = FilePickerFileType.Image,
         selectionMode = FilePickerSelectionMode.Single,
@@ -200,10 +212,22 @@ private fun ProfileAvatar(
             .size(96.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(enabled = !isUploading, role = Role.Button) { pickerLauncher.launch() }
+            .clickable(enabled = !isUploading, role = Role.Button) {
+                if (avatarUrl != null) menuOpen = true else pickerLauncher.launch()
+            }
             .semantics { contentDescription = changePhotoLabel },
         contentAlignment = Alignment.Center,
     ) {
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(changePhotoLabel) },
+                onClick = { menuOpen = false; pickerLauncher.launch() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.profile_avatar_remove)) },
+                onClick = { menuOpen = false; onRemove() },
+            )
+        }
         if (avatarUrl != null) {
             AsyncImage(
                 model = avatarUrl,

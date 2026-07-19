@@ -28,14 +28,15 @@ import uz.tarmoqda.feature.messaging.resources.*
 import uz.tarmoqda.core.designsystem.premiumBackground
 
 @Composable fun ConversationsScreen(
-    state: ConversationsState, 
-    onBack: () -> Unit, 
-    onRetry: () -> Unit, 
-    onArchived: (Boolean) -> Unit, 
-    onOpen: (String) -> Unit, 
-    onRequestArchive: (String) -> Unit, 
-    onCancelArchive: () -> Unit, 
-    onConfirmArchive: () -> Unit, 
+    state: ConversationsState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onArchived: (Boolean) -> Unit,
+    onOpen: (String) -> Unit,
+    onRequestArchive: (String) -> Unit,
+    onCancelArchive: () -> Unit,
+    onConfirmArchive: () -> Unit,
+    onToggleMute: (String) -> Unit,
     onDismissError: () -> Unit
 ) {
     if (state.confirmArchiveId != null) {
@@ -129,21 +130,34 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                                 )
                             }
                         }
+                        val muteActionText = stringResource(if (item.muted) Res.string.messages_unmute else Res.string.messages_mute)
                         val archiveActionText = stringResource(if (item.archived) Res.string.messages_unarchive else Res.string.messages_archive)
-                        TextButton(
-                            onClick = { onRequestArchive(item.id) },
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .semantics {
-                                    contentDescription = "$archiveActionText: ${item.title}"
-                                }
-                        ) { 
-                            Text(archiveActionText) 
-                        } 
-                    } 
-                } 
-            } 
-        } 
+                        Column(horizontalAlignment = Alignment.End) {
+                            TextButton(
+                                onClick = { onRequestArchive(item.id) },
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .semantics {
+                                        contentDescription = "$archiveActionText: ${item.title}"
+                                    }
+                            ) {
+                                Text(archiveActionText)
+                            }
+                            TextButton(
+                                onClick = { onToggleMute(item.id) },
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .semantics {
+                                        contentDescription = "$muteActionText: ${item.title}"
+                                    }
+                            ) {
+                                Text(muteActionText)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

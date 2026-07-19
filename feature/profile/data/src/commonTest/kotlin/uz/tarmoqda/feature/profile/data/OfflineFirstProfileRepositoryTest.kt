@@ -63,6 +63,20 @@ class OfflineFirstProfileRepositoryTest {
     }
 
     @Test
+    fun removeAvatarSendsBareFileNameAndRefreshesCache() = runTest {
+        val remote = RecordingRemote()
+        val repository = OfflineFirstProfileRepository(remote, MemoryResumeDao()) { 1_000L }
+
+        assertEquals(Result.Success(Unit), repository.removeAvatar("account-a", "assets/avatar/pic-1.png"))
+        assertEquals(listOf("pic-1.png"), remote.deletedAvatars)
+        assertEquals(1, remote.fetchCount) // successful mutation refreshes the cached profile
+
+        val invalid = repository.removeAvatar("account-a", "assets/avatar/")
+        assertIs<Result.Failure<ProfileMutationError>>(invalid)
+        assertEquals(listOf("pic-1.png"), remote.deletedAvatars) // nothing extra sent
+    }
+
+    @Test
     fun invalidOneBasedIndexNeverCallsServer() = runTest {
         val remote = RecordingRemote()
         val repository = OfflineFirstProfileRepository(remote, MemoryResumeDao()) { 1_000L }
@@ -77,6 +91,7 @@ class OfflineFirstProfileRepositoryTest {
 
 private class RecordingRemote : ProfileRemoteDataSource {
     var skills: SkillsSnapshot? = null
+    val deletedAvatars = mutableListOf<String>()
     var fetchCount = 0
     var deleteExperienceCount = 0
     override suspend fun fetchProfile(): Result<CandidateProfile?, DataError.Network> { fetchCount++; return Result.Success(CandidateProfile("r1")) }
@@ -89,9 +104,11 @@ private class RecordingRemote : ProfileRemoteDataSource {
     override suspend fun addEducation(education: Education) = Result.Success(Unit)
     override suspend fun deleteEducation(oneBasedIndex: Int) = Result.Success(Unit)
     override suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mimeType: String) = Result.Success("assets/avatar/x.png")
+    override suspend fun deleteAvatar(fileName: String): Result<Unit, DataError.Network> { deletedAvatars += fileName; return Result.Success(Unit) }
 }
 
 private class FakeRemote(private val result: Result<CandidateProfile?, DataError.Network>) : ProfileRemoteDataSource {
+    val deletedAvatars = mutableListOf<String>()
     override suspend fun fetchProfile() = result
     override suspend fun updateBasics(input: uz.tarmoqda.feature.profile.domain.ProfileBasicsInput) = Result.Success(Unit)
     override suspend fun updateContact(contact: uz.tarmoqda.feature.profile.domain.ProfileContact) = Result.Success(Unit)
@@ -102,6 +119,7 @@ private class FakeRemote(private val result: Result<CandidateProfile?, DataError
     override suspend fun addEducation(education: uz.tarmoqda.feature.profile.domain.Education) = Result.Success(Unit)
     override suspend fun deleteEducation(oneBasedIndex: Int) = Result.Success(Unit)
     override suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mimeType: String) = Result.Success("assets/avatar/x.png")
+    override suspend fun deleteAvatar(fileName: String): Result<Unit, DataError.Network> { deletedAvatars += fileName; return Result.Success(Unit) }
 }
 
 private class MemoryResumeDao : CachedResumeDao {

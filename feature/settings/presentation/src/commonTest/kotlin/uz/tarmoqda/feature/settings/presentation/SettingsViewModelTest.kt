@@ -23,6 +23,9 @@ import uz.tarmoqda.feature.settings.domain.AccountMutationError
 import uz.tarmoqda.feature.settings.domain.AccountProfile
 import uz.tarmoqda.feature.settings.domain.AccountRepository
 import uz.tarmoqda.feature.settings.domain.NotificationPreferences
+import uz.tarmoqda.feature.settings.domain.SupportError
+import uz.tarmoqda.feature.settings.domain.SupportField
+import uz.tarmoqda.feature.settings.domain.SupportRepository
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -31,7 +34,7 @@ class SettingsViewModelTest {
     @AfterTest fun tearDown() { Dispatchers.resetMain() }
 
     @Test fun destructiveActionRequiresConfirmation() = runTest(dispatcher) {
-        val viewModel = SettingsViewModel(FakePreferences(), FakeAccountRepository())
+        val viewModel = SettingsViewModel(FakePreferences(), FakeAccountRepository(), FakeSupportRepository())
         viewModel.onAction(SettingsAction.RequestLogout)
         assertTrue(viewModel.state.value.showLogoutConfirmation)
         viewModel.onAction(SettingsAction.DismissLogout)
@@ -39,14 +42,14 @@ class SettingsViewModelTest {
     }
 
     @Test fun loadsPersistedLanguageOnInit() = runTest(dispatcher) {
-        val viewModel = SettingsViewModel(FakePreferences(AppPreferencesSnapshot(languageCode = "ru")), FakeAccountRepository())
+        val viewModel = SettingsViewModel(FakePreferences(AppPreferencesSnapshot(languageCode = "ru")), FakeAccountRepository(), FakeSupportRepository())
         advanceUntilIdle()
         assertEquals("ru", viewModel.state.value.languageCode)
     }
 
     @Test fun selectingLanguagePersistsAndClosesPicker() = runTest(dispatcher) {
         val preferences = FakePreferences()
-        val viewModel = SettingsViewModel(preferences, FakeAccountRepository())
+        val viewModel = SettingsViewModel(preferences, FakeAccountRepository(), FakeSupportRepository())
         advanceUntilIdle()
         viewModel.onAction(SettingsAction.ShowLanguagePicker)
         assertTrue(viewModel.state.value.showLanguagePicker)
@@ -61,7 +64,7 @@ class SettingsViewModelTest {
 
     @Test fun selectingSystemDefaultClearsTheOverride() = runTest(dispatcher) {
         val preferences = FakePreferences(AppPreferencesSnapshot(languageCode = "en"))
-        val viewModel = SettingsViewModel(preferences, FakeAccountRepository())
+        val viewModel = SettingsViewModel(preferences, FakeAccountRepository(), FakeSupportRepository())
         advanceUntilIdle()
 
         viewModel.onAction(SettingsAction.SelectLanguage(null))
@@ -69,6 +72,52 @@ class SettingsViewModelTest {
 
         assertNull(viewModel.state.value.languageCode)
         assertNull(preferences.snapshot.languageCode)
+    }
+
+    @Test fun supportDialogPrefillsAccountEmailAndSubmitsTrimmedInquiry() = runTest(dispatcher) {
+        val support = FakeSupportRepository()
+        val viewModel = SettingsViewModel(
+            FakePreferences(),
+            FakeAccountRepository(AccountProfile(email = "me@tarmoqda.uz", notificationPreferences = NotificationPreferences())),
+            support,
+        )
+        advanceUntilIdle()
+
+        viewModel.onAction(SettingsAction.ShowSupportDialog)
+        assertEquals("me@tarmoqda.uz", viewModel.state.value.supportEmail)
+
+        viewModel.onAction(SettingsAction.SupportNameChanged("Ali"))
+        viewModel.onAction(SettingsAction.SupportTextChanged("Something broke"))
+        viewModel.onAction(SettingsAction.SubmitSupport)
+        advanceUntilIdle()
+
+        assertEquals(Triple("Ali", "me@tarmoqda.uz", "Something broke"), support.submitted)
+        assertTrue(viewModel.state.value.supportSent)
+    }
+
+    @Test fun supportValidationHighlightsFieldsAndTypingClearsThem() = runTest(dispatcher) {
+        val support = FakeSupportRepository(result = Result.Failure(SupportError.Validation(setOf(SupportField.NAME, SupportField.TEXT))))
+        val viewModel = SettingsViewModel(FakePreferences(), FakeAccountRepository(), support)
+        advanceUntilIdle()
+
+        viewModel.onAction(SettingsAction.ShowSupportDialog)
+        viewModel.onAction(SettingsAction.SubmitSupport)
+        advanceUntilIdle()
+        assertEquals(setOf(SupportField.NAME, SupportField.TEXT), viewModel.state.value.supportInvalidFields)
+        assertFalse(viewModel.state.value.supportSent)
+
+        viewModel.onAction(SettingsAction.SupportNameChanged("A"))
+        assertEquals(setOf(SupportField.TEXT), viewModel.state.value.supportInvalidFields)
+    }
+}
+
+private class FakeSupportRepository(
+    private val result: EmptyResult<SupportError> = Result.Success(Unit),
+) : SupportRepository {
+    var submitted: Triple<String, String, String>? = null
+    override suspend fun submitInquiry(name: String, email: String, text: String): EmptyResult<SupportError> {
+        if (result is Result.Success) submitted = Triple(name.trim(), email.trim(), text.trim())
+        return result
     }
 }
 

@@ -11,6 +11,7 @@ import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.EmptyResult
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.feature.profile.domain.CandidateProfile
+import uz.tarmoqda.feature.profile.domain.ProfileMutationError
 import uz.tarmoqda.feature.profile.domain.ProfileRepository
 import uz.tarmoqda.feature.profile.domain.ProfileSnapshot
 import kotlin.test.AfterTest
@@ -52,6 +53,38 @@ class ProfileOverviewViewModelTest {
 
         assertEquals(null, viewModel.state.value.refreshError)
     }
+
+    @Test
+    fun removeAvatarSendsStoredUrlAndSurfacesFailures() = runTest(dispatcher) {
+        val repository = FakeProfileRepository(
+            snapshot = ProfileSnapshot(CandidateProfile(id = "r1", avatarUrl = "assets/avatar/a.png")),
+            refreshResult = Result.Success(Unit),
+        )
+        val viewModel = ProfileOverviewViewModel("account-1", repository)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onAction(ProfileOverviewAction.RemoveAvatar)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("assets/avatar/a.png", repository.removedAvatarUrl)
+        assertFalse(viewModel.state.value.isUploadingAvatar)
+        assertEquals(null, viewModel.state.value.avatarError)
+
+        repository.removeResult = Result.Failure(ProfileMutationError.Data(DataError.Network.OFFLINE))
+        viewModel.onAction(ProfileOverviewAction.RemoveAvatar)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(ProfileEditorError.OFFLINE, viewModel.state.value.avatarError)
+    }
+
+    @Test
+    fun removeAvatarIsIgnoredWithoutAnAvatar() = runTest(dispatcher) {
+        val repository = FakeProfileRepository(ProfileSnapshot(CandidateProfile(id = "r1")), Result.Success(Unit))
+        val viewModel = ProfileOverviewViewModel("account-1", repository)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onAction(ProfileOverviewAction.RemoveAvatar)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(null, repository.removedAvatarUrl)
+    }
 }
 
 private class FakeProfileRepository(
@@ -60,6 +93,8 @@ private class FakeProfileRepository(
 ) : ProfileRepository {
     private val snapshots = MutableStateFlow(snapshot)
     var refreshedAccount: String? = null
+    var removedAvatarUrl: String? = null
+    var removeResult: EmptyResult<ProfileMutationError> = Result.Success(Unit)
     override fun observe(accountId: String): Flow<ProfileSnapshot> = snapshots
     override suspend fun refresh(accountId: String): EmptyResult<DataError> {
         refreshedAccount = accountId
@@ -75,4 +110,5 @@ private class FakeProfileRepository(
     override suspend fun addEducation(accountId: String, education: uz.tarmoqda.feature.profile.domain.Education) = Result.Success(Unit)
     override suspend fun deleteEducation(accountId: String, oneBasedIndex: Int) = Result.Success(Unit)
     override suspend fun uploadAvatar(accountId: String, bytes: ByteArray, fileName: String, mimeType: String) = Result.Success(Unit)
+    override suspend fun removeAvatar(accountId: String, avatarUrl: String): EmptyResult<ProfileMutationError> { removedAvatarUrl = avatarUrl; return removeResult }
 }

@@ -34,10 +34,11 @@ fun NotificationCenterScreen(
     onBack: () -> Unit, 
     onRetry: () -> Unit, 
     onLoadMore: () -> Unit, 
-    onUnreadOnly: (Boolean) -> Unit, 
-    onMarkAllRead: () -> Unit, 
-    onOpen: (AppNotification) -> Unit, 
-    onDelete: (String) -> Unit, 
+    onUnreadOnly: (Boolean) -> Unit,
+    onMarkAllRead: () -> Unit,
+    onClearRead: () -> Unit,
+    onOpen: (AppNotification) -> Unit,
+    onDelete: (String) -> Unit,
     onDismissMutationError: () -> Unit
 ) {
     Column(
@@ -51,12 +52,16 @@ fun NotificationCenterScreen(
             title = stringResource(Res.string.notifications_title),
             onBack = onBack,
             titleModifier = Modifier.semantics { heading() },
-            trailing = { 
+            trailing = {
                 if (state.unreadCount > 0) {
-                    TextButton(onClick = onMarkAllRead) { 
-                        Text(stringResource(Res.string.notifications_mark_all), style = MaterialTheme.typography.bodyMedium) 
-                    } 
-                } 
+                    TextButton(onClick = onMarkAllRead) {
+                        Text(stringResource(Res.string.notifications_mark_all), style = MaterialTheme.typography.bodyMedium)
+                    }
+                } else if (state.items.any(AppNotification::read)) {
+                    TextButton(onClick = onClearRead) {
+                        Text(stringResource(Res.string.notifications_clear_read), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             },
         )
         

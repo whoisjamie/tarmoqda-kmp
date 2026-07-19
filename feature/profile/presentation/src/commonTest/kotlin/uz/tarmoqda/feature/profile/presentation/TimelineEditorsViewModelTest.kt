@@ -85,4 +85,5 @@ private class TimelineFakeRepository(profile: CandidateProfile? = null) : Profil
     override suspend fun addEducation(accountId: String, education: Education): EmptyResult<ProfileMutationError> = addEducationResult
     override suspend fun deleteEducation(accountId: String, oneBasedIndex: Int) = Result.Success(Unit)
     override suspend fun uploadAvatar(accountId: String, bytes: ByteArray, fileName: String, mimeType: String) = Result.Success(Unit)
+    override suspend fun removeAvatar(accountId: String, avatarUrl: String) = Result.Success(Unit)
 }

@@ -26,6 +26,12 @@ interface ProfileRepository {
     suspend fun addEducation(accountId: String, education: Education): EmptyResult<ProfileMutationError>
     suspend fun deleteEducation(accountId: String, oneBasedIndex: Int): EmptyResult<ProfileMutationError>
     suspend fun uploadAvatar(accountId: String, bytes: ByteArray, fileName: String, mimeType: String): EmptyResult<ProfileMutationError>
+
+    /**
+     * Removes the candidate's current avatar. [avatarUrl] must be the stored avatar URL from the
+     * profile snapshot; the backend only deletes the image attached to the caller's own record.
+     */
+    suspend fun removeAvatar(accountId: String, avatarUrl: String): EmptyResult<ProfileMutationError>
 }
 
 data class ProfileBasicsInput(

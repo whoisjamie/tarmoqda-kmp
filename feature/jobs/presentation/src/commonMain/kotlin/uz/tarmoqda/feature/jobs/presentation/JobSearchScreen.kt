@@ -2,6 +2,8 @@ package uz.tarmoqda.feature.jobs.presentation
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -140,20 +142,59 @@ import uz.tarmoqda.feature.jobs.resources.*
         
         // Filters chips
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("fulltime" to Res.string.jobs_full_time, "remote" to Res.string.jobs_remote).forEach { (value, label) -> 
+            listOf("fulltime" to Res.string.jobs_full_time, "remote" to Res.string.jobs_remote).forEach { (value, label) ->
                 FilterChip(
-                    selected = state.filters.type == value || state.filters.workMode == value, 
-                    onClick = { 
+                    selected = state.filters.type == value || state.filters.workMode == value,
+                    onClick = {
                         val next = if (value == "remote") {
                             state.filters.copy(workMode = if (state.filters.workMode == value) null else value)
                         } else {
                             state.filters.copy(type = if (state.filters.type == value) null else value)
                         }
-                        onAction(JobSearchAction.FiltersChanged(next)) 
-                    }, 
+                        onAction(JobSearchAction.FiltersChanged(next))
+                    },
                     label = { Text(stringResource(label)) }
-                ) 
+                )
             }
+        }
+
+        // Experience level chips — backend enum: junior | mid | senior
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("junior" to Res.string.jobs_level_junior, "mid" to Res.string.jobs_level_mid, "senior" to Res.string.jobs_level_senior).forEach { (value, label) ->
+                FilterChip(
+                    selected = state.filters.experienceLevel == value,
+                    onClick = {
+                        onAction(JobSearchAction.FiltersChanged(state.filters.copy(experienceLevel = if (state.filters.experienceLevel == value) null else value)))
+                    },
+                    label = { Text(stringResource(label)) }
+                )
+            }
+        }
+
+        // Salary range — digits only, debounced like the text query
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TarmoqdaTextField(
+                value = state.filters.salaryMinimum?.toString().orEmpty(),
+                onValueChange = { raw ->
+                    val amount = raw.filter(Char::isDigit).take(9).toIntOrNull()
+                    onAction(JobSearchAction.FiltersChanged(state.filters.copy(salaryMinimum = amount), debounce = true))
+                },
+                label = stringResource(Res.string.jobs_salary_min),
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            TarmoqdaTextField(
+                value = state.filters.salaryMaximum?.toString().orEmpty(),
+                onValueChange = { raw ->
+                    val amount = raw.filter(Char::isDigit).take(9).toIntOrNull()
+                    onAction(JobSearchAction.FiltersChanged(state.filters.copy(salaryMaximum = amount), debounce = true))
+                },
+                label = stringResource(Res.string.jobs_salary_max),
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
         }
         
         // Jobs count indicator

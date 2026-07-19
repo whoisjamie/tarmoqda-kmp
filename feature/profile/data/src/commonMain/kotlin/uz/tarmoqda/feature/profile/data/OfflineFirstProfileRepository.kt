@@ -143,6 +143,14 @@ class OfflineFirstProfileRepository(
     override suspend fun uploadAvatar(accountId: String, bytes: ByteArray, fileName: String, mimeType: String) =
         mutate(accountId) { remote.uploadAvatar(bytes, fileName, mimeType).map { } }
 
+    override suspend fun removeAvatar(accountId: String, avatarUrl: String) =
+        mutate(accountId) {
+            // Stored form is "assets/avatar/<fileName>"; the delete endpoint takes the bare name.
+            val fileName = avatarUrl.substringAfterLast('/').takeIf(String::isNotBlank)
+                ?: return@mutate Result.Failure(DataError.Network.BAD_REQUEST)
+            remote.deleteAvatar(fileName)
+        }
+
     private suspend fun mutate(
         accountId: String,
         invalidFields: Set<ProfileField> = emptySet(),

@@ -109,6 +109,8 @@ import uz.tarmoqda.feature.jobs.presentation.CompanyViewModel
 import uz.tarmoqda.feature.jobs.presentation.CompanyScreen
 import uz.tarmoqda.feature.jobs.presentation.CompanySearchViewModel
 import uz.tarmoqda.feature.jobs.presentation.CompanySearchScreen
+import uz.tarmoqda.feature.jobs.presentation.ReportViewModel
+import uz.tarmoqda.feature.jobs.domain.ReportTarget
 import uz.tarmoqda.feature.applications.presentation.ApplicationsViewModel
 import uz.tarmoqda.feature.applications.presentation.ApplicationsScreen
 import uz.tarmoqda.feature.applications.presentation.ApplicationDetailViewModel
@@ -385,7 +387,8 @@ fun App() {
             composable<JobDetailRoute> { entry ->
                 val route = entry.toRoute<JobDetailRoute>()
                 val viewModel = koinViewModel<JobDetailViewModel>(key = "job-${route.jobId}", parameters = { parametersOf(route.jobId) })
-                JobDetailScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::load, { navController.popBackStack() }, { navController.navigate(CompanyRoute(it)) }) { navController.navigate(ApplyRoute(it.id)) }
+                val reportViewModel = koinViewModel<ReportViewModel>(key = "report-job-${route.jobId}", parameters = { parametersOf(ReportTarget.JOB, route.jobId) })
+                JobDetailScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::load, { navController.popBackStack() }, { navController.navigate(CompanyRoute(it)) }, { navController.navigate(ApplyRoute(it.id)) }, reportViewModel.state.collectAsStateWithLifecycle().value, reportViewModel::onAction)
             }
             composable<SavedJobsRoute> {
                 val id = accountId ?: return@composable
@@ -396,7 +399,8 @@ fun App() {
             composable<CompanyRoute> { entry ->
                 val route = entry.toRoute<CompanyRoute>()
                 val viewModel = koinViewModel<CompanyViewModel>(key = "company-${route.companyId}", parameters = { parametersOf(route.companyId) })
-                CompanyScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load) { navController.navigate(JobDetailRoute(it)) }
+                val reportViewModel = koinViewModel<ReportViewModel>(key = "report-company-${route.companyId}", parameters = { parametersOf(ReportTarget.COMPANY, route.companyId) })
+                CompanyScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load, { navController.navigate(JobDetailRoute(it)) }, reportViewModel.state.collectAsStateWithLifecycle().value, reportViewModel::onAction)
             }
             composable<CompanySearchRoute> {
                 val openCompany: (String) -> Unit = { navController.navigate(CompanyRoute(it)) }
@@ -447,6 +451,7 @@ fun App() {
                     viewModel::loadMore,
                     viewModel::setUnreadOnly,
                     viewModel::markAllRead,
+                    viewModel::clearRead,
                     { notification ->
                         if (!notification.read) viewModel.markRead(listOf(notification.id))
                         when (val destination = notification.destination) {
@@ -464,7 +469,7 @@ fun App() {
             composable<MessagesRoute> {
                 val id = accountId ?: return@composable
                 val viewModel = koinViewModel<ConversationsViewModel>(key = "messages-$id", parameters = { parametersOf(id) })
-                ConversationsScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::refresh, viewModel::showArchived, { navController.navigate(ConversationRoute(it)) }, viewModel::requestArchive, viewModel::cancelArchive, viewModel::confirmArchive, viewModel::clearMutationError)
+                ConversationsScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::refresh, viewModel::showArchived, { navController.navigate(ConversationRoute(it)) }, viewModel::requestArchive, viewModel::cancelArchive, viewModel::confirmArchive, viewModel::toggleMute, viewModel::clearMutationError)
             }
             composable<ConversationRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ConversationRoute>()
@@ -482,7 +487,6 @@ fun App() {
                     onAction = viewModel::onAction,
                     onOpenPrivacy = { externalActions.openWeb("https://tarmoqda.uz/privacy") },
                     onOpenTerms = { externalActions.openWeb("https://tarmoqda.uz/terms") },
-                    onContactSupport = { externalActions.email("support@tarmoqda.uz") },
                     onLogout = {
                         viewModel.onAction(SettingsAction.DismissLogout)
                         sessionViewModel.signOut()

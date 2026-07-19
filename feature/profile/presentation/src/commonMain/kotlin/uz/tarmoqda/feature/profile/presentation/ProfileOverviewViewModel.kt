@@ -45,6 +45,9 @@ sealed interface ProfileOverviewAction {
     /** Requests to upload a newly picked image as the candidate's avatar. */
     class UploadAvatar(val bytes: ByteArray, val fileName: String, val mimeType: String) : ProfileOverviewAction
 
+    /** Requests removal of the candidate's current avatar. */
+    data object RemoveAvatar : ProfileOverviewAction
+
     /** Dismisses the current avatar upload error. */
     data object DismissAvatarError : ProfileOverviewAction
 }
@@ -89,6 +92,7 @@ class ProfileOverviewViewModel(
                 mutableEvents.send(ProfileOverviewEvent.NavigateToSection(action.section))
             }
             is ProfileOverviewAction.UploadAvatar -> uploadAvatar(action.bytes, action.fileName, action.mimeType)
+            ProfileOverviewAction.RemoveAvatar -> removeAvatar()
             ProfileOverviewAction.DismissAvatarError -> mutableState.update { it.copy(avatarError = null) }
         }
     }
@@ -100,6 +104,28 @@ class ProfileOverviewViewModel(
             when (val result = repository.refresh(accountId)) {
                 is Result.Success -> Unit
                 is Result.Failure -> mutableState.update { it.copy(refreshError = result.error, isInitialLoading = false) }
+            }
+        }
+    }
+
+    private fun removeAvatar() {
+        if (mutableState.value.isUploadingAvatar) return
+        val avatarUrl = mutableState.value.snapshot?.profile?.avatarUrl?.takeIf(String::isNotBlank) ?: return
+        viewModelScope.launch {
+            // Reuses the upload busy flag so the avatar shows the same in-progress overlay.
+            mutableState.update { it.copy(isUploadingAvatar = true, avatarError = null) }
+            when (val result = repository.removeAvatar(accountId, avatarUrl)) {
+                is Result.Success -> mutableState.update { it.copy(isUploadingAvatar = false) }
+                is Result.Failure -> mutableState.update {
+                    val error = result.error
+                    it.copy(
+                        isUploadingAvatar = false,
+                        avatarError = when (error) {
+                            is ProfileMutationError.Validation -> null
+                            is ProfileMutationError.Data -> error.error.asProfileEditorError()
+                        },
+                    )
+                }
             }
         }
     }
