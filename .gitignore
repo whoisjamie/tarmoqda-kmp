@@ -73,3 +73,6 @@ node_modules/
 
 # Claude Code local session state
 .claude/
+
+# Antigravity CLI tool artifacts
+.antigravitycli/
