@@ -115,4 +115,12 @@ interface NotificationsRepository {
 
     /** Deletes a single notification by [id]. */
     suspend fun delete(accountId: String, id: String): Result<Unit, DataError.Network>
+
+    /**
+     * Deletes several notifications in one request via the backend's bulk endpoint,
+     * rather than issuing one call per notification.
+     *
+     * @param ids Non-empty list of notification IDs; all must pass safe-ID validation.
+     */
+    suspend fun deleteMany(accountId: String, ids: List<String>): Result<Unit, DataError.Network>
 }

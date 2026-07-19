@@ -42,6 +42,7 @@ interface ProfileRemoteDataSource {
     suspend fun addEducation(education: Education): Result<Unit, DataError.Network>
     suspend fun deleteEducation(oneBasedIndex: Int): Result<Unit, DataError.Network>
     suspend fun uploadAvatar(bytes: ByteArray, fileName: String, mimeType: String): Result<String, DataError.Network>
+    suspend fun deleteAvatar(fileName: String): Result<Unit, DataError.Network>
 }
 
 class KtorProfileRemoteDataSource(private val client: HttpClient) : ProfileRemoteDataSource {
@@ -99,6 +100,8 @@ class KtorProfileRemoteDataSource(private val client: HttpClient) : ProfileRemot
             else -> Result.Failure(DataError.Network.UNKNOWN)
         }
     }
+
+    override suspend fun deleteAvatar(fileName: String) = mutation { client.delete("upload/img/avatar/$fileName") }
 
     private suspend fun mutation(call: suspend () -> io.ktor.client.statement.HttpResponse): Result<Unit, DataError.Network> = safeRequest {
         val response = call()

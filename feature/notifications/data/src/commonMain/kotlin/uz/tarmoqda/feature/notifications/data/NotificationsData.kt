@@ -61,6 +61,14 @@ class KtorNotificationsRepository(private val client: HttpClient, private val js
         if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error())
     }
 
+    override suspend fun deleteMany(accountId: String, ids: List<String>): Result<Unit, DataError.Network> = request {
+        if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED)
+        val safe = ids.distinct()
+        if (safe.isEmpty() || !safe.all(String::isSafeId)) return@request Result.Failure(DataError.Network.BAD_REQUEST)
+        val response = client.delete("messaging/notifications/multiple") { contentType(ContentType.Application.Json); setBody(IdsBody(safe)) }
+        if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error())
+    }
+
     private suspend fun <T> request(block: suspend () -> Result<T, DataError.Network>) = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (_: HttpRequestTimeoutException) { Result.Failure(DataError.Network.TIMEOUT) } catch (_: IOException) { Result.Failure(DataError.Network.OFFLINE) } catch (_: kotlinx.serialization.SerializationException) { Result.Failure(DataError.Network.SERIALIZATION) } catch (_: Throwable) { Result.Failure(DataError.Network.UNKNOWN) }
 }
 
@@ -86,6 +94,12 @@ class OfflineNotificationsRepository(
             override val type = "NOTIFICATION_DELETE"
             override suspend fun execute(accountId: String, targetId: String): Result<Unit, DataError.Network> {
                 return remote.delete(accountId, targetId)
+            }
+        })
+        syncManager.registerDelegate(object : OfflineSyncDelegate {
+            override val type = "NOTIFICATION_DELETE_MANY"
+            override suspend fun execute(accountId: String, targetId: String): Result<Unit, DataError.Network> {
+                return remote.deleteMany(accountId, targetId.split(","))
             }
         })
     }
@@ -119,6 +133,22 @@ class OfflineNotificationsRepository(
             )
         )
         optimisticDelete(accountId, id)
+        syncManager.triggerSync()
+        return Result.Success(Unit)
+    }
+
+    override suspend fun deleteMany(accountId: String, ids: List<String>): Result<Unit, DataError.Network> {
+        val distinct = ids.distinct()
+        if (distinct.isEmpty()) return Result.Success(Unit)
+        pendingDao.insert(
+            PendingMutationEntity(
+                accountId = accountId,
+                type = "NOTIFICATION_DELETE_MANY",
+                targetId = distinct.joinToString(","),
+                createdAtEpochMillis = now()
+            )
+        )
+        distinct.forEach { optimisticDelete(accountId, it) }
         syncManager.triggerSync()
         return Result.Success(Unit)
     }

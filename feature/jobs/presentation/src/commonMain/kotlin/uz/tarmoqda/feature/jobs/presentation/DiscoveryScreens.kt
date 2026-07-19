@@ -78,7 +78,15 @@ import uz.tarmoqda.feature.jobs.resources.*
     }
 }
 
-@Composable fun CompanyScreen(state: CompanyState, onBack: () -> Unit, onRetry: () -> Unit, onJob: (String) -> Unit) {
+@Composable fun CompanyScreen(
+    state: CompanyState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onJob: (String) -> Unit,
+    report: ReportState? = null,
+    onReport: (ReportAction) -> Unit = {},
+) {
+    report?.let { ReportDialog(it, onReport) }
     Column(
         Modifier
             .fillMaxSize()
@@ -140,6 +148,16 @@ import uz.tarmoqda.feature.jobs.resources.*
                         item { Text(stringResource(Res.string.company_no_jobs), style = MaterialTheme.typography.bodyMedium) }
                     } else {
                         items(snapshot.jobs, key = Job::id) { JobCard(it, onJob) }
+                    }
+                    if (report != null) {
+                        item {
+                            TextButton(
+                                onClick = { onReport(ReportAction.Open) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(Res.string.report_action), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             } 

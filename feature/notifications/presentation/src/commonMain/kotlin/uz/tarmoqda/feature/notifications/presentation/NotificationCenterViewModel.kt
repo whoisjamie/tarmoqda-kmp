@@ -163,8 +163,27 @@ class NotificationCenterViewModel(
         } 
     }
 
-    fun clearMutationError() { 
-        mutableState.value = mutableState.value.copy(mutationError = null) 
+    /**
+     * Optimistically deletes every already-read notification with a single bulk request,
+     * rolling the list back on error. Read items are the safe bulk target: deleting them
+     * cannot discard anything the user hasn't seen yet.
+     */
+    fun clearRead() {
+        val current = mutableState.value
+        val read = current.items.filter(AppNotification::read)
+        if (read.isEmpty()) return
+        val ids = read.map(AppNotification::id)
+        mutableState.update { it.copy(items = it.items.filterNot(AppNotification::read), mutationError = null) }
+        viewModelScope.launch {
+            val result = repository.deleteMany(accountId, ids)
+            if (result is Result.Failure) {
+                mutableState.update { it.copy(items = current.items, mutationError = result.error) }
+            }
+        }
+    }
+
+    fun clearMutationError() {
+        mutableState.value = mutableState.value.copy(mutationError = null)
     }
 }
 

@@ -4,6 +4,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import uz.tarmoqda.feature.jobs.domain.JobsRepository
+import uz.tarmoqda.feature.jobs.domain.ReportTarget
 
 val jobsPresentationModule: Module = module {
     viewModel { (onOpenJob: (String) -> Unit) -> JobSearchViewModel(get<JobsRepository>(), onOpenJob) }
@@ -12,4 +13,5 @@ val jobsPresentationModule: Module = module {
     viewModel { (jobId: String) -> JobDetailViewModel(jobId, get<JobsRepository>()) }
     viewModel { (companyId: String) -> CompanyViewModel(companyId, get()) }
     viewModel { (onOpenCompany: (String) -> Unit) -> CompanySearchViewModel(get(), onOpenCompany) }
+    viewModel { (target: ReportTarget, targetId: String) -> ReportViewModel(target, targetId, get()) }
 }

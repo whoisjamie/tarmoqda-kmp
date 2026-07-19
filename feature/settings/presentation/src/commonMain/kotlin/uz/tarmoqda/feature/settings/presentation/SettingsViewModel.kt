@@ -14,6 +14,9 @@ import uz.tarmoqda.core.preferences.ThemeMode
 import uz.tarmoqda.feature.settings.domain.AccountMutationError
 import uz.tarmoqda.feature.settings.domain.AccountProfile
 import uz.tarmoqda.feature.settings.domain.AccountRepository
+import uz.tarmoqda.feature.settings.domain.SupportError
+import uz.tarmoqda.feature.settings.domain.SupportField
+import uz.tarmoqda.feature.settings.domain.SupportRepository
 
 /** Notification-delivery channels the candidate can toggle from the Settings screen. */
 enum class NotificationChannel { PUSH, EMAIL, SMS, MESSAGES, APPLICATION_UPDATES, INTERVIEWS }
@@ -41,6 +44,14 @@ data class SettingsState(
     val emailDraft: String = "",
     val emailInvalid: Boolean = false,
     val isSavingAccount: Boolean = false,
+    val showSupportDialog: Boolean = false,
+    val supportName: String = "",
+    val supportEmail: String = "",
+    val supportText: String = "",
+    val supportInvalidFields: Set<SupportField> = emptySet(),
+    val isSubmittingSupport: Boolean = false,
+    val supportSent: Boolean = false,
+    val supportError: DataError? = null,
 )
 
 /**
@@ -91,6 +102,24 @@ sealed interface SettingsAction {
 
     /** Toggles a notification-delivery [channel] on or off, saved immediately. */
     data class ToggleNotification(val channel: NotificationChannel, val enabled: Boolean) : SettingsAction
+
+    /** Opens the contact-support dialog, pre-filling the email from the account when available. */
+    data object ShowSupportDialog : SettingsAction
+
+    /** Dismisses the contact-support dialog and clears its draft. */
+    data object DismissSupportDialog : SettingsAction
+
+    /** Updates the support inquiry's name draft. */
+    data class SupportNameChanged(val value: String) : SettingsAction
+
+    /** Updates the support inquiry's reply email draft. */
+    data class SupportEmailChanged(val value: String) : SettingsAction
+
+    /** Updates the support inquiry's message draft. */
+    data class SupportTextChanged(val value: String) : SettingsAction
+
+    /** Submits the support inquiry. */
+    data object SubmitSupport : SettingsAction
 }
 
 /**
@@ -103,6 +132,7 @@ sealed interface SettingsAction {
 class SettingsViewModel(
     private val appPreferences: AppPreferences,
     private val accountRepository: AccountRepository,
+    private val supportRepository: SupportRepository,
     private val onThemeModeChanged: (ThemeMode) -> Unit = {},
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SettingsState())
@@ -135,6 +165,39 @@ class SettingsViewModel(
             is SettingsAction.EmailDraftChanged -> mutableState.update { it.copy(emailDraft = action.value, emailInvalid = false) }
             SettingsAction.SaveEmail -> saveEmail()
             is SettingsAction.ToggleNotification -> toggleNotification(action.channel, action.enabled)
+            SettingsAction.ShowSupportDialog -> mutableState.update {
+                it.copy(
+                    showSupportDialog = true,
+                    supportEmail = it.supportEmail.ifBlank { it.account?.email.orEmpty() },
+                    supportInvalidFields = emptySet(),
+                    supportSent = false,
+                    supportError = null,
+                )
+            }
+            SettingsAction.DismissSupportDialog -> mutableState.update {
+                it.copy(showSupportDialog = false, supportName = "", supportEmail = "", supportText = "", supportInvalidFields = emptySet(), supportSent = false, supportError = null, isSubmittingSupport = false)
+            }
+            is SettingsAction.SupportNameChanged -> if (action.value.length <= 100) mutableState.update { it.copy(supportName = action.value, supportInvalidFields = it.supportInvalidFields - SupportField.NAME) }
+            is SettingsAction.SupportEmailChanged -> mutableState.update { it.copy(supportEmail = action.value, supportInvalidFields = it.supportInvalidFields - SupportField.EMAIL) }
+            is SettingsAction.SupportTextChanged -> if (action.value.length <= 3_000) mutableState.update { it.copy(supportText = action.value, supportInvalidFields = it.supportInvalidFields - SupportField.TEXT) }
+            SettingsAction.SubmitSupport -> submitSupport()
+        }
+    }
+
+    private fun submitSupport() {
+        val current = mutableState.value
+        if (current.isSubmittingSupport || current.supportSent) return
+        viewModelScope.launch {
+            mutableState.update { it.copy(isSubmittingSupport = true, supportError = null, supportInvalidFields = emptySet()) }
+            when (val result = supportRepository.submitInquiry(current.supportName, current.supportEmail, current.supportText)) {
+                is Result.Success -> mutableState.update { it.copy(isSubmittingSupport = false, supportSent = true) }
+                is Result.Failure -> mutableState.update {
+                    when (val error = result.error) {
+                        is SupportError.Validation -> it.copy(isSubmittingSupport = false, supportInvalidFields = error.fields)
+                        is SupportError.Data -> it.copy(isSubmittingSupport = false, supportError = error.error)
+                    }
+                }
+            }
         }
     }
 

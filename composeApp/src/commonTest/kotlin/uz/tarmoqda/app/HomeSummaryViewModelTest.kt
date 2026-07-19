@@ -92,6 +92,7 @@ private class FakeMessaging(private val messages: Int, private val notifications
     override suspend fun send(accountId: String, conversationId: String, text: String): Result<Message, DataError.Network> = Result.Failure(DataError.Network.UNKNOWN)
     override suspend fun markRead(accountId: String, conversationId: String): Result<Unit, DataError.Network> = Result.Success(Unit)
     override suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network> = Result.Success(Unit)
+    override suspend fun toggleMute(accountId: String, conversationId: String): Result<Unit, DataError.Network> = Result.Success(Unit)
     override suspend fun unreadCounts(accountId: String): Result<UnreadCounts, DataError.Network> = Result.Success(UnreadCounts(messages, notifications))
 }
 

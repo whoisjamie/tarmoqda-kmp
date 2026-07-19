@@ -104,8 +104,30 @@ class ConversationsViewModel(
         } 
     }
 
-    fun clearMutationError() { 
-        mutableState.value = mutableState.value.copy(mutationError = null) 
+    /**
+     * Optimistically toggles mute for a conversation and rolls back on remote failure.
+     *
+     * Unlike archiving there is no confirmation dialog: muting is instantly reversible
+     * from the same button and has no destructive effect.
+     */
+    fun toggleMute(id: String) {
+        mutableState.update { it.copy(
+            items = it.items.map { c -> if (c.id == id) c.copy(muted = !c.muted) else c },
+            mutationError = null
+        ) }
+        viewModelScope.launch {
+            val result = repository.toggleMute(accountId, id)
+            if (result is Result.Failure) {
+                mutableState.update { it.copy(
+                    items = it.items.map { c -> if (c.id == id) c.copy(muted = !c.muted) else c },
+                    mutationError = result.error
+                ) }
+            }
+        }
+    }
+
+    fun clearMutationError() {
+        mutableState.value = mutableState.value.copy(mutationError = null)
     }
 }
 

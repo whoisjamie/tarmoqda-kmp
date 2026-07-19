@@ -28,8 +28,14 @@ class NotificationsContractTest {
     @Test fun `unknown successful envelope is malformed`() = runTest { assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository { respond("""{"data":{"value":[]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.list("u1", false, 1, 20)).error) }
     @Test fun `mutation methods and paths match contract`() = runTest {
         val requests = mutableListOf<HttpRequestData>(); val repository = repository { requests += it; respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
-        assertIs<Result.Success<Unit>>(repository.markRead("u1", listOf("n1"))); assertIs<Result.Success<Unit>>(repository.delete("u1", "n1"))
-        assertEquals(listOf(HttpMethod.Put, HttpMethod.Delete), requests.map { it.method }); assertEquals(listOf("/messaging/notifications/read", "/messaging/notifications/one"), requests.map { it.url.encodedPath })
+        assertIs<Result.Success<Unit>>(repository.markRead("u1", listOf("n1"))); assertIs<Result.Success<Unit>>(repository.delete("u1", "n1")); assertIs<Result.Success<Unit>>(repository.deleteMany("u1", listOf("n1", "n2", "n1")))
+        assertEquals(listOf(HttpMethod.Put, HttpMethod.Delete, HttpMethod.Delete), requests.map { it.method }); assertEquals(listOf("/messaging/notifications/read", "/messaging/notifications/one", "/messaging/notifications/multiple"), requests.map { it.url.encodedPath })
+    }
+    @Test fun `deleteMany rejects empty and unsafe id lists without a network call`() = runTest {
+        var called = false; val repository = repository { called = true; respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+        assertEquals(DataError.Network.BAD_REQUEST, assertIs<Result.Failure<DataError.Network>>(repository.deleteMany("u1", emptyList())).error)
+        assertEquals(DataError.Network.BAD_REQUEST, assertIs<Result.Failure<DataError.Network>>(repository.deleteMany("u1", listOf("ok", "not safe!"))).error)
+        assertFalse(called)
     }
     private fun repository(handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) = KtorNotificationsRepository(HttpClient(MockEngine(handler)) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } })
 }

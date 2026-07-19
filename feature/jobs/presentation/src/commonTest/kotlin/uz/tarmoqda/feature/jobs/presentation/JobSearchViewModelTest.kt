@@ -22,6 +22,21 @@ class JobSearchViewModelTest {
         assertEquals("Kotlin", repository.lastFilters?.query)
     }
 
+    @Test fun chipFiltersSearchImmediatelyWhileSalaryTypingIsDebounced() = runTest(dispatcher) {
+        val repository = FakeJobsRepository()
+        val viewModel = JobSearchViewModel(repository); dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onAction(JobSearchAction.FiltersChanged(JobFilters(experienceLevel = "senior")))
+        dispatcher.scheduler.runCurrent()
+        assertEquals("senior", repository.lastFilters?.experienceLevel) // no delay for chip taps
+
+        viewModel.onAction(JobSearchAction.FiltersChanged(JobFilters(experienceLevel = "senior", salaryMinimum = 5), debounce = true))
+        viewModel.onAction(JobSearchAction.FiltersChanged(JobFilters(experienceLevel = "senior", salaryMinimum = 500), debounce = true))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(null, repository.lastFilters?.salaryMinimum) // still inside the debounce window
+        dispatcher.scheduler.advanceTimeBy(351); dispatcher.scheduler.runCurrent()
+        assertEquals(500, repository.lastFilters?.salaryMinimum) // only the last typed value searched
+    }
+
     @Test fun paginationDeduplicatesStableIds() = runTest(dispatcher) {
         val repository = FakeJobsRepository()
         repository.pages[1] = listOf(Job("1", "One", null, null, null, null, null, null, null, null, null))

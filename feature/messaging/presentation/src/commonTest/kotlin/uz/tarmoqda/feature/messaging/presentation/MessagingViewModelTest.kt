@@ -14,13 +14,26 @@ class MessagingViewModelTest {
     @Test fun `archive failure restores exact conversation`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler)); try { val repository = FakeMessaging().apply { failArchive = true }; val viewModel = ConversationsViewModel("u1", repository); advanceUntilIdle(); viewModel.requestArchive("c1"); viewModel.confirmArchive(); advanceUntilIdle(); assertFalse(viewModel.state.value.items.single().archived); assertEquals(DataError.Network.OFFLINE, viewModel.state.value.mutationError) } finally { Dispatchers.resetMain() }
     }
+    @Test fun `mute toggles optimistically and rolls back on failure`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler)); try {
+            val repository = FakeMessaging()
+            val viewModel = ConversationsViewModel("u1", repository); advanceUntilIdle()
+            viewModel.toggleMute("c1"); advanceUntilIdle()
+            assertTrue(viewModel.state.value.items.single().muted)
+            repository.failMute = true
+            viewModel.toggleMute("c1"); advanceUntilIdle()
+            assertTrue(viewModel.state.value.items.single().muted) // rolled back to previous muted state
+            assertEquals(DataError.Network.OFFLINE, viewModel.state.value.mutationError)
+        } finally { Dispatchers.resetMain() }
+    }
 }
 private class FakeMessaging : MessagingRepository {
-    var failSend = true; var failArchive = false
+    var failSend = true; var failArchive = false; var failMute = false
     private val conversation = Conversation("c1", null, "Employer", Message("m0", "Previous", "employer", 1L), 1, false, false, emptyList())
     override suspend fun conversations(accountId: String) = Result.Success(ConversationSnapshot(listOf(conversation)))
     override suspend fun send(accountId: String, conversationId: String, text: String): Result<Message, DataError.Network> = if (failSend) Result.Failure(DataError.Network.OFFLINE) else Result.Success(Message("server-1", text.trim(), accountId, 2L))
     override suspend fun markRead(accountId: String, conversationId: String) = Result.Success(Unit)
     override suspend fun toggleArchive(accountId: String, conversationId: String) = if (failArchive) Result.Failure(DataError.Network.OFFLINE) else Result.Success(Unit)
+    override suspend fun toggleMute(accountId: String, conversationId: String) = if (failMute) Result.Failure(DataError.Network.OFFLINE) else Result.Success(Unit)
     override suspend fun unreadCounts(accountId: String) = Result.Success(UnreadCounts(0, 0))
 }

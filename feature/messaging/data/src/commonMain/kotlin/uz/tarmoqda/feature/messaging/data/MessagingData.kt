@@ -50,6 +50,7 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
     }
     override suspend fun markRead(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/read/$conversationId")
     override suspend fun toggleArchive(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/archive/$conversationId")
+    override suspend fun toggleMute(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/mute/$conversationId")
 
     // The backend's combined polling endpoint (GET /messaging) already filters to conversations
     // with a nonzero unread count for this user and to unread notifications, so this reuses the
@@ -88,34 +89,51 @@ class OfflineMessagingRepository(
                 return remote.toggleArchive(accountId, targetId)
             }
         })
+        syncManager.registerDelegate(object : OfflineSyncDelegate {
+            override val type = "CONVERSATION_TOGGLE_MUTE"
+            override suspend fun execute(accountId: String, targetId: String): Result<Unit, DataError.Network> {
+                return remote.toggleMute(accountId, targetId)
+            }
+        })
     }
 
     override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = when (val result = remote.conversations(accountId)) { is Result.Success -> { dao.upsert(CachedConversationsEntity(accountId, json.encodeToString(result.data.items.map(Conversation::cached)), now())); result }; is Result.Failure -> if (result.error.allowsCache()) dao.get(accountId)?.let { row -> runCatching { json.decodeFromString<List<CachedConversation>>(row.payload).map(CachedConversation::domain) }.getOrNull()?.let { Result.Success(ConversationSnapshot(it, true, row.updatedAtEpochMillis, now() - row.updatedAtEpochMillis > freshForMillis)) } } ?: result else result }
     override suspend fun send(accountId: String, conversationId: String, text: String) = remote.send(accountId, conversationId, text).also { if (it is Result.Success) dao.clear(accountId) }
     override suspend fun markRead(accountId: String, conversationId: String) = remote.markRead(accountId, conversationId).also { if (it is Result.Success) dao.clear(accountId) }
 
-    override suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network> {
+    override suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network> =
+        queueToggle(accountId, conversationId, "CONVERSATION_TOGGLE_ARCHIVE") { it.copy(archived = !it.archived) }
+
+    override suspend fun toggleMute(accountId: String, conversationId: String): Result<Unit, DataError.Network> =
+        queueToggle(accountId, conversationId, "CONVERSATION_TOGGLE_MUTE") { it.copy(muted = !it.muted) }
+
+    private suspend fun queueToggle(
+        accountId: String,
+        conversationId: String,
+        type: String,
+        transform: (CachedConversation) -> CachedConversation,
+    ): Result<Unit, DataError.Network> {
         pendingDao.insert(
             PendingMutationEntity(
                 accountId = accountId,
-                type = "CONVERSATION_TOGGLE_ARCHIVE",
+                type = type,
                 targetId = conversationId,
                 createdAtEpochMillis = now()
             )
         )
-        optimisticToggleArchive(accountId, conversationId)
+        optimisticUpdate(accountId, conversationId, transform)
         syncManager.triggerSync()
         return Result.Success(Unit)
     }
 
-    private suspend fun optimisticToggleArchive(accountId: String, conversationId: String) {
+    private suspend fun optimisticUpdate(accountId: String, conversationId: String, transform: (CachedConversation) -> CachedConversation) {
         val row = dao.get(accountId) ?: return
         val list = runCatching { json.decodeFromString<List<CachedConversation>>(row.payload) }.getOrNull() ?: return
         var modified = false
         val updated = list.map { conv ->
             if (conv.id == conversationId) {
                 modified = true
-                conv.copy(archived = !conv.archived)
+                transform(conv)
             } else {
                 conv
             }

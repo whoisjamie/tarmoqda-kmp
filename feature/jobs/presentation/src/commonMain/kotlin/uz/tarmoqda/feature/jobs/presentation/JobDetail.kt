@@ -33,12 +33,15 @@ class JobDetailViewModel(private val id: String, private val repository: JobsRep
 }
 
 @Composable fun JobDetailScreen(
-    state: JobDetailState, 
-    onRetry: () -> Unit, 
-    onBack: () -> Unit, 
-    onCompany: (String) -> Unit = {}, 
-    onApply: (Job) -> Unit = {}
+    state: JobDetailState,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    onCompany: (String) -> Unit = {},
+    onApply: (Job) -> Unit = {},
+    report: ReportState? = null,
+    onReport: (ReportAction) -> Unit = {}
 ) {
+    report?.let { ReportDialog(it, onReport) }
     Column(
         Modifier
             .fillMaxSize()
@@ -110,10 +113,19 @@ class JobDetailViewModel(private val id: String, private val repository: JobsRep
                     Spacer(Modifier.height(16.dp))
                     
                     TarmoqdaButton(
-                        text = stringResource(Res.string.job_apply), 
-                        onClick = { onApply(job) }, 
+                        text = stringResource(Res.string.job_apply),
+                        onClick = { onApply(job) },
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (report != null) {
+                        TextButton(
+                            onClick = { onReport(ReportAction.Open) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(Res.string.report_action), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }
