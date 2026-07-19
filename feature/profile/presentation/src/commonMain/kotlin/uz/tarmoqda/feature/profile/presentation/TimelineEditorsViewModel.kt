@@ -1,5 +1,6 @@
 package uz.tarmoqda.feature.profile.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.channels.Channel
@@ -37,12 +38,25 @@ sealed interface ExperienceEditorAction {
     data object KeepEditing : ExperienceEditorAction
 }
 
-class ExperienceEditorViewModel(private val accountId: String, private val repository: ProfileRepository) : ViewModel() {
+class ExperienceEditorViewModel(
+    private val accountId: String,
+    private val repository: ProfileRepository,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(ExperienceEditorState())
     val state = mutableState.asStateFlow()
     private val mutableEvents = Channel<ProfileEditorEvent>()
     val events = mutableEvents.receiveAsFlow()
-    init { viewModelScope.launch { repository.observe(accountId).collect { snapshot -> mutableState.update { it.copy(items = snapshot.profile?.experience.orEmpty(), isLoading = false) } } } }
+    private val drafts = DraftStore(savedStateHandle, "experience")
+    init {
+        if (drafts.exists) mutableState.update { it.copy(
+            title = drafts.read("title"), company = drafts.read("company"), location = drafts.read("location"),
+            description = drafts.read("description"), current = drafts.read("current") == "1",
+            startEpochMillis = drafts.read("start").toLongOrNull(), endEpochMillis = drafts.read("end").toLongOrNull(),
+            hasUserEdits = true,
+        ) }
+        viewModelScope.launch { repository.observe(accountId).collect { snapshot -> mutableState.update { it.copy(items = snapshot.profile?.experience.orEmpty(), isLoading = false) } } }
+    }
 
     fun onAction(action: ExperienceEditorAction) = when (action) {
         is ExperienceEditorAction.TitleChanged -> edit(ProfileField.EXPERIENCE_TITLE) { copy(title = action.value) }
@@ -57,11 +71,18 @@ class ExperienceEditorViewModel(private val accountId: String, private val repos
         ExperienceEditorAction.ConfirmDelete -> delete()
         ExperienceEditorAction.CancelDelete -> mutableState.update { it.copy(pendingDeleteIndex = null) }
         ExperienceEditorAction.Back -> requestBack()
-        ExperienceEditorAction.DiscardChanges -> viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) }
+        ExperienceEditorAction.DiscardChanges -> { drafts.clear(); viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) } }
         ExperienceEditorAction.KeepEditing -> mutableState.update { it.copy(showDiscardDialog = false) }
     }
 
-    private fun edit(field: ProfileField? = null, transform: ExperienceEditorState.() -> ExperienceEditorState) = mutableState.update { state -> state.transform().copy(hasUserEdits = true, error = null, invalidFields = field?.let { state.invalidFields - it } ?: state.invalidFields) }
+    private fun edit(field: ProfileField? = null, transform: ExperienceEditorState.() -> ExperienceEditorState) {
+        mutableState.update { state -> state.transform().copy(hasUserEdits = true, error = null, invalidFields = field?.let { state.invalidFields - it } ?: state.invalidFields) }
+        mutableState.value.let { drafts.write(
+            "title" to it.title, "company" to it.company, "location" to it.location, "description" to it.description,
+            "current" to if (it.current) "1" else "0",
+            "start" to (it.startEpochMillis?.toString() ?: ""), "end" to (it.endEpochMillis?.toString() ?: ""),
+        ) }
+    }
     private fun requestBack() { if (mutableState.value.hasUserEdits) mutableState.update { it.copy(showDiscardDialog = true) } else viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) } }
     private fun add() {
         if (mutableState.value.isMutating) return
@@ -81,7 +102,7 @@ class ExperienceEditorViewModel(private val accountId: String, private val repos
         viewModelScope.launch { mutableState.update { it.copy(isMutating = true, error = null) }; finish(repository.deleteExperience(accountId, index)) }
     }
     private suspend fun finish(result: uz.tarmoqda.core.common.EmptyResult<ProfileMutationError>) = when (result) {
-        is Result.Success -> { mutableState.update { it.copy(isMutating = false, hasUserEdits = false, pendingDeleteIndex = null) }; mutableEvents.send(ProfileEditorEvent.Saved) }
+        is Result.Success -> { drafts.clear(); mutableState.update { it.copy(isMutating = false, hasUserEdits = false, pendingDeleteIndex = null) }; mutableEvents.send(ProfileEditorEvent.Saved) }
         is Result.Failure -> mutableState.update { it.copy(isMutating = false, pendingDeleteIndex = null, error = result.error.editorError()) }
     }
 }
@@ -112,12 +133,25 @@ sealed interface EducationEditorAction {
     data object KeepEditing : EducationEditorAction
 }
 
-class EducationEditorViewModel(private val accountId: String, private val repository: ProfileRepository) : ViewModel() {
+class EducationEditorViewModel(
+    private val accountId: String,
+    private val repository: ProfileRepository,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(EducationEditorState())
     val state = mutableState.asStateFlow()
     private val mutableEvents = Channel<ProfileEditorEvent>()
     val events = mutableEvents.receiveAsFlow()
-    init { viewModelScope.launch { repository.observe(accountId).collect { snapshot -> mutableState.update { it.copy(items = snapshot.profile?.education.orEmpty(), isLoading = false) } } } }
+    private val drafts = DraftStore(savedStateHandle, "education")
+    init {
+        if (drafts.exists) mutableState.update { it.copy(
+            school = drafts.read("school"), degree = drafts.read("degree"), fieldOfStudy = drafts.read("fieldOfStudy"),
+            grade = drafts.read("grade"), description = drafts.read("description"),
+            startEpochMillis = drafts.read("start").toLongOrNull(), endEpochMillis = drafts.read("end").toLongOrNull(),
+            hasUserEdits = true,
+        ) }
+        viewModelScope.launch { repository.observe(accountId).collect { snapshot -> mutableState.update { it.copy(items = snapshot.profile?.education.orEmpty(), isLoading = false) } } }
+    }
 
     fun onAction(action: EducationEditorAction) = when (action) {
         is EducationEditorAction.SchoolChanged -> edit(ProfileField.SCHOOL) { copy(school = action.value) }
@@ -132,10 +166,17 @@ class EducationEditorViewModel(private val accountId: String, private val reposi
         EducationEditorAction.ConfirmDelete -> delete()
         EducationEditorAction.CancelDelete -> mutableState.update { it.copy(pendingDeleteIndex = null) }
         EducationEditorAction.Back -> requestBack()
-        EducationEditorAction.DiscardChanges -> viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) }
+        EducationEditorAction.DiscardChanges -> { drafts.clear(); viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) } }
         EducationEditorAction.KeepEditing -> mutableState.update { it.copy(showDiscardDialog = false) }
     }
-    private fun edit(field: ProfileField? = null, transform: EducationEditorState.() -> EducationEditorState) = mutableState.update { state -> state.transform().copy(hasUserEdits = true, error = null, invalidFields = field?.let { state.invalidFields - it } ?: state.invalidFields) }
+    private fun edit(field: ProfileField? = null, transform: EducationEditorState.() -> EducationEditorState) {
+        mutableState.update { state -> state.transform().copy(hasUserEdits = true, error = null, invalidFields = field?.let { state.invalidFields - it } ?: state.invalidFields) }
+        mutableState.value.let { drafts.write(
+            "school" to it.school, "degree" to it.degree, "fieldOfStudy" to it.fieldOfStudy,
+            "grade" to it.grade, "description" to it.description,
+            "start" to (it.startEpochMillis?.toString() ?: ""), "end" to (it.endEpochMillis?.toString() ?: ""),
+        ) }
+    }
     private fun requestBack() { if (mutableState.value.hasUserEdits) mutableState.update { it.copy(showDiscardDialog = true) } else viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) } }
     private fun add() {
         if (mutableState.value.isMutating) return
@@ -147,7 +188,7 @@ class EducationEditorViewModel(private val accountId: String, private val reposi
     }
     private fun delete() { val index = mutableState.value.pendingDeleteIndex ?: return; if (mutableState.value.isMutating) return; viewModelScope.launch { mutableState.update { it.copy(isMutating = true, error = null) }; finish(repository.deleteEducation(accountId, index)) } }
     private suspend fun finish(result: uz.tarmoqda.core.common.EmptyResult<ProfileMutationError>) = when (result) {
-        is Result.Success -> { mutableState.update { it.copy(isMutating = false, hasUserEdits = false, pendingDeleteIndex = null) }; mutableEvents.send(ProfileEditorEvent.Saved) }
+        is Result.Success -> { drafts.clear(); mutableState.update { it.copy(isMutating = false, hasUserEdits = false, pendingDeleteIndex = null) }; mutableEvents.send(ProfileEditorEvent.Saved) }
         is Result.Failure -> mutableState.update { it.copy(isMutating = false, pendingDeleteIndex = null, error = result.error.editorError()) }
     }
 }

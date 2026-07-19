@@ -1,5 +1,6 @@
 package uz.tarmoqda.feature.profile.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.channels.Channel
@@ -29,12 +30,26 @@ sealed interface JobPreferenceEditorAction {
     data object KeepEditing : JobPreferenceEditorAction
 }
 
-class JobPreferenceEditorViewModel(private val accountId: String, private val repository: ProfileRepository) : ViewModel() {
+class JobPreferenceEditorViewModel(
+    private val accountId: String,
+    private val repository: ProfileRepository,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(JobPreferenceEditorState())
     val state = mutableState.asStateFlow()
     private val mutableEvents = Channel<ProfileEditorEvent>()
     val events = mutableEvents.receiveAsFlow()
-    init { viewModelScope.launch { repository.observe(accountId).collect { snapshot ->
+    private val drafts = DraftStore(savedStateHandle, "jobpref")
+    init {
+        if (drafts.exists) mutableState.update { it.copy(
+            jobType = drafts.read("jobType").toIntOrNull(),
+            minimumSalary = drafts.read("min"), maximumSalary = drafts.read("max"),
+            remote = drafts.read("remote") == "1",
+            preservedFieldIds = drafts.read("fieldIds").split(",").mapNotNull(String::toIntOrNull),
+            preservedRegionIds = drafts.read("regionIds").split(",").mapNotNull(String::toIntOrNull),
+            hasUserEdits = true,
+        ) }
+        viewModelScope.launch { repository.observe(accountId).collect { snapshot ->
         val preference = snapshot.profile?.jobPreference
         mutableState.update { current -> if (current.hasUserEdits) current.copy(isLoading = false) else current.copy(
             jobType = preference?.jobType, minimumSalary = preference?.minimumSalary?.toString().orEmpty(), maximumSalary = preference?.maximumSalary?.toString().orEmpty(),
@@ -49,10 +64,17 @@ class JobPreferenceEditorViewModel(private val accountId: String, private val re
         is JobPreferenceEditorAction.RemoteChanged -> edit { copy(remote = action.value) }
         JobPreferenceEditorAction.Save -> save()
         JobPreferenceEditorAction.Back -> if (mutableState.value.hasUserEdits) mutableState.update { it.copy(showDiscardDialog = true) } else viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) }
-        JobPreferenceEditorAction.DiscardChanges -> viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) }
+        JobPreferenceEditorAction.DiscardChanges -> { drafts.clear(); viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) } }
         JobPreferenceEditorAction.KeepEditing -> mutableState.update { it.copy(showDiscardDialog = false) }
     }
-    private fun edit(transform: JobPreferenceEditorState.() -> JobPreferenceEditorState) = mutableState.update { it.transform().copy(hasUserEdits = true, salaryRangeInvalid = false, error = null) }
+    private fun edit(transform: JobPreferenceEditorState.() -> JobPreferenceEditorState) {
+        mutableState.update { it.transform().copy(hasUserEdits = true, salaryRangeInvalid = false, error = null) }
+        mutableState.value.let { drafts.write(
+            "jobType" to (it.jobType?.toString() ?: ""), "min" to it.minimumSalary, "max" to it.maximumSalary,
+            "remote" to if (it.remote) "1" else "0",
+            "fieldIds" to it.preservedFieldIds.joinToString(","), "regionIds" to it.preservedRegionIds.joinToString(","),
+        ) }
+    }
     private fun save() {
         if (mutableState.value.isSaving) return
         val state = mutableState.value
@@ -63,7 +85,7 @@ class JobPreferenceEditorViewModel(private val accountId: String, private val re
             mutableState.update { it.copy(isSaving = true, error = null) }
             val preference = JobPreference(state.jobType, state.preservedFieldIds, state.preservedRegionIds, minimum, maximum, state.remote)
             when (val result = repository.updateJobPreference(accountId, preference)) {
-                is Result.Success -> { mutableState.update { it.copy(isSaving = false, hasUserEdits = false) }; mutableEvents.send(ProfileEditorEvent.Saved) }
+                is Result.Success -> { drafts.clear(); mutableState.update { it.copy(isSaving = false, hasUserEdits = false) }; mutableEvents.send(ProfileEditorEvent.Saved) }
                 is Result.Failure -> mutableState.update { current -> when (val error = result.error) {
                     is ProfileMutationError.Validation -> current.copy(isSaving = false, salaryRangeInvalid = ProfileField.SALARY_RANGE in error.fields)
                     is ProfileMutationError.Data -> current.copy(isSaving = false, error = error.error.asProfileEditorError())

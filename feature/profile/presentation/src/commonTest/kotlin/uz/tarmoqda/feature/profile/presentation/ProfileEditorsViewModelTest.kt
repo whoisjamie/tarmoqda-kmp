@@ -1,5 +1,6 @@
 package uz.tarmoqda.feature.profile.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,7 @@ class ProfileEditorsViewModelTest {
     @Test
     fun basicsLoadsCacheButDoesNotOverwriteUserInput() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1", firstName = "Ali", headline = "Engineer"))
-        val viewModel = BasicsEditorViewModel("account-1", repository)
+        val viewModel = BasicsEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(BasicsEditorAction.FirstNameChanged("Alisher"))
         repository.snapshots.value = ProfileSnapshot(CandidateProfile("resume-1", firstName = "Server", headline = "Engineer"))
@@ -39,9 +40,38 @@ class ProfileEditorsViewModelTest {
     }
 
     @Test
+    fun basicsDraftSurvivesProcessDeathAndWinsOverSnapshot() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val repository = EditorFakeRepository(CandidateProfile("resume-1", firstName = "Ali", headline = "Engineer"))
+        val first = BasicsEditorViewModel("account-1", repository, handle)
+        dispatcher.scheduler.advanceUntilIdle()
+        first.onAction(BasicsEditorAction.FirstNameChanged("Alisher"))
+        first.onAction(BasicsEditorAction.SummaryChanged("Draft summary"))
+
+        // Simulate process death: a fresh ViewModel over the same SavedStateHandle.
+        val restored = BasicsEditorViewModel("account-1", repository, handle)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Alisher", restored.state.value.firstName)
+        assertEquals("Draft summary", restored.state.value.summary)
+        assertEquals("resume-1", restored.state.value.resumeId) // needed for save validation
+        assertTrue(restored.state.value.hasUserEdits) // snapshot must not clobber the draft
+
+        restored.onAction(BasicsEditorAction.HeadlineChanged("Engineer"))
+        restored.onAction(BasicsEditorAction.Save)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        // A successful save consumes the draft: the next ViewModel starts clean.
+        val afterSave = BasicsEditorViewModel("account-1", repository, handle)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertFalse(afterSave.state.value.hasUserEdits)
+        assertEquals("Ali", afterSave.state.value.firstName) // snapshot values again
+    }
+
+    @Test
     fun basicsValidationPreservesValuesAndSkipsRequest() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1", firstName = "", headline = ""))
-        val viewModel = BasicsEditorViewModel("account-1", repository)
+        val viewModel = BasicsEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(BasicsEditorAction.LastNameChanged("Karimov"))
         viewModel.onAction(BasicsEditorAction.Save)
@@ -57,7 +87,7 @@ class ProfileEditorsViewModelTest {
     fun offlineSavePreservesContactAndMapsSafeError() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1"))
         repository.contactResult = Result.Failure(ProfileMutationError.Data(DataError.Network.OFFLINE))
-        val viewModel = ContactEditorViewModel("account-1", repository)
+        val viewModel = ContactEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(ContactEditorAction.TelegramChanged("@candidate"))
         viewModel.onAction(ContactEditorAction.Save)
@@ -72,7 +102,7 @@ class ProfileEditorsViewModelTest {
     @Test
     fun editedBasicsRequiresConfirmationBeforeBack() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1", firstName = "Ali", headline = "Engineer"))
-        val viewModel = BasicsEditorViewModel("account-1", repository)
+        val viewModel = BasicsEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(BasicsEditorAction.FirstNameChanged("Alisher"))
         viewModel.onAction(BasicsEditorAction.Back)
@@ -84,7 +114,7 @@ class ProfileEditorsViewModelTest {
     @Test
     fun skillsSaveAlwaysPreservesAllThreeCollections() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1", skills = listOf("Kotlin"), languages = listOf("Uzbek"), interests = listOf("AI")))
-        val viewModel = SkillsEditorViewModel("account-1", repository)
+        val viewModel = SkillsEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(SkillsEditorAction.InputChanged(" Compose "))
         viewModel.onAction(SkillsEditorAction.Add)
@@ -99,7 +129,7 @@ class ProfileEditorsViewModelTest {
     @Test
     fun skillsDeduplicateIgnoringCase() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1", skills = listOf("Kotlin")))
-        val viewModel = SkillsEditorViewModel("account-1", repository)
+        val viewModel = SkillsEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(SkillsEditorAction.InputChanged("kotlin"))
         viewModel.onAction(SkillsEditorAction.Add)
@@ -110,7 +140,7 @@ class ProfileEditorsViewModelTest {
     @Test
     fun saveCommitsPendingTextWithoutDroppingOtherGroups() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1", languages = listOf("Uzbek"), interests = listOf("AI")))
-        val viewModel = SkillsEditorViewModel("account-1", repository)
+        val viewModel = SkillsEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(SkillsEditorAction.InputChanged("Kotlin"))
         viewModel.onAction(SkillsEditorAction.Save)
@@ -122,7 +152,7 @@ class ProfileEditorsViewModelTest {
     @Test
     fun jobPreferencePreservesUnexposedFieldAndRegionIds() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1", jobPreference = JobPreference(1, listOf(7, 8), listOf(3), 1_000_000, 3_000_000, false)))
-        val viewModel = JobPreferenceEditorViewModel("account-1", repository)
+        val viewModel = JobPreferenceEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(JobPreferenceEditorAction.RemoteChanged(true))
         viewModel.onAction(JobPreferenceEditorAction.Save)
@@ -135,7 +165,7 @@ class ProfileEditorsViewModelTest {
     @Test
     fun invertedSalaryRangeIsRejectedBeforeNetwork() = runTest(dispatcher) {
         val repository = EditorFakeRepository(CandidateProfile("resume-1"))
-        val viewModel = JobPreferenceEditorViewModel("account-1", repository)
+        val viewModel = JobPreferenceEditorViewModel("account-1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(JobPreferenceEditorAction.MinimumSalaryChanged("500"))
         viewModel.onAction(JobPreferenceEditorAction.MaximumSalaryChanged("100"))

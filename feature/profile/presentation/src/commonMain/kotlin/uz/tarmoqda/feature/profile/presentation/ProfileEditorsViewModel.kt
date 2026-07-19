@@ -1,5 +1,6 @@
 package uz.tarmoqda.feature.profile.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.channels.Channel
@@ -39,13 +40,28 @@ sealed interface BasicsEditorAction {
     data object KeepEditing : BasicsEditorAction
 }
 
-class BasicsEditorViewModel(private val accountId: String, private val repository: ProfileRepository) : ViewModel() {
+class BasicsEditorViewModel(
+    private val accountId: String,
+    private val repository: ProfileRepository,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(BasicsEditorState())
     val state = mutableState.asStateFlow()
     private val mutableEvents = Channel<ProfileEditorEvent>()
     val events = mutableEvents.receiveAsFlow()
+    private val drafts = DraftStore(savedStateHandle, "basics")
 
     init {
+        // Restore before observing: hasUserEdits keeps the profile snapshot from
+        // overwriting a draft that survived process death.
+        if (drafts.exists) mutableState.update {
+            it.copy(
+                resumeId = drafts.read("resumeId"), firstName = drafts.read("firstName"),
+                lastName = drafts.read("lastName"), headline = drafts.read("headline"),
+                summary = drafts.read("summary"), address = drafts.read("address"),
+                hasUserEdits = true,
+            )
+        }
         viewModelScope.launch {
             repository.observe(accountId).collect { snapshot ->
                 val profile = snapshot.profile
@@ -70,7 +86,7 @@ class BasicsEditorViewModel(private val accountId: String, private val repositor
             is BasicsEditorAction.AddressChanged -> change { copy(address = action.value) }
             BasicsEditorAction.Save -> save()
             BasicsEditorAction.Back -> requestBack()
-            BasicsEditorAction.DiscardChanges -> viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) }
+            BasicsEditorAction.DiscardChanges -> { drafts.clear(); viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) } }
             BasicsEditorAction.KeepEditing -> mutableState.update { it.copy(showDiscardDialog = false) }
         }
     }
@@ -83,6 +99,12 @@ class BasicsEditorViewModel(private val accountId: String, private val repositor
     private fun change(field: ProfileField? = null, transform: BasicsEditorState.() -> BasicsEditorState) {
         mutableState.update { state ->
             state.transform().copy(hasUserEdits = true, error = null, invalidFields = field?.let { state.invalidFields - it } ?: state.invalidFields)
+        }
+        mutableState.value.let {
+            drafts.write(
+                "resumeId" to it.resumeId, "firstName" to it.firstName, "lastName" to it.lastName,
+                "headline" to it.headline, "summary" to it.summary, "address" to it.address,
+            )
         }
     }
 
@@ -104,6 +126,7 @@ class BasicsEditorViewModel(private val accountId: String, private val repositor
             val input = ProfileBasicsInput(current.resumeId, current.firstName, current.lastName, current.headline, current.summary, current.address)
             when (val result = repository.updateBasics(accountId, input)) {
                 is Result.Success -> {
+                    drafts.clear()
                     mutableState.update { it.copy(isSaving = false, hasUserEdits = false) }
                     mutableEvents.send(ProfileEditorEvent.Saved)
                 }
@@ -132,13 +155,25 @@ sealed interface ContactEditorAction {
     data object KeepEditing : ContactEditorAction
 }
 
-class ContactEditorViewModel(private val accountId: String, private val repository: ProfileRepository) : ViewModel() {
+class ContactEditorViewModel(
+    private val accountId: String,
+    private val repository: ProfileRepository,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(ContactEditorState())
     val state = mutableState.asStateFlow()
     private val mutableEvents = Channel<ProfileEditorEvent>()
     val events = mutableEvents.receiveAsFlow()
+    private val drafts = DraftStore(savedStateHandle, "contact")
 
     init {
+        if (drafts.exists) mutableState.update {
+            it.copy(
+                website = drafts.read("website"), linkedin = drafts.read("linkedin"),
+                telegram = drafts.read("telegram"), github = drafts.read("github"),
+                phone = drafts.read("phone"), hasUserEdits = true,
+            )
+        }
         viewModelScope.launch {
             repository.observe(accountId).collect { snapshot ->
                 val contact = snapshot.profile?.contact
@@ -162,7 +197,7 @@ class ContactEditorViewModel(private val accountId: String, private val reposito
             is ContactEditorAction.PhoneChanged -> change { copy(phone = action.value) }
             ContactEditorAction.Save -> save()
             ContactEditorAction.Back -> requestBack()
-            ContactEditorAction.DiscardChanges -> viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) }
+            ContactEditorAction.DiscardChanges -> { drafts.clear(); viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) } }
             ContactEditorAction.KeepEditing -> mutableState.update { it.copy(showDiscardDialog = false) }
         }
     }
@@ -174,6 +209,12 @@ class ContactEditorViewModel(private val accountId: String, private val reposito
 
     private fun change(transform: ContactEditorState.() -> ContactEditorState) {
         mutableState.update { it.transform().copy(hasUserEdits = true, error = null) }
+        mutableState.value.let {
+            drafts.write(
+                "website" to it.website, "linkedin" to it.linkedin, "telegram" to it.telegram,
+                "github" to it.github, "phone" to it.phone,
+            )
+        }
     }
 
     private fun save() {
@@ -184,6 +225,7 @@ class ContactEditorViewModel(private val accountId: String, private val reposito
             val contact = ProfileContact(website = state.website, linkedin = state.linkedin, telegram = state.telegram, github = state.github, phone = state.phone)
             when (val result = repository.updateContact(accountId, contact)) {
                 is Result.Success -> {
+                    drafts.clear()
                     mutableState.update { it.copy(isSaving = false, hasUserEdits = false) }
                     mutableEvents.send(ProfileEditorEvent.Saved)
                 }

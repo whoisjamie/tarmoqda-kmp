@@ -1,5 +1,6 @@
 package uz.tarmoqda.feature.profile.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,7 @@ class TimelineEditorsViewModelTest {
 
     @Test fun invalidExperienceNeverCallsServerAndKeepsDraft() = runTest(dispatcher) {
         val repository = TimelineFakeRepository()
-        val viewModel = ExperienceEditorViewModel("a1", repository)
+        val viewModel = ExperienceEditorViewModel("a1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(ExperienceEditorAction.LocationChanged("Tashkent"))
         viewModel.onAction(ExperienceEditorAction.Add)
@@ -31,7 +32,7 @@ class TimelineEditorsViewModelTest {
 
     @Test fun experienceDeleteUsesDisplayedOneBasedIndexAfterConfirmation() = runTest(dispatcher) {
         val repository = TimelineFakeRepository(CandidateProfile("r1", experience = listOf(Experience(title = "A", company = "X"), Experience(title = "B", company = "Y"))))
-        val viewModel = ExperienceEditorViewModel("a1", repository)
+        val viewModel = ExperienceEditorViewModel("a1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(ExperienceEditorAction.RequestDelete(2))
         assertEquals(2, viewModel.state.value.pendingDeleteIndex)
@@ -43,7 +44,7 @@ class TimelineEditorsViewModelTest {
     @Test fun offlineEducationAddPreservesDraftAndMapsError() = runTest(dispatcher) {
         val repository = TimelineFakeRepository()
         repository.addEducationResult = Result.Failure(ProfileMutationError.Data(DataError.Network.OFFLINE))
-        val viewModel = EducationEditorViewModel("a1", repository)
+        val viewModel = EducationEditorViewModel("a1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(EducationEditorAction.SchoolChanged("TUIT"))
         viewModel.onAction(EducationEditorAction.DegreeChanged("Bachelor"))
@@ -56,7 +57,7 @@ class TimelineEditorsViewModelTest {
 
     @Test fun reversedExperienceDatesAreRejectedBeforeNetwork() = runTest(dispatcher) {
         val repository = TimelineFakeRepository()
-        val viewModel = ExperienceEditorViewModel("a1", repository)
+        val viewModel = ExperienceEditorViewModel("a1", repository, SavedStateHandle())
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.onAction(ExperienceEditorAction.TitleChanged("Engineer"))
         viewModel.onAction(ExperienceEditorAction.CompanyChanged("Tarmoqda"))

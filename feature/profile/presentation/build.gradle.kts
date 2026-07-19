@@ -13,7 +13,7 @@ kotlin {
         implementation(libs.compose.foundation)
         implementation(libs.compose.material3)
         implementation(libs.compose.resources)
-        implementation(libs.lifecycle.viewmodel)
+        implementation(libs.lifecycle.viewmodel); implementation(libs.lifecycle.viewmodel.savedstate)
         implementation(libs.koin.core)
         implementation(libs.koin.core.viewmodel)
         implementation(libs.lifecycle.runtime.compose)

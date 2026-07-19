@@ -1,5 +1,6 @@
 package uz.tarmoqda.feature.applications.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -172,19 +173,33 @@ data class ApplyState(
  * ViewModel handling job application submissions and screening answer validations.
  */
 class ApplyViewModel(
-    private val accountId: String, 
-    private val jobId: String, 
-    eligible: Boolean, 
-    questions: List<ApplyQuestion>, 
-    private val repository: ApplicationsRepository
+    private val accountId: String,
+    private val jobId: String,
+    eligible: Boolean,
+    questions: List<ApplyQuestion>,
+    private val repository: ApplicationsRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ApplyState(eligible, questions))
     val state = mutableState.asStateFlow()
 
-    /** Logs or clears answers locally for a question field. */
-    fun answer(question: String, value: String) = mutableState.update { 
-        it.copy(answers = it.answers + (question to value), error = null) 
+    init {
+        // Screening answers are keyed by question index so in-progress input
+        // survives Android process death mid-application.
+        val restored = questions.withIndex().mapNotNull { (index, question) ->
+            savedStateHandle.get<String>(answerKey(index))?.let { question.text to it }
+        }.toMap()
+        if (restored.isNotEmpty()) mutableState.update { it.copy(answers = restored) }
     }
+
+    /** Logs or clears answers locally for a question field. */
+    fun answer(question: String, value: String) {
+        mutableState.update { it.copy(answers = it.answers + (question to value), error = null) }
+        val index = mutableState.value.questions.indexOfFirst { it.text == question }
+        if (index >= 0) savedStateHandle[answerKey(index)] = value
+    }
+
+    private fun answerKey(index: Int) = "apply.answer.$index"
 
     /** Submits screening answers and initiates remote application processing. */
     fun submit() { 

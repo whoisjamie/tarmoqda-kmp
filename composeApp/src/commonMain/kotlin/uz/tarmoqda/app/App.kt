@@ -344,42 +344,42 @@ fun App() {
             }
             composable<ProfileBasicsRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = koinViewModel<BasicsEditorViewModel>(key = "profile-basics-$id", parameters = { parametersOf(id) })
+                val viewModel = koinViewModel<BasicsEditorViewModel>(key = "profile-basics-$id", parameters = { parametersOf(id, it.savedStateHandle) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 BasicsEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileContactRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = koinViewModel<ContactEditorViewModel>(key = "profile-contact-$id", parameters = { parametersOf(id) })
+                val viewModel = koinViewModel<ContactEditorViewModel>(key = "profile-contact-$id", parameters = { parametersOf(id, it.savedStateHandle) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 ContactEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileSkillsRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = koinViewModel<SkillsEditorViewModel>(key = "profile-skills-$id", parameters = { parametersOf(id) })
+                val viewModel = koinViewModel<SkillsEditorViewModel>(key = "profile-skills-$id", parameters = { parametersOf(id, it.savedStateHandle) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 SkillsEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileExperienceRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = koinViewModel<ExperienceEditorViewModel>(key = "profile-experience-$id", parameters = { parametersOf(id) })
+                val viewModel = koinViewModel<ExperienceEditorViewModel>(key = "profile-experience-$id", parameters = { parametersOf(id, it.savedStateHandle) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 ExperienceEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileEducationRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = koinViewModel<EducationEditorViewModel>(key = "profile-education-$id", parameters = { parametersOf(id) })
+                val viewModel = koinViewModel<EducationEditorViewModel>(key = "profile-education-$id", parameters = { parametersOf(id, it.savedStateHandle) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 EducationEditorScreen(state, viewModel::onAction)
             }
             composable<ProfileJobPreferenceRoute> {
                 val id = accountId ?: return@composable
-                val viewModel = koinViewModel<JobPreferenceEditorViewModel>(key = "profile-job-preference-$id", parameters = { parametersOf(id) })
+                val viewModel = koinViewModel<JobPreferenceEditorViewModel>(key = "profile-job-preference-$id", parameters = { parametersOf(id, it.savedStateHandle) })
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) { viewModel.events.collect { navController.popBackStack() } }
                 JobPreferenceEditorScreen(state, viewModel::onAction)
@@ -425,7 +425,7 @@ fun App() {
                 val job = jobState.job
                 val snapshot = profileRepository.observe(id).collectAsStateWithLifecycle(ProfileSnapshot(null)).value
                 if (job == null) JobDetailScreen(jobState, jobViewModel::load, { navController.popBackStack() }) else {
-                    val applyViewModel = koinViewModel<ApplyViewModel>(key = "apply-$id-${route.jobId}", parameters = { parametersOf(id, route.jobId, snapshot.profile != null, job.questions.map { ApplyQuestion(it.text, it.required) }) })
+                    val applyViewModel = koinViewModel<ApplyViewModel>(key = "apply-$id-${route.jobId}", parameters = { parametersOf(id, route.jobId, snapshot.profile != null, job.questions.map { ApplyQuestion(it.text, it.required) }, entry.savedStateHandle) })
                     ApplyScreen(applyViewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, { navController.navigate(ProfileRoute) }, applyViewModel::answer, applyViewModel::submit, { navController.navigate(ApplicationsRoute) { popUpTo<ApplyRoute> { inclusive = true } } })
                 }
             }

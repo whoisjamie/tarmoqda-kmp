@@ -1,5 +1,6 @@
 package uz.tarmoqda.feature.profile.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.channels.Channel
@@ -33,13 +34,28 @@ sealed interface SkillsEditorAction {
     data object KeepEditing : SkillsEditorAction
 }
 
-class SkillsEditorViewModel(private val accountId: String, private val repository: ProfileRepository) : ViewModel() {
+class SkillsEditorViewModel(
+    private val accountId: String,
+    private val repository: ProfileRepository,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(SkillsEditorState())
     val state = mutableState.asStateFlow()
     private val mutableEvents = Channel<ProfileEditorEvent>()
     val events = mutableEvents.receiveAsFlow()
+    private val drafts = DraftStore(savedStateHandle, "skills")
 
     init {
+        if (drafts.exists) mutableState.update {
+            it.copy(
+                skills = drafts.read("skills").splitDraft(),
+                languages = drafts.read("languages").splitDraft(),
+                interests = drafts.read("interests").splitDraft(),
+                input = drafts.read("input"),
+                selectedGroup = drafts.read("group").let { name -> SkillGroup.entries.firstOrNull { g -> g.name == name } ?: SkillGroup.SKILLS },
+                hasUserEdits = true,
+            )
+        }
         viewModelScope.launch {
             repository.observe(accountId).collect { snapshot ->
                 val profile = snapshot.profile
@@ -53,19 +69,20 @@ class SkillsEditorViewModel(private val accountId: String, private val repositor
 
     fun onAction(action: SkillsEditorAction) {
         when (action) {
-            is SkillsEditorAction.SelectGroup -> mutableState.update { it.commitInput().copy(selectedGroup = action.group) }
-            is SkillsEditorAction.InputChanged -> mutableState.update { it.copy(input = action.value, error = null, hasUserEdits = true) }
+            is SkillsEditorAction.SelectGroup -> { mutableState.update { it.commitInput().copy(selectedGroup = action.group) }; persistDraft() }
+            is SkillsEditorAction.InputChanged -> { mutableState.update { it.copy(input = action.value, error = null, hasUserEdits = true) }; persistDraft() }
             SkillsEditorAction.Add -> add()
             is SkillsEditorAction.Remove -> remove(action.group, action.value)
             SkillsEditorAction.Save -> save()
             SkillsEditorAction.Back -> requestBack()
-            SkillsEditorAction.DiscardChanges -> viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) }
+            SkillsEditorAction.DiscardChanges -> { drafts.clear(); viewModelScope.launch { mutableEvents.send(ProfileEditorEvent.NavigateBack) } }
             SkillsEditorAction.KeepEditing -> mutableState.update { it.copy(showDiscardDialog = false) }
         }
     }
 
     private fun add() {
         mutableState.update(SkillsEditorState::commitInput)
+        persistDraft()
     }
 
     private fun remove(group: SkillGroup, value: String) {
@@ -74,6 +91,14 @@ class SkillsEditorViewModel(private val accountId: String, private val repositor
             SkillGroup.LANGUAGES -> state.copy(languages = state.languages - value, hasUserEdits = true)
             SkillGroup.INTERESTS -> state.copy(interests = state.interests - value, hasUserEdits = true)
         } }
+        persistDraft()
+    }
+
+    private fun persistDraft() = mutableState.value.let {
+        drafts.write(
+            "skills" to it.skills.joinDraft(), "languages" to it.languages.joinDraft(),
+            "interests" to it.interests.joinDraft(), "input" to it.input, "group" to it.selectedGroup.name,
+        )
     }
 
     private fun requestBack() {
@@ -88,6 +113,7 @@ class SkillsEditorViewModel(private val accountId: String, private val repositor
             val state = mutableState.value
             when (val result = repository.updateSkills(accountId, SkillsSnapshot(state.skills, state.languages, state.interests))) {
                 is Result.Success -> {
+                    drafts.clear()
                     mutableState.update { it.copy(isSaving = false, hasUserEdits = false) }
                     mutableEvents.send(ProfileEditorEvent.Saved)
                 }
