@@ -7,6 +7,7 @@ import uz.tarmoqda.core.platform.ExternalActions
 import uz.tarmoqda.core.platform.IosExternalActions
 import uz.tarmoqda.core.preferences.AppPreferences
 import uz.tarmoqda.core.preferences.IosAppPreferences
+import uz.tarmoqda.core.common.CrashReporter
 import uz.tarmoqda.core.security.IosKeychainSessionStorage
 import uz.tarmoqda.core.security.SessionStorage
 import uz.tarmoqda.feature.notifications.domain.PushTokenProvider
@@ -19,4 +20,6 @@ actual val platformModule: Module = module {
     // The backend only has an FCM/Android sender; register nothing on iOS until
     // an APNs pipeline exists.
     single<PushTokenProvider> { PushTokenProvider { null } }
+    // No crash-reporting pipeline wired up on iOS yet.
+    single<CrashReporter> { CrashReporter {} }
 }

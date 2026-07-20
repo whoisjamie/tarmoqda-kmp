@@ -70,6 +70,7 @@ kotlin {
             // plain Android/Java dependencies {} block used in app/build.gradle.kts.
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.messaging)
+            implementation(libs.firebase.crashlytics)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

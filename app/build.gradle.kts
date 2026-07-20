@@ -3,11 +3,13 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-// google-services.json is developer/CI-provided, not committed (see .gitignore) — apply the
-// plugin only when it's present so a clean checkout without Firebase configured still builds;
-// FirebasePushTokenProvider degrades to returning no token in that case.
+// google-services.json is developer/CI-provided, not committed (see .gitignore) — apply both
+// Firebase plugins only when it's present so a clean checkout without Firebase configured
+// still builds. FirebasePushTokenProvider/FirebaseCrashReporter degrade to no-ops in that case;
+// the Crashlytics plugin itself would fail configuration against an unconfigured project.
 if (file("google-services.json").exists()) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
+    apply(plugin = libs.plugins.firebase.crashlytics.plugin.get().pluginId)
 }
 
 android {
@@ -67,4 +69,5 @@ dependencies {
     implementation(libs.koin.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    implementation(libs.firebase.crashlytics)
 }

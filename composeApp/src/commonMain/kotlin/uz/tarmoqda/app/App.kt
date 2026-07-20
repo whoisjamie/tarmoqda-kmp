@@ -19,6 +19,7 @@ import androidx.navigation.compose.rememberNavController
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import uz.tarmoqda.core.common.CrashReporter
 import uz.tarmoqda.core.navigation.HomeRoute
 import uz.tarmoqda.core.navigation.LanguageSelectionRoute
 import uz.tarmoqda.core.navigation.LoginRoute
@@ -157,6 +158,7 @@ fun App() {
     val deepLinkDispatcher = koinInject<DeepLinkDispatcher>()
     val userDataCleaner = koinInject<UserDataCleaner>()
     val pushRegistrar = koinInject<PushRegistrar>()
+    val crashReporter = koinInject<CrashReporter>()
     val assetBaseUrl = koinInject<ApiEnvironment>().assetBaseUrl
 
     // Tracked separately from the session restore below so a returning user's start destination
@@ -189,6 +191,8 @@ fun App() {
         // Token rotation (Firebase's onNewToken) is handled separately by the platform
         // messaging service, which re-syncs against whatever account is signed in then.
         LaunchedEffect(accountId) { accountId?.let { pushRegistrar.sync(it) } }
+        // Correlates crash reports with the signed-in account; null on sign-out clears it.
+        LaunchedEffect(accountId) { crashReporter.identify(accountId) }
         val loadedPreferences = preferences
         if (sessionState == SessionState.Restoring || loadedPreferences == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
