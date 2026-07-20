@@ -3,6 +3,13 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// google-services.json is developer/CI-provided, not committed (see .gitignore) — apply the
+// plugin only when it's present so a clean checkout without Firebase configured still builds;
+// FirebasePushTokenProvider degrades to returning no token in that case.
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
+}
+
 android {
     namespace = "uz.tarmoqda.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -51,8 +58,13 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:navigation"))
     implementation(project(":core:platform"))
+    implementation(project(":core:security"))
     implementation(project(":feature:settings:domain"))
+    implementation(project(":feature:notifications:domain"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.koin.core)
     implementation(libs.koin.android)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 }

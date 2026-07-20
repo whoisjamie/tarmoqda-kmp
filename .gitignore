@@ -76,3 +76,8 @@ node_modules/
 
 # Antigravity CLI tool artifacts
 .antigravitycli/
+
+# Firebase config is per-environment (dev/prod projects differ) and not a shared secret
+# to commit; each developer/CI environment supplies its own. Push registration degrades
+# to a no-op when this file is absent (see app/build.gradle.kts).
+app/google-services.json

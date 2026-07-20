@@ -9,10 +9,14 @@ import uz.tarmoqda.core.preferences.AppPreferences
 import uz.tarmoqda.core.preferences.IosAppPreferences
 import uz.tarmoqda.core.security.IosKeychainSessionStorage
 import uz.tarmoqda.core.security.SessionStorage
+import uz.tarmoqda.feature.notifications.domain.PushTokenProvider
 
 actual val platformModule: Module = module {
     single<SessionStorage> { IosKeychainSessionStorage() }
     single<AppPreferences> { IosAppPreferences() }
     single { IosDatabaseFactory().create() }
     single<ExternalActions> { IosExternalActions() }
+    // The backend only has an FCM/Android sender; register nothing on iOS until
+    // an APNs pipeline exists.
+    single<PushTokenProvider> { PushTokenProvider { null } }
 }

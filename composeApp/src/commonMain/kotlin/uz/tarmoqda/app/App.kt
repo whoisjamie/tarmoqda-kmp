@@ -123,6 +123,7 @@ import uz.tarmoqda.feature.interviews.presentation.InterviewsScreen
 import uz.tarmoqda.feature.interviews.presentation.InterviewDetailScreen
 import uz.tarmoqda.core.platform.ExternalActions
 import uz.tarmoqda.feature.notifications.domain.NotificationDestination
+import uz.tarmoqda.feature.notifications.domain.PushRegistrar
 import uz.tarmoqda.feature.notifications.presentation.NotificationCenterViewModel
 import uz.tarmoqda.feature.notifications.presentation.NotificationCenterScreen
 import uz.tarmoqda.feature.messaging.presentation.ConversationsViewModel
@@ -155,6 +156,7 @@ fun App() {
     val appMetadata = koinInject<AppMetadata>()
     val deepLinkDispatcher = koinInject<DeepLinkDispatcher>()
     val userDataCleaner = koinInject<UserDataCleaner>()
+    val pushRegistrar = koinInject<PushRegistrar>()
     val assetBaseUrl = koinInject<ApiEnvironment>().assetBaseUrl
 
     // Tracked separately from the session restore below so a returning user's start destination
@@ -183,6 +185,10 @@ fun App() {
         val sessionState = sessionViewModel.state.collectAsStateWithLifecycle().value
 
         val accountId = sessionViewModel.accountId.collectAsStateWithLifecycle().value
+        // Best-effort: registers/refreshes the device push token once a session exists.
+        // Token rotation (Firebase's onNewToken) is handled separately by the platform
+        // messaging service, which re-syncs against whatever account is signed in then.
+        LaunchedEffect(accountId) { accountId?.let { pushRegistrar.sync(it) } }
         val loadedPreferences = preferences
         if (sessionState == SessionState.Restoring || loadedPreferences == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

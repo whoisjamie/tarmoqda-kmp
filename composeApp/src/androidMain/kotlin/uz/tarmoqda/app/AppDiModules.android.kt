@@ -10,10 +10,12 @@ import uz.tarmoqda.core.preferences.AndroidAppPreferences
 import uz.tarmoqda.core.preferences.AppPreferences
 import uz.tarmoqda.core.security.AndroidKeystoreSessionStorage
 import uz.tarmoqda.core.security.SessionStorage
+import uz.tarmoqda.feature.notifications.domain.PushTokenProvider
 
 actual val platformModule: Module = module {
     single<SessionStorage> { AndroidKeystoreSessionStorage(androidContext()) }
     single<AppPreferences> { AndroidAppPreferences(androidContext()) }
     single { AndroidDatabaseFactory(androidContext()).create() }
     single<ExternalActions> { AndroidExternalActions(androidContext()) }
+    single<PushTokenProvider> { FirebasePushTokenProvider(androidContext()) }
 }

@@ -66,6 +66,10 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.koin.android)
+            // The KGP source-set dependency DSL has no platform() extension, unlike the
+            // plain Android/Java dependencies {} block used in app/build.gradle.kts.
+            implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.firebase.messaging)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

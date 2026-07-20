@@ -13,6 +13,7 @@ class TarmoqdaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         initPlatformContext(applicationContext)
+        registerPushNotificationChannel(applicationContext)
         val environment = ApiEnvironment.fromBuildValue(BuildConfig.API_ENVIRONMENT)
         AppLogger.enabled = environment != ApiEnvironment.Production
         initKoin {
