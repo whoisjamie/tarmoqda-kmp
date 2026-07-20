@@ -4,5 +4,5 @@ plugins {
 }
 kotlin { android { namespace = "uz.tarmoqda.feature.applications.presentation" }; sourceSets.commonMain.dependencies { implementation(project(":core:common")); implementation(project(":core:model")); implementation(project(":core:designsystem")); implementation(project(":feature:applications:domain")); implementation(libs.compose.runtime); implementation(libs.compose.foundation); implementation(libs.compose.material3); implementation(libs.compose.resources); implementation(libs.lifecycle.viewmodel); implementation(libs.lifecycle.viewmodel.savedstate)
         implementation(libs.koin.core)
-        implementation(libs.koin.core.viewmodel); implementation(libs.lifecycle.runtime.compose) }; sourceSets.commonTest.dependencies { implementation(libs.kotlin.test); implementation(libs.kotlinx.coroutines.test) } }
+        implementation(libs.koin.core.viewmodel); implementation(libs.lifecycle.runtime.compose) }; sourceSets.commonTest.dependencies { implementation(libs.kotlin.test); implementation(libs.kotlinx.coroutines.test); implementation(libs.compose.ui.test) } }
 compose.resources { packageOfResClass = "uz.tarmoqda.feature.applications.resources" }
