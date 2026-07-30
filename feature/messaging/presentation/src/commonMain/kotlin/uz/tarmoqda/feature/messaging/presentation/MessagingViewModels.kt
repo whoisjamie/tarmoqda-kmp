@@ -135,14 +135,17 @@ class ConversationsViewModel(
  * UI State for the chat session screen.
  */
 data class ChatState(
-    val conversation: Conversation? = null, 
-    val messages: List<ChatMessage> = emptyList(), 
-    val draft: String = "", 
-    val loading: Boolean = true, 
-    val offline: Boolean = false, 
-    val stale: Boolean = false, 
-    val error: DataError.Network? = null, 
-    val readError: DataError.Network? = null
+    val conversation: Conversation? = null,
+    val messages: List<ChatMessage> = emptyList(),
+    val draft: String = "",
+    val loading: Boolean = true,
+    val offline: Boolean = false,
+    val stale: Boolean = false,
+    val error: DataError.Network? = null,
+    val readError: DataError.Network? = null,
+    /** Whether older messages exist before the oldest item currently in [messages]. */
+    val hasOlder: Boolean = false,
+    val loadingOlder: Boolean = false,
 )
 
 /**
@@ -180,17 +183,24 @@ class ChatViewModel(
                         mutableState.value = ChatState(loading = false, error = DataError.Network.NOT_FOUND)
                         return@launch
                     }
-                    val seed = conversation.lastMessage?.let {
-                        listOf(ChatMessage(it.id, it.id, it.text, it.senderId == accountId, it.sentAtEpochMillis, DeliveryState.SENT))
-                    }.orEmpty()
+                    // Prefer the paginated thread; fall back to the single lastMessage seed if the
+                    // history call itself fails so the screen isn't left completely empty.
+                    val history = repository.history(accountId, conversationId, before = null, limit = 50)
+                    val seed = when (history) {
+                        is Result.Success -> history.data.messages.map { it.toChatMessage(accountId) }
+                        is Result.Failure -> conversation.lastMessage?.let {
+                            listOf(ChatMessage(it.id, it.id, it.text, it.senderId == accountId, it.sentAtEpochMillis, DeliveryState.SENT))
+                        }.orEmpty()
+                    }
                     val current = mutableState.value
                     mutableState.value = ChatState(
-                        conversation = conversation, 
-                        messages = current.messages.ifEmpty { seed }, 
-                        draft = current.draft, 
-                        loading = false, 
-                        offline = result.data.fromCache, 
-                        stale = result.data.isStale
+                        conversation = conversation,
+                        messages = current.messages.ifEmpty { seed },
+                        draft = current.draft,
+                        loading = false,
+                        offline = result.data.fromCache,
+                        stale = result.data.isStale,
+                        hasOlder = (history as? Result.Success)?.data?.hasMore ?: false,
                     )
                     // Mark as read asynchronously
                     val read = repository.markRead(accountId, conversationId)
@@ -199,6 +209,26 @@ class ChatViewModel(
                     }
                 }
                 is Result.Failure -> mutableState.value = ChatState(loading = false, error = result.error)
+            }
+        }
+    }
+
+    /** Fetches the page of messages older than the oldest one currently loaded and prepends it. */
+    fun loadOlder() {
+        val current = mutableState.value
+        if (current.loadingOlder || !current.hasOlder) return
+        val before = current.messages.firstOrNull()?.sentAtEpochMillis ?: return
+        mutableState.value = current.copy(loadingOlder = true)
+        viewModelScope.launch {
+            when (val result = repository.history(accountId, conversationId, before = before, limit = 50)) {
+                is Result.Success -> mutableState.update {
+                    it.copy(
+                        messages = result.data.messages.map { m -> m.toChatMessage(accountId) } + it.messages,
+                        hasOlder = result.data.hasMore,
+                        loadingOlder = false,
+                    )
+                }
+                is Result.Failure -> mutableState.update { it.copy(loadingOlder = false) }
             }
         }
     }
@@ -271,4 +301,6 @@ class ChatViewModel(
         }
     }
 }
+
+private fun Message.toChatMessage(accountId: String) = ChatMessage(id, id, text, senderId == accountId, sentAtEpochMillis, DeliveryState.SENT)
 

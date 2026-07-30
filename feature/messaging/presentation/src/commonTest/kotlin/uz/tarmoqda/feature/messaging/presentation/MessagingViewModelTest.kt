@@ -31,6 +31,7 @@ private class FakeMessaging : MessagingRepository {
     var failSend = true; var failArchive = false; var failMute = false
     private val conversation = Conversation("c1", null, "Employer", Message("m0", "Previous", "employer", 1L), 1, false, false, emptyList())
     override suspend fun conversations(accountId: String) = Result.Success(ConversationSnapshot(listOf(conversation)))
+    override suspend fun history(accountId: String, conversationId: String, before: Long?, limit: Int) = Result.Success(MessagePage(listOf(conversation.lastMessage!!), 1, false))
     override suspend fun send(accountId: String, conversationId: String, text: String): Result<Message, DataError.Network> = if (failSend) Result.Failure(DataError.Network.OFFLINE) else Result.Success(Message("server-1", text.trim(), accountId, 2L))
     override suspend fun markRead(accountId: String, conversationId: String) = Result.Success(Unit)
     override suspend fun toggleArchive(accountId: String, conversationId: String) = if (failArchive) Result.Failure(DataError.Network.OFFLINE) else Result.Success(Unit)

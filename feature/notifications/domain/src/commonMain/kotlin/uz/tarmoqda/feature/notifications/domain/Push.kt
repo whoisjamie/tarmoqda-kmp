@@ -32,6 +32,12 @@ fun interface PushTokenProvider {
  */
 interface PushRegistrationRepository {
     suspend fun register(token: PushToken): Result<Unit, DataError.Network>
+
+    /**
+     * Drops this device's registered token (`DELETE /client/me/push`), so a signed-out device
+     * stops receiving pushes meant for the account that just signed out.
+     */
+    suspend fun unregister(): Result<Unit, DataError.Network>
 }
 
 /**
@@ -65,5 +71,19 @@ class PushRegistrar(
     suspend fun onTokenRotated(accountId: String) {
         mutex.withLock { registered = null }
         sync(accountId)
+    }
+
+    /**
+     * Drops the device's token registration on sign-out. Only makes the network call when this
+     * process actually registered a token (`registered != null`) — a device that was never
+     * registered this session has nothing to drop, so a fresh unauthenticated launch stays silent.
+     */
+    suspend fun clear() {
+        mutex.withLock {
+            if (registered != null) {
+                runCatching { repository.unregister() }
+                registered = null
+            }
+        }
     }
 }

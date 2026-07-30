@@ -14,14 +14,18 @@ import uz.tarmoqda.feature.messaging.domain.*
 import kotlin.test.*
 
 class MessagingContractTest {
+    // The message timestamp field is `createdAt` on the wire (messageSchema in messaging.model.ts
+    // and the `lastMessage` projection in messaging.repository.ts) — a mock using `sentAt` here
+    // would silently pass with a null timestamp under the old (buggy) DTO field name too, which is
+    // exactly how that bug went unnoticed: conversations always tied at timestamp 0 when sorting.
     @Test fun `conversation list unwraps sorts and deduplicates`() = runTest {
         var request: HttpRequestData? = null
-        val repository = repository { request = it; respond("""{"data":{"conversations":[{"_id":"c1","title":"First","lastMessage":{"_id":"m1","text":"Old","sentAt":1000}},{"_id":"c2","title":"Second","lastMessage":{"_id":"m2","text":"New","sentAt":2000}},{"_id":"c1","title":"Duplicate"}]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+        val repository = repository { request = it; respond("""{"data":{"conversations":[{"_id":"c1","title":"First","lastMessage":{"_id":"m1","text":"Old","createdAt":1000}},{"_id":"c2","title":"Second","lastMessage":{"_id":"m2","text":"New","createdAt":2000}},{"_id":"c1","title":"Duplicate"}]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
         val result = assertIs<Result.Success<ConversationSnapshot>>(repository.conversations("u1"))
         assertEquals("/messaging/list", request?.url?.encodedPath); assertEquals(listOf("c2", "c1"), result.data.items.map { it.id })
     }
     @Test fun `send read archive and mute use verified paths`() = runTest {
-        val requests = mutableListOf<HttpRequestData>(); val repository = repository { request -> requests += request; val body = if (request.url.encodedPath.contains("/send/")) """{"data":{"message":{"_id":"m1","text":"Hello","sentAt":1000}}}""" else "{}"; respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+        val requests = mutableListOf<HttpRequestData>(); val repository = repository { request -> requests += request; val body = if (request.url.encodedPath.contains("/send/")) """{"data":{"message":{"_id":"m1","text":"Hello","createdAt":1000}}}""" else "{}"; respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
         assertIs<Result.Success<Message>>(repository.send("u1", "c1", " Hello ")); assertIs<Result.Success<Unit>>(repository.markRead("u1", "c1")); assertIs<Result.Success<Unit>>(repository.toggleArchive("u1", "c1")); assertIs<Result.Success<Unit>>(repository.toggleMute("u1", "c1"))
         assertEquals(listOf(HttpMethod.Post, HttpMethod.Put, HttpMethod.Put, HttpMethod.Put), requests.map { it.method }); assertEquals(listOf("/messaging/send/c1", "/messaging/read/c1", "/messaging/archive/c1", "/messaging/mute/c1"), requests.map { it.url.encodedPath })
     }
@@ -60,6 +64,42 @@ class MessagingContractTest {
             respond("""{"data":{"conversations":[]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         }
         assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository.unreadCounts("u1")).error)
+    }
+
+    @Test fun `history hits the paginated endpoint with the before cursor and returns ascending messages`() = runTest {
+        var request: HttpRequestData? = null
+        val repository = repository {
+            request = it
+            respond(
+                """{"data":{"messages":[{"_id":"m1","text":"Hi","senderId":"u2","createdAt":1000},{"_id":"m2","text":"Hey","senderId":"u1","createdAt":2000}],"total":12,"hasMore":true}}""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val page = assertIs<Result.Success<MessagePage>>(repository.history("u1", "c1", before = 5000L, limit = 2)).data
+        assertEquals("/messaging/c1/messages", request?.url?.encodedPath)
+        assertEquals("2", request?.url?.parameters?.get("limit"))
+        assertEquals("5000", request?.url?.parameters?.get("before"))
+        assertEquals(listOf("m1", "m2"), page.messages.map { it.id })
+        assertEquals(12, page.total)
+        assertTrue(page.hasMore)
+    }
+
+    @Test fun `history omits the before parameter for the newest page`() = runTest {
+        var request: HttpRequestData? = null
+        val repository = repository {
+            request = it
+            respond("""{"data":{"messages":[],"total":0,"hasMore":false}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        repository.history("u1", "c1", before = null, limit = 50)
+        assertNull(request?.url?.parameters?.get("before"))
+    }
+
+    @Test fun `history rejects an out-of-range limit before networking`() = runTest {
+        var calls = 0
+        val repository = repository { calls++; respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+        assertEquals(DataError.Network.BAD_REQUEST, assertIs<Result.Failure<DataError.Network>>(repository.history("u1", "c1", before = null, limit = 0)).error)
+        assertEquals(0, calls)
     }
 
     @Test fun `unknown successful list and unacknowledged send are malformed`() = runTest {

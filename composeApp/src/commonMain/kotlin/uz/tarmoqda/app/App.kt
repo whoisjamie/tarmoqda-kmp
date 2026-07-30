@@ -187,10 +187,12 @@ fun App() {
         val sessionState = sessionViewModel.state.collectAsStateWithLifecycle().value
 
         val accountId = sessionViewModel.accountId.collectAsStateWithLifecycle().value
-        // Best-effort: registers/refreshes the device push token once a session exists.
-        // Token rotation (Firebase's onNewToken) is handled separately by the platform
-        // messaging service, which re-syncs against whatever account is signed in then.
-        LaunchedEffect(accountId) { accountId?.let { pushRegistrar.sync(it) } }
+        // Best-effort: registers/refreshes the device push token once a session exists, and
+        // drops it (DELETE /client/me/push) once the session ends so a signed-out device stops
+        // receiving pushes for an account it no longer represents. Token rotation (Firebase's
+        // onNewToken) is handled separately by the platform messaging service, which re-syncs
+        // against whatever account is signed in then.
+        LaunchedEffect(accountId) { accountId?.let { pushRegistrar.sync(it) } ?: pushRegistrar.clear() }
         // Correlates crash reports with the signed-in account; null on sign-out clears it.
         LaunchedEffect(accountId) { crashReporter.identify(accountId) }
         val loadedPreferences = preferences
@@ -484,15 +486,21 @@ fun App() {
             composable<ConversationRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ConversationRoute>()
                 val viewModel = koinViewModel<ChatViewModel>(key = "chat-$id-${route.conversationId}", parameters = { parametersOf(id, route.conversationId) })
-                ChatScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load, viewModel::draft, viewModel::send, viewModel::retry, viewModel::cancel)
+                ChatScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::load, viewModel::draft, viewModel::send, viewModel::retry, viewModel::cancel, viewModel::loadOlder)
             }
             composable<SettingsRoute> {
                 val onThemeModeChanged: (ThemeMode) -> Unit = { mode -> preferences = preferences?.copy(themeMode = mode) }
-                val viewModel = koinViewModel<SettingsViewModel>(parameters = { parametersOf(onThemeModeChanged) })
+                // The backend's DELETE /client/me contract is now confirmed (see docs/API_CONTRACTS.md),
+                // so this account-scoped session teardown mirrors onLogout below exactly.
+                val onAccountDeleted: () -> Unit = {
+                    sessionViewModel.signOut()
+                    navController.navigate(LoginRoute) { popUpTo(0); launchSingleTop = true }
+                }
+                val viewModel = koinViewModel<SettingsViewModel>(parameters = { parametersOf(onThemeModeChanged, onAccountDeleted) })
                 SettingsScreen(
                     state = viewModel.state.collectAsStateWithLifecycle().value,
                     metadata = appMetadata,
-                    capabilities = SettingsCapabilities(),
+                    capabilities = SettingsCapabilities(accountDeletion = true),
                     onBack = { navController.popBackStack() },
                     onAction = viewModel::onAction,
                     onOpenPrivacy = { externalActions.openWeb("https://tarmoqda.uz/privacy") },

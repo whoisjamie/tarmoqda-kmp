@@ -24,9 +24,14 @@ import uz.tarmoqda.feature.messaging.domain.*
 // top-level equivalent, and the top-level "archived" field the earlier DTO expected does not
 // exist at all; the backend tracks that as a top-level `status: "active" | "archived"` string.
 @Serializable private data class ParticipantDto(val userId: String? = null, val userType: String? = null, val unreadCount: Int? = null, val muted: Boolean? = null)
-@Serializable private data class MessageDto(@SerialName("_id") val id: String? = null, val text: String? = null, val senderId: String? = null, val sentAt: Long? = null, val messageType: String? = null)
+// The message subdocument's timestamp field is named `createdAt` on the wire (see messageSchema
+// in messaging.model.ts, and the `lastMessage` projection built in messaging.repository.ts) — a
+// field previously named `sentAt` here never matched any real key and silently deserialized to
+// null, which is why conversations sorted by `lastMessage` timestamp were effectively unordered.
+@Serializable private data class MessageDto(@SerialName("_id") val id: String? = null, val text: String? = null, val senderId: String? = null, val createdAt: Long? = null, val messageType: String? = null)
 @Serializable private data class ConversationDto(@SerialName("_id") val id: String? = null, val chatType: String? = null, val title: String? = null, val lastMessage: MessageDto? = null, val status: String? = null, val participants: List<ParticipantDto>? = null)
 @Serializable private data class SendBody(val text: String, val messageType: String = "text")
+@Serializable private data class MessagesPageDto(val messages: List<MessageDto> = emptyList(), val total: Int = 0, val hasMore: Boolean = false)
 
 class KtorMessagingRepository(private val client: HttpClient, private val json: Json = Json { ignoreUnknownKeys = true }) : MessagingRepository {
     override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = request {
@@ -47,6 +52,18 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
         if (!response.status.isSuccess()) return@request Result.Failure(response.error())
         val element = response.body<JsonElement>().unwrap().let { if (it is JsonObject && it["message"] != null) it.getValue("message") else it }
         json.decodeFromJsonElement<MessageDto>(element).domain()?.let { Result.Success(it) } ?: Result.Failure(DataError.Network.SERIALIZATION)
+    }
+    override suspend fun history(accountId: String, conversationId: String, before: Long?, limit: Int): Result<MessagePage, DataError.Network> = request {
+        if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED)
+        if (!conversationId.isSafeId() || limit !in 1..100) return@request Result.Failure(DataError.Network.BAD_REQUEST)
+        val response = client.get("messaging/$conversationId/messages") {
+            parameter("limit", limit)
+            before?.let { parameter("before", it) }
+        }
+        if (!response.status.isSuccess()) return@request Result.Failure(response.error())
+        val element = response.body<JsonElement>().unwrap() as? JsonObject ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+        val dto = json.decodeFromJsonElement<MessagesPageDto>(element)
+        Result.Success(MessagePage(dto.messages.mapNotNull(MessageDto::domain), dto.total, dto.hasMore))
     }
     override suspend fun markRead(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/read/$conversationId")
     override suspend fun toggleArchive(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/archive/$conversationId")
@@ -98,6 +115,9 @@ class OfflineMessagingRepository(
     }
 
     override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = when (val result = remote.conversations(accountId)) { is Result.Success -> { dao.upsert(CachedConversationsEntity(accountId, json.encodeToString(result.data.items.map(Conversation::cached)), now())); result }; is Result.Failure -> if (result.error.allowsCache()) dao.get(accountId)?.let { row -> runCatching { json.decodeFromString<List<CachedConversation>>(row.payload).map(CachedConversation::domain) }.getOrNull()?.let { Result.Success(ConversationSnapshot(it, true, row.updatedAtEpochMillis, now() - row.updatedAtEpochMillis > freshForMillis)) } } ?: result else result }
+    // Always live: history is fetched on-demand per screen visit and paged by a `before` cursor,
+    // which doesn't fit the whole-conversations-list cache this repository keeps offline.
+    override suspend fun history(accountId: String, conversationId: String, before: Long?, limit: Int): Result<MessagePage, DataError.Network> = remote.history(accountId, conversationId, before, limit)
     override suspend fun send(accountId: String, conversationId: String, text: String) = remote.send(accountId, conversationId, text).also { if (it is Result.Success) dao.clear(accountId) }
     override suspend fun markRead(accountId: String, conversationId: String) = remote.markRead(accountId, conversationId).also { if (it is Result.Success) dao.clear(accountId) }
 
@@ -152,7 +172,7 @@ private fun JsonElement.unwrap() = if (this is JsonObject && this["data"] != nul
 private fun HttpResponse.error() = when (status.value) { 400 -> DataError.Network.BAD_REQUEST; 401 -> DataError.Network.UNAUTHORIZED; 403 -> DataError.Network.FORBIDDEN; 404 -> DataError.Network.NOT_FOUND; 409 -> DataError.Network.CONFLICT; 413 -> DataError.Network.PAYLOAD_TOO_LARGE; 429 -> DataError.Network.RATE_LIMITED; in 500..599 -> DataError.Network.SERVER; else -> DataError.Network.UNKNOWN }
 private fun DataError.Network.allowsCache() = this == DataError.Network.OFFLINE || this == DataError.Network.TIMEOUT || this == DataError.Network.SERVER
 private fun String.isSafeId() = length in 1..128 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
-private fun MessageDto.domain(): Message? { val stable = id?.takeIf(String::isSafeId) ?: return null; val value = text?.trim()?.takeIf(String::isNotEmpty) ?: return null; return Message(stable, value, senderId, sentAt?.takeIf { it > 0 }, messageType ?: "text") }
+private fun MessageDto.domain(): Message? { val stable = id?.takeIf(String::isSafeId) ?: return null; val value = text?.trim()?.takeIf(String::isNotEmpty) ?: return null; return Message(stable, value, senderId, createdAt?.takeIf { it > 0 }, messageType ?: "text") }
 private fun ConversationDto.domain(accountId: String): Conversation? {
     val stable = id?.takeIf(String::isSafeId) ?: return null
     val me = participants.orEmpty().find { it.userId == accountId }

@@ -3,6 +3,7 @@ package uz.tarmoqda.feature.settings.data
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
@@ -85,6 +86,11 @@ class KtorAccountRepository(private val client: HttpClient) : AccountRepository 
             is Result.Failure -> Result.Failure(AccountMutationError.Data(result.error))
             is Result.Success -> Result.Success(Unit)
         }
+    }
+
+    override suspend fun delete(): EmptyResult<DataError.Network> = request {
+        val response = client.delete("client/me")
+        if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error())
     }
 
     private suspend fun <T> request(block: suspend () -> Result<T, DataError.Network>): Result<T, DataError.Network> = try {

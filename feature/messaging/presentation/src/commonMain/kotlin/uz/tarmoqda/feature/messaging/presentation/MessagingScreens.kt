@@ -162,14 +162,15 @@ import uz.tarmoqda.core.designsystem.premiumBackground
 }
 
 @Composable fun ChatScreen(
-    state: ChatState, 
-    onBack: () -> Unit, 
-    onRetryLoad: () -> Unit, 
-    onDraft: (String) -> Unit, 
-    onSend: () -> Unit, 
-    onRetry: (String) -> Unit, 
-    onCancel: (String) -> Unit
-) { 
+    state: ChatState,
+    onBack: () -> Unit,
+    onRetryLoad: () -> Unit,
+    onDraft: (String) -> Unit,
+    onSend: () -> Unit,
+    onRetry: (String) -> Unit,
+    onCancel: (String) -> Unit,
+    onLoadOlder: () -> Unit = {},
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -214,9 +215,20 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                     }
                 }
             }
-            items(state.messages, key = ChatMessage::stableKey) { message -> 
-                ChatBubble(message, state.offline, onRetry, onCancel) 
-            } 
+            if (state.hasOlder) {
+                item("load-older") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        if (state.loadingOlder) {
+                            CircularProgressIndicator(Modifier.size(20.dp))
+                        } else {
+                            TextButton(onClick = onLoadOlder) { Text(stringResource(Res.string.chat_load_older)) }
+                        }
+                    }
+                }
+            }
+            items(state.messages, key = ChatMessage::stableKey) { message ->
+                ChatBubble(message, state.offline, onRetry, onCancel)
+            }
         }
         
         Column(

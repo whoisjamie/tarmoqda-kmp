@@ -158,6 +158,25 @@ fun SettingsScreen(
             }
         },
     )
+    if (state.showDeleteAccountConfirmation) AlertDialog(
+        onDismissRequest = { if (!state.isDeletingAccount) onAction(SettingsAction.DismissDeleteAccount) },
+        title = { Text(stringResource(Res.string.settings_delete_account_confirm_title)) },
+        text = { Text(stringResource(Res.string.settings_delete_account_confirm_body)) },
+        confirmButton = {
+            TextButton(onClick = { onAction(SettingsAction.ConfirmDeleteAccount) }, enabled = !state.isDeletingAccount) {
+                if (state.isDeletingAccount) {
+                    CircularProgressIndicator(Modifier.size(16.dp))
+                } else {
+                    Text(stringResource(Res.string.settings_delete_account_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAction(SettingsAction.DismissDeleteAccount) }, enabled = !state.isDeletingAccount) {
+                Text(stringResource(Res.string.settings_cancel))
+            }
+        },
+    )
     if (state.showDiagnostics) AlertDialog(
         onDismissRequest = { onAction(SettingsAction.DismissDiagnostics) },
         title = { Text(stringResource(Res.string.settings_diagnostics)) },
@@ -226,10 +245,12 @@ fun SettingsScreen(
             SettingsRow(
                 Res.string.settings_delete_account,
                 if (capabilities.accountDeletion) null else Res.string.settings_delete_unavailable,
+                onClick = if (capabilities.accountDeletion) { { onAction(SettingsAction.RequestDeleteAccount) } } else null,
                 enabled = capabilities.accountDeletion,
                 destructive = true,
             )
         }
+        state.deleteAccountError?.let { Text(stringResource(it.settingsResource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         Text(stringResource(Res.string.settings_version, metadata.versionName, metadata.buildNumber), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }

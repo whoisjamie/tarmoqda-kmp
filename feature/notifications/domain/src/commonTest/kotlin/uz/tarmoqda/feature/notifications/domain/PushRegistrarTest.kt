@@ -52,13 +52,34 @@ class PushRegistrarTest {
         registrar.onTokenRotated("u1")
         assertEquals(2, repository.calls.size)
     }
+
+    @Test fun `clear does nothing when nothing was registered this session`() = runTest {
+        val repository = FakeRegistration()
+        PushRegistrar(PushTokenProvider { null }, repository).clear()
+        assertEquals(0, repository.unregisterCalls)
+    }
+
+    @Test fun `clear drops the token after a successful registration and allows re-sync`() = runTest {
+        val repository = FakeRegistration()
+        val registrar = PushRegistrar(PushTokenProvider { PushToken("t", "android") }, repository)
+        registrar.sync("u1")
+        registrar.clear()
+        assertEquals(1, repository.unregisterCalls)
+        registrar.sync("u1")
+        assertEquals(2, repository.calls.size)
+    }
 }
 
 private class FakeRegistration : PushRegistrationRepository {
     val calls = mutableListOf<PushToken>()
+    var unregisterCalls = 0
     var nextResult: Result<Unit, DataError.Network> = Result.Success(Unit)
     override suspend fun register(token: PushToken): Result<Unit, DataError.Network> {
         calls += token
         return nextResult
+    }
+    override suspend fun unregister(): Result<Unit, DataError.Network> {
+        unregisterCalls++
+        return Result.Success(Unit)
     }
 }
