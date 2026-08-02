@@ -10,7 +10,6 @@ val messagingDataModule: Module = module {
         OfflineMessagingRepository(
             remote = KtorMessagingRepository(get()),
             dao = get(),
-            pendingDao = get(),
             syncManager = get(),
             now = get<EpochClock>()::now,
         )

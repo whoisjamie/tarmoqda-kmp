@@ -3,7 +3,10 @@ name: Release
 # CD: pushing a tag like v0.2.0 builds the signed Android release artifacts and
 # attaches them to a GitHub Release. Android-only, so a Linux runner is enough.
 #
-# Required repository secrets for signing (release is built unsigned without them):
+# Required repository variable:
+#   ANDROID_VERSION_CODE      positive, monotonically increasing Play Store version code
+#
+# Required repository secrets for signing:
 #   ANDROID_KEYSTORE_BASE64   base64 of the release keystore file
 #   ANDROID_KEYSTORE_PASSWORD
 #   ANDROID_KEY_ALIAS
@@ -29,18 +32,47 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode signing keystore
+      - name: Validate release inputs
         env:
+          ANDROID_VERSION_CODE: ${{ vars.ANDROID_VERSION_CODE }}
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            echo "TARMOQDA_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          else
-            echo "No ANDROID_KEYSTORE_BASE64 secret - building unsigned release."
+          set -euo pipefail
+
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?)$ ]]; then
+            echo "::error::Release tags must use semantic version format, for example v1.2.3 or v1.2.3-rc.1."
+            exit 1
           fi
 
-      - name: Build release bundle and APK
+          if [[ ! "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]*$ ]] ||
+             (( ANDROID_VERSION_CODE > 2100000000 )); then
+            echo "::error::Repository variable ANDROID_VERSION_CODE must be an integer from 1 to 2100000000."
+            exit 1
+          fi
+
+          missing=()
+          [[ -n "$KEYSTORE_BASE64" ]] || missing+=("ANDROID_KEYSTORE_BASE64")
+          [[ -n "$KEYSTORE_PASSWORD" ]] || missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [[ -n "$KEY_ALIAS" ]] || missing+=("ANDROID_KEY_ALIAS")
+          [[ -n "$KEY_PASSWORD" ]] || missing+=("ANDROID_KEY_PASSWORD")
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Missing required release signing secrets: ${missing[*]}"
+            exit 1
+          fi
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          chmod 600 "$RUNNER_TEMP/release.keystore"
+          echo "TARMOQDA_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "TARMOQDA_VERSION_CODE=$ANDROID_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "TARMOQDA_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Run architecture gate
+        run: ./scripts/check_architecture.sh
+
+      - name: Build signed release bundle and APK
         env:
           TARMOQDA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           TARMOQDA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

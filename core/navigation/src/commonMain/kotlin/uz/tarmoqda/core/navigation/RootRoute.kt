@@ -28,6 +28,9 @@ import kotlinx.serialization.Serializable
 /** Shared entry page representing the candidate's recruiter-ready profile dashboard. */
 @Serializable data object ProfileRoute
 
+/** Read-only recruiter-facing preview of the candidate's current profile. */
+@Serializable data object ProfilePreviewRoute
+
 /** Profile sub-editor for basic name and birthday metrics. */
 @Serializable data object ProfileBasicsRoute
 
@@ -90,6 +93,7 @@ import kotlinx.serialization.Serializable
 private val protectedRouteNames = setOf(
     HomeRoute::class.simpleName,
     ProfileRoute::class.simpleName,
+    ProfilePreviewRoute::class.simpleName,
     ProfileBasicsRoute::class.simpleName,
     ProfileContactRoute::class.simpleName,
     ProfileSkillsRoute::class.simpleName,
@@ -167,4 +171,3 @@ fun resolveDeepLink(uri: String, authenticated: Boolean): DeepLinkResolution {
 
 /** Checks that ID parameters contain only safe characters and do not exceed length limits. */
 private fun String.isSafeId(): Boolean = length in 1..128 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
-

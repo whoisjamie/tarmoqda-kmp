@@ -1,7 +1,9 @@
 package uz.tarmoqda.feature.jobs.presentation
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,8 +16,11 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
 import uz.tarmoqda.core.designsystem.PendingSyncChip
+import uz.tarmoqda.core.designsystem.ScreenTitle
+import uz.tarmoqda.core.designsystem.SectionHeader
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.core.designsystem.premiumBackground
 import uz.tarmoqda.feature.jobs.resources.Res
@@ -41,107 +46,70 @@ import uz.tarmoqda.feature.jobs.resources.*
     upcomingInterviews: Int = 0,
     pendingSyncCount: Int = 0,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .premiumBackground()
-            .padding(16.dp), 
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().premiumBackground(),
+        contentPadding = PaddingValues(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
     ) {
-        // App Header Section
-        Row(
-            Modifier.fillMaxWidth(), 
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) { 
-            Text(
-                text = stringResource(Res.string.jobs_title), 
-                style = MaterialTheme.typography.headlineMedium, 
-                modifier = Modifier.weight(1f)
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Tarmoqda", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                Row {
+                    TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.jobs_settings)) }
+                    TextButton(onClick = onOpenProfile) { Text(stringResource(Res.string.jobs_profile)) }
+                }
+            }
+        }
+        item { ScreenTitle(title = stringResource(Res.string.jobs_title)) }
+        item {
+            TarmoqdaTextField(
+                value = state.filters.query,
+                onValueChange = { onAction(JobSearchAction.QueryChanged(it)) },
+                label = stringResource(Res.string.jobs_search),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
             )
-            TextButton(onClick = onOpenSettings) {
-                Text(stringResource(Res.string.jobs_settings), style = MaterialTheme.typography.bodyMedium)
-            }
-            Spacer(Modifier.width(4.dp))
-            OutlinedButton(onClick = onOpenProfile) { 
-                Text(stringResource(Res.string.jobs_profile), style = MaterialTheme.typography.bodyMedium) 
-            } 
         }
+        item { PendingSyncChip(pendingSyncCount, stringResource(Res.string.jobs_pending_sync, pendingSyncCount)) }
+        item { CachedStatusChip(state.isOffline, stringResource(if (state.isStale) Res.string.jobs_cached_stale else Res.string.jobs_cached)) }
 
-        PendingSyncChip(pendingSyncCount, stringResource(Res.string.jobs_pending_sync, pendingSyncCount))
-
-        // Navigation Quick Actions Row
-        Row(
-            Modifier.fillMaxWidth(), 
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(onClick = onOpenApplications, modifier = Modifier.weight(1f)) {
-                Text(stringResource(Res.string.jobs_applications), style = MaterialTheme.typography.bodySmall)
-                CountBadge(activeApplications)
-            }
-            OutlinedButton(onClick = onOpenInterviews, modifier = Modifier.weight(1f)) {
-                Text(stringResource(Res.string.jobs_interviews), style = MaterialTheme.typography.bodySmall)
-                CountBadge(upcomingInterviews)
-            }
-            OutlinedButton(onClick = onOpenSaved, modifier = Modifier.weight(1f)) {
-                Text(stringResource(Res.string.jobs_saved), style = MaterialTheme.typography.bodySmall)
-            }
-            OutlinedButton(onClick = onOpenCompanies, modifier = Modifier.weight(1f)) {
-                Text(stringResource(Res.string.jobs_companies), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        
-        Row(
-            Modifier.fillMaxWidth(), 
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TextButton(onClick = onOpenNotifications, modifier = Modifier.weight(1f)) {
-                Text(stringResource(Res.string.jobs_notifications), style = MaterialTheme.typography.bodySmall)
-                CountBadge(unreadNotifications)
-            }
-            TextButton(onClick = onOpenMessages, modifier = Modifier.weight(1f)) {
-                Text(stringResource(Res.string.jobs_messages), style = MaterialTheme.typography.bodySmall)
-                CountBadge(unreadMessages)
+        profileCompletionPercent?.takeIf { it < 100 }?.let { percent ->
+            item {
+                TarmoqdaCard(Modifier.fillMaxWidth(), onClick = onOpenProfile) {
+                    Column(Modifier.padding(TarmoqdaSpacing.md), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
+                        Text(stringResource(Res.string.jobs_profile_completion, percent), style = MaterialTheme.typography.titleMedium)
+                        LinearProgressIndicator(
+                            progress = { percent / 100f },
+                            modifier = Modifier.fillMaxWidth().height(4.dp),
+                            color = MaterialTheme.colorScheme.secondary,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                    }
+                }
             }
         }
 
-        // Profile Completion Notice
-        profileCompletionPercent?.takeIf { it < 100 }?.let { percent -> 
-            TarmoqdaCard(Modifier.fillMaxWidth(), onClick = onOpenProfile) { 
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { 
-                    Text(
-                        stringResource(Res.string.jobs_profile_completion, percent),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    LinearProgressIndicator(
-                        progress = { percent / 100f }, 
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    ) 
-                } 
-            } 
-        }
-        
-        // Recommended Jobs Section
-        recommended?.let { 
-            RecommendedSection(it, onRetryRecommended, onOpenProfile) { onAction(JobSearchAction.OpenJob(it)) } 
+        item {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
+            ) {
+                QuickAction(stringResource(Res.string.jobs_applications), activeApplications, onOpenApplications)
+                QuickAction(stringResource(Res.string.jobs_interviews), upcomingInterviews, onOpenInterviews)
+                QuickAction(stringResource(Res.string.jobs_saved), 0, onOpenSaved)
+                QuickAction(stringResource(Res.string.jobs_companies), 0, onOpenCompanies)
+                QuickAction(stringResource(Res.string.jobs_notifications), unreadNotifications, onOpenNotifications)
+                QuickAction(stringResource(Res.string.jobs_messages), unreadMessages, onOpenMessages)
+            }
         }
 
-        // Search Input
-        TarmoqdaTextField(
-            value = state.filters.query, 
-            onValueChange = { onAction(JobSearchAction.QueryChanged(it)) }, 
-            label = stringResource(Res.string.jobs_search), 
-            modifier = Modifier.fillMaxWidth(), 
-            singleLine = true
-        )
-        
-        // Offline Status
-        CachedStatusChip(state.isOffline, stringResource(if (state.isStale) Res.string.jobs_cached_stale else Res.string.jobs_cached))
-        
-        // Filters chips
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        recommended?.let {
+            item { RecommendedSection(it, onRetryRecommended, onOpenProfile) { id -> onAction(JobSearchAction.OpenJob(id)) } }
+        }
+
+        item { SectionHeader(title = stringResource(Res.string.jobs_search)) }
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
             listOf("fulltime" to Res.string.jobs_full_time, "remote" to Res.string.jobs_remote).forEach { (value, label) ->
                 FilterChip(
                     selected = state.filters.type == value || state.filters.workMode == value,
@@ -156,10 +124,10 @@ import uz.tarmoqda.feature.jobs.resources.*
                     label = { Text(stringResource(label)) }
                 )
             }
+            }
         }
-
-        // Experience level chips — backend enum: junior | mid | senior
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
             listOf("junior" to Res.string.jobs_level_junior, "mid" to Res.string.jobs_level_mid, "senior" to Res.string.jobs_level_senior).forEach { (value, label) ->
                 FilterChip(
                     selected = state.filters.experienceLevel == value,
@@ -169,10 +137,10 @@ import uz.tarmoqda.feature.jobs.resources.*
                     label = { Text(stringResource(label)) }
                 )
             }
+            }
         }
-
-        // Salary range — digits only, debounced like the text query
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
             TarmoqdaTextField(
                 value = state.filters.salaryMinimum?.toString().orEmpty(),
                 onValueChange = { raw ->
@@ -195,53 +163,52 @@ import uz.tarmoqda.feature.jobs.resources.*
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
-        }
-        
-        // Jobs count indicator
-        Text(
-            text = stringResource(Res.string.jobs_results, state.total), 
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        
-        // Jobs results status/list
-        ListStatus(
-            loading = state.isLoading && state.jobs.isEmpty(), 
-            errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null, 
-            retryLabel = stringResource(Res.string.jobs_retry), 
-            onRetry = { onAction(JobSearchAction.Retry) }, 
-            emptyMessage = if (!state.isLoading && state.error == null && state.jobs.isEmpty()) stringResource(Res.string.jobs_empty) else null
-        )
-        
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-            items(state.jobs, key = { it.id }) { job -> 
-                JobCard(job) { onAction(JobSearchAction.OpenJob(it)) } 
             }
-            if (state.hasMore && state.jobs.isNotEmpty()) {
-                item { 
-                    TarmoqdaButton(
-                        text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more), 
-                        onClick = { onAction(JobSearchAction.LoadMore) }, 
-                        enabled = !state.isLoadingMore, 
-                        modifier = Modifier.fillMaxWidth()
-                    ) 
+        }
+        item {
+            SectionHeader(
+                title = stringResource(Res.string.jobs_results, state.total),
+                supportingText = if (state.isLoading && state.jobs.isNotEmpty()) stringResource(Res.string.jobs_loading_more) else null,
+            )
+        }
+        item {
+            ListStatus(
+                loading = state.isLoading && state.jobs.isEmpty(),
+                errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null,
+                retryLabel = stringResource(Res.string.jobs_retry),
+                onRetry = { onAction(JobSearchAction.Retry) },
+                emptyMessage = if (!state.isLoading && state.error == null && state.jobs.isEmpty()) stringResource(Res.string.jobs_empty) else null,
+            )
+        }
+        items(state.jobs, key = { it.id }) { job -> JobCard(job) { id -> onAction(JobSearchAction.OpenJob(id)) } }
+        if (state.hasMore && state.jobs.isNotEmpty()) {
+            item {
+                TarmoqdaButton(
+                    text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more),
+                    onClick = { onAction(JobSearchAction.LoadMore) },
+                    enabled = !state.isLoadingMore,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        state.loadMoreError?.let {
+            item {
+                TarmoqdaCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        Text(stringResource(Res.string.jobs_load_more_error), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { onAction(JobSearchAction.LoadMore) }) { Text(stringResource(Res.string.jobs_retry)) }
+                    }
                 }
             }
-            state.loadMoreError?.let { 
-                item { 
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(stringResource(Res.string.jobs_load_more_error), color = MaterialTheme.colorScheme.error)
-                        OutlinedButton(onClick = { onAction(JobSearchAction.LoadMore) }) { 
-                            Text(stringResource(Res.string.jobs_retry)) 
-                        } 
-                    }
-                } 
-            }
         }
+    }
+}
+
+@Composable
+private fun QuickAction(label: String, count: Int, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        CountBadge(count)
     }
 }
 
@@ -258,4 +225,3 @@ import uz.tarmoqda.feature.jobs.resources.*
     return when { min != null && max != null -> "$min–$max UZS"; min != null -> stringResource(Res.string.jobs_salary_from, min); else -> stringResource(Res.string.jobs_salary_up_to, max.orEmpty()) }
 }
 private fun shortSalary(value: Int): String = when { value >= 1_000_000 -> "${value / 1_000_000.0}".trimEnd('0').trimEnd('.') + " mln"; value >= 1_000 -> "${value / 1_000}k"; else -> value.toString() }
-

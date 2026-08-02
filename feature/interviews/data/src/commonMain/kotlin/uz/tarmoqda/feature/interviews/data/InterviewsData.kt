@@ -27,7 +27,10 @@ class KtorInterviewsRepository(private val client: HttpClient, private val json:
         val response = client.get("interview/mine"); if (!response.status.isSuccess()) return Result.Failure(response.error())
         val element = response.body<JsonElement>().unwrap()
         val raw = when (element) { is JsonArray -> element; is JsonObject -> (element["interviews"] ?: element["items"]) as? JsonArray ?: return Result.Failure(DataError.Network.SERIALIZATION); else -> return Result.Failure(DataError.Network.SERIALIZATION) }
-        val items = json.decodeFromJsonElement<List<InterviewDto>>(raw).mapNotNull(InterviewDto::domain).distinctBy(Interview::id).sortedBy(Interview::scheduledAtEpochMillis)
+        val items = json.decodeFromJsonElement<List<InterviewDto>>(raw).mapAllOrNull(InterviewDto::domain)
+            ?.distinctBy(Interview::id)
+            ?.sortedBy(Interview::scheduledAtEpochMillis)
+            ?: return Result.Failure(DataError.Network.SERIALIZATION)
         Result.Success(InterviewSnapshot(items))
     } catch (cancelled: CancellationException) { throw cancelled } catch (_: HttpRequestTimeoutException) { Result.Failure(DataError.Network.TIMEOUT) } catch (_: IOException) { Result.Failure(DataError.Network.OFFLINE) } catch (_: kotlinx.serialization.SerializationException) { Result.Failure(DataError.Network.SERIALIZATION) } catch (_: Throwable) { Result.Failure(DataError.Network.UNKNOWN) }
 }

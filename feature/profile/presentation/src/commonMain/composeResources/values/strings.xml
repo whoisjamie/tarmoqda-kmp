@@ -1,4 +1,5 @@
 <resources>
+<string name="profile_preview">Preview profile</string><string name="profile_preview_title">Recruiter preview</string><string name="profile_preview_supporting">This read-only view shows how your current profile is presented.</string>
     <string name="profile_title">Profile</string>
     <string name="profile_completion">Profile completion</string>
     <string name="profile_ready">Your profile is recruiter-ready.</string>

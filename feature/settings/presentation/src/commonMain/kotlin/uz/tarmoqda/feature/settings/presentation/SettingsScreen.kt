@@ -7,6 +7,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,7 +19,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
@@ -27,7 +29,12 @@ import uz.tarmoqda.feature.settings.domain.*
 import uz.tarmoqda.feature.settings.resources.Res
 import uz.tarmoqda.feature.settings.resources.*
 import uz.tarmoqda.core.designsystem.ScreenHeader
+import uz.tarmoqda.core.designsystem.SectionHeader
+import uz.tarmoqda.core.designsystem.StatePanel
+import uz.tarmoqda.core.designsystem.GroupDivider
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
+import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.core.designsystem.premiumBackground
 
 @Composable
@@ -78,17 +85,15 @@ fun SettingsScreen(
         title = { Text(stringResource(Res.string.settings_email_edit_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                TarmoqdaTextField(
                     value = state.emailDraft,
                     onValueChange = { onAction(SettingsAction.EmailDraftChanged(it)) },
-                    label = { Text(stringResource(Res.string.settings_email_label)) },
+                    label = stringResource(Res.string.settings_email_label),
                     singleLine = true,
                     isError = state.emailInvalid,
                     enabled = !state.isSavingAccount,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    supportingText = if (state.emailInvalid) {
-                        { Text(stringResource(Res.string.settings_email_invalid)) }
-                    } else null,
+                    supportingText = stringResource(Res.string.settings_email_invalid).takeIf { state.emailInvalid },
                 )
             }
         },
@@ -106,36 +111,37 @@ fun SettingsScreen(
             if (state.supportSent) {
                 Text(stringResource(Res.string.settings_support_sent))
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                Column(
+                    Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+                ) {
+                    TarmoqdaTextField(
                         value = state.supportName,
                         onValueChange = { onAction(SettingsAction.SupportNameChanged(it)) },
-                        label = { Text(stringResource(Res.string.settings_support_name)) },
+                        label = stringResource(Res.string.settings_support_name),
                         singleLine = true,
                         isError = SupportField.NAME in state.supportInvalidFields,
                         enabled = !state.isSubmittingSupport,
                     )
-                    OutlinedTextField(
+                    TarmoqdaTextField(
                         value = state.supportEmail,
                         onValueChange = { onAction(SettingsAction.SupportEmailChanged(it)) },
-                        label = { Text(stringResource(Res.string.settings_email_label)) },
+                        label = stringResource(Res.string.settings_email_label),
                         singleLine = true,
                         isError = SupportField.EMAIL in state.supportInvalidFields,
                         enabled = !state.isSubmittingSupport,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        supportingText = if (SupportField.EMAIL in state.supportInvalidFields) {
-                            { Text(stringResource(Res.string.settings_email_invalid)) }
-                        } else null,
+                        supportingText = stringResource(Res.string.settings_email_invalid).takeIf { SupportField.EMAIL in state.supportInvalidFields },
                     )
-                    OutlinedTextField(
+                    TarmoqdaTextField(
                         value = state.supportText,
                         onValueChange = { onAction(SettingsAction.SupportTextChanged(it)) },
-                        label = { Text(stringResource(Res.string.settings_support_message)) },
+                        label = stringResource(Res.string.settings_support_message),
                         singleLine = false,
                         minLines = 3,
                         isError = SupportField.TEXT in state.supportInvalidFields,
                         enabled = !state.isSubmittingSupport,
-                        supportingText = { Text("${state.supportText.length}/3000") },
+                        supportingText = "${state.supportText.length}/3000",
                     )
                     state.supportError?.let {
                         Text(stringResource(it.settingsResource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -162,7 +168,7 @@ fun SettingsScreen(
         onDismissRequest = { onAction(SettingsAction.DismissDiagnostics) },
         title = { Text(stringResource(Res.string.settings_diagnostics)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
                 Text(stringResource(Res.string.settings_diagnostics_safety), style = MaterialTheme.typography.bodySmall)
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
                     Text(DiagnosticSnapshot(metadata, true).safeText(), Modifier.padding(12.dp), fontFamily = FontFamily.Monospace)
@@ -177,8 +183,8 @@ fun SettingsScreen(
             .fillMaxSize()
             .premiumBackground()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp), 
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = TarmoqdaSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.lg)
     ) {
         ScreenHeader(
             title = stringResource(Res.string.settings_title),
@@ -187,30 +193,30 @@ fun SettingsScreen(
         )
         SettingsSection(Res.string.settings_preferences) {
             SettingsRow(Res.string.settings_language, languageLabelResource(state.languageCode), onClick = { onAction(SettingsAction.ShowLanguagePicker) })
-            HorizontalDivider()
+            GroupDivider()
             SettingsRow(Res.string.settings_appearance, themeLabelResource(state.themeMode), onClick = { onAction(SettingsAction.ShowThemePicker) })
         }
         SettingsSection(Res.string.settings_notification_preferences) {
             val prefs = state.account?.notificationPreferences
             val enabled = prefs != null && !state.isAccountLoading
             NotificationSwitchRow(Res.string.settings_notification_push, prefs?.push == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.PUSH, it)) }
-            HorizontalDivider()
+            GroupDivider()
             NotificationSwitchRow(Res.string.settings_notification_email, prefs?.email == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.EMAIL, it)) }
-            HorizontalDivider()
+            GroupDivider()
             NotificationSwitchRow(Res.string.settings_notification_sms, prefs?.sms == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.SMS, it)) }
-            HorizontalDivider()
+            GroupDivider()
             NotificationSwitchRow(Res.string.settings_notification_messages, prefs?.messages == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.MESSAGES, it)) }
-            HorizontalDivider()
+            GroupDivider()
             NotificationSwitchRow(Res.string.settings_notification_application_updates, prefs?.applicationUpdates == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.APPLICATION_UPDATES, it)) }
-            HorizontalDivider()
+            GroupDivider()
             NotificationSwitchRow(Res.string.settings_notification_interviews, prefs?.interviews == true, enabled) { onAction(SettingsAction.ToggleNotification(NotificationChannel.INTERVIEWS, it)) }
         }
-        state.accountError?.let { Text(stringResource(it.settingsResource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        state.accountError?.let { StatePanel { Text(stringResource(it.settingsResource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
         SettingsSection(Res.string.settings_help_legal) {
             SettingsRow(Res.string.settings_support, Res.string.settings_support_value, onClick = { onAction(SettingsAction.ShowSupportDialog) })
-            HorizontalDivider(); SettingsRow(Res.string.settings_privacy, null, onOpenPrivacy)
-            HorizontalDivider(); SettingsRow(Res.string.settings_terms, null, onOpenTerms)
-            HorizontalDivider(); SettingsRow(Res.string.settings_diagnostics, Res.string.settings_diagnostics_subtitle, onClick = { onAction(SettingsAction.ShowDiagnostics) })
+            GroupDivider(); SettingsRow(Res.string.settings_privacy, null, onOpenPrivacy)
+            GroupDivider(); SettingsRow(Res.string.settings_terms, null, onOpenTerms)
+            GroupDivider(); SettingsRow(Res.string.settings_diagnostics, Res.string.settings_diagnostics_subtitle, onClick = { onAction(SettingsAction.ShowDiagnostics) })
         }
         SettingsSection(Res.string.settings_account) {
             SettingsRow(
@@ -220,9 +226,9 @@ fun SettingsScreen(
                 valueText = state.account?.email?.takeIf(String::isNotBlank),
                 placeholderText = stringResource(Res.string.settings_email_add),
             )
-            HorizontalDivider()
+            GroupDivider()
             SettingsRow(Res.string.settings_logout, Res.string.settings_logout_subtitle, onClick = { onAction(SettingsAction.RequestLogout) })
-            HorizontalDivider()
+            GroupDivider()
             SettingsRow(
                 Res.string.settings_delete_account,
                 if (capabilities.accountDeletion) null else Res.string.settings_delete_unavailable,
@@ -235,8 +241,8 @@ fun SettingsScreen(
 }
 
 @Composable private fun SettingsSection(title: StringResource, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
+    Column(verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
+        SectionHeader(stringResource(title))
         TarmoqdaCard(Modifier.fillMaxWidth()) { Column(content = content) }
     }
 }
@@ -250,7 +256,7 @@ fun SettingsScreen(
     valueText: String? = null,
     placeholderText: String? = null,
 ) {
-    val modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 64.dp).then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)
+    val modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 64.dp).then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = TarmoqdaSpacing.md, vertical = TarmoqdaSpacing.sm)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(title), color = when { !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = .48f); destructive -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurface })
@@ -259,7 +265,7 @@ fun SettingsScreen(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (onClick != null && enabled) Text("›", style = MaterialTheme.typography.titleLarge)
+        if (onClick != null && enabled) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -282,7 +288,7 @@ private fun themeLabelResource(themeMode: ThemeMode): StringResource = when (the
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f))
-        if (selected) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 

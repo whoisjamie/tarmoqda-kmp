@@ -4,11 +4,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,6 +31,8 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
+import uz.tarmoqda.core.designsystem.TarmoqdaColors
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.feature.jobs.domain.ModerationRepository
 import uz.tarmoqda.feature.jobs.domain.ReportCategory
 import uz.tarmoqda.feature.jobs.domain.ReportTarget
@@ -104,9 +110,16 @@ internal fun ReportCategory.label(): StringResource = when (this) {
         title = { Text(stringResource(Res.string.report_title)) },
         text = {
             if (state.sent) {
-                Text(stringResource(Res.string.report_sent))
+                Text(
+                    stringResource(Res.string.report_sent),
+                    color = TarmoqdaColors.Success,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
+                ) {
                     ReportCategory.entries.forEach { category ->
                         Row(
                             modifier = Modifier
@@ -116,9 +129,9 @@ internal fun ReportCategory.label(): StringResource = when (this) {
                                     onClick = { onAction(ReportAction.CategoryChanged(category)) },
                                     role = Role.RadioButton,
                                 )
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = TarmoqdaSpacing.xxs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
                         ) {
                             RadioButton(selected = state.category == category, onClick = null)
                             Text(stringResource(category.label()), style = MaterialTheme.typography.bodyMedium)
@@ -132,11 +145,17 @@ internal fun ReportCategory.label(): StringResource = when (this) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     state.error?.let {
-                        Text(
-                            stringResource(if (it == DataError.Network.RATE_LIMITED) Res.string.report_rate_limited else Res.string.report_error),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Text(
+                                stringResource(if (it == DataError.Network.RATE_LIMITED) Res.string.report_rate_limited else Res.string.report_error),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.fillMaxWidth().padding(TarmoqdaSpacing.sm),
+                            )
+                        }
                     }
                 }
             }

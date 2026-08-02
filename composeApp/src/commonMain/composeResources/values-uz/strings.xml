@@ -1,4 +1,9 @@
 <resources>
+    <string name="onboarding_title">Karyerangiz — aniq va tartibli</string>
+    <string name="onboarding_supporting">Ish beruvchilar uchun tayyor profil yarating, mos ishlarni toping va har bir keyingi qadamni bir joyda kuzating.</string>
+    <string name="onboarding_profile">Bitta to‘liq professional profil yarating</string>
+    <string name="onboarding_discover">Mos imkoniyatlarni toping va saqlang</string>
+    <string name="onboarding_progress">Arizalar, suhbatlar va xabarlarni kuzating</string>
     <string name="app_name">Tarmoqda</string>
     <string name="foundation_message">Karyerangizni ishonch bilan rivojlantiring.</string>
     <string name="open_profile">Profilni ko‘rish</string>

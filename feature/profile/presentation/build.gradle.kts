@@ -12,6 +12,7 @@ kotlin {
         implementation(libs.compose.runtime)
         implementation(libs.compose.foundation)
         implementation(libs.compose.material3)
+        implementation(libs.compose.material.icons.core)
         implementation(libs.compose.resources)
         implementation(libs.lifecycle.viewmodel); implementation(libs.lifecycle.viewmodel.savedstate)
         implementation(libs.koin.core)

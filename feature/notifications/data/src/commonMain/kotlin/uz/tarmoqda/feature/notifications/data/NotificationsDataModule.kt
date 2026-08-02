@@ -12,7 +12,6 @@ val notificationsDataModule: Module = module {
         OfflineNotificationsRepository(
             remote = KtorNotificationsRepository(get()),
             dao = get(),
-            pendingDao = get(),
             syncManager = get(),
             now = get<EpochClock>()::now,
         )

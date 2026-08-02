@@ -19,16 +19,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         deepLinkDispatcher.submit(intent?.dataString)
-        requestNotificationPermissionIfNeeded()
-        setContent { App() }
+        setContent { App(onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded) }
     }
 
-    // Android 13+ requires runtime consent to show notifications. Declined is a valid,
-    // silent outcome: push registration still happens, the OS just won't display anything.
+    // Invoked only after the signed-in user intentionally opens Notification Center. Android 13+
+    // requires runtime consent to show notifications; a declined request remains a valid outcome.
     private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (!granted) requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (shouldRequestNotificationPermission(Build.VERSION.SDK_INT, granted)) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -37,3 +37,6 @@ class MainActivity : ComponentActivity() {
         deepLinkDispatcher.submit(intent.dataString)
     }
 }
+
+internal fun shouldRequestNotificationPermission(sdkInt: Int, granted: Boolean): Boolean =
+    sdkInt >= Build.VERSION_CODES.TIRAMISU && !granted

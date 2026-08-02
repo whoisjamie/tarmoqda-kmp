@@ -1,4 +1,9 @@
 <resources>
+    <string name="onboarding_title">Your career, clearly organized</string>
+    <string name="onboarding_supporting">Build a recruiter-ready profile, find relevant work, and follow every next step in one calm place.</string>
+    <string name="onboarding_profile">Create one complete professional profile</string>
+    <string name="onboarding_discover">Discover and save relevant opportunities</string>
+    <string name="onboarding_progress">Track applications, interviews, and messages</string>
     <string name="app_name">Tarmoqda</string>
     <string name="foundation_message">A calmer way to build your career.</string>
     <string name="open_profile">View profile</string>

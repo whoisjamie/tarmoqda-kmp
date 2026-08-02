@@ -1,22 +1,22 @@
 package uz.tarmoqda.feature.auth.presentation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.core.designsystem.premiumBackground
 import uz.tarmoqda.feature.auth.resources.Res
@@ -35,52 +35,51 @@ import uz.tarmoqda.feature.auth.resources.password_label
 import uz.tarmoqda.feature.auth.resources.phone_label
 import uz.tarmoqda.feature.auth.resources.sign_in
 
+internal const val LOGIN_FORM_SCROLL_TEST_TAG = "login_form_scroll"
+
 @Composable
 fun LoginScreen(state: LoginState, onAction: (LoginAction) -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize().premiumBackground().padding(24.dp)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .imePadding()
+            .padding(horizontal = TarmoqdaSpacing.lg)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .testTag(LOGIN_FORM_SCROLL_TEST_TAG),
+            horizontalAlignment = Alignment.Start
         ) {
-            Spacer(Modifier.height(32.dp))
-            
-            // App Logo
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .background(Color(0xFF0F2C59), RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "T",
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-            
-            Spacer(Modifier.height(28.dp))
-            
+            Spacer(Modifier.height(TarmoqdaSpacing.xl))
+            Text(
+                text = "Tarmoqda",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(TarmoqdaSpacing.xl))
+            Text(
+                text = stringResource(Res.string.login_heading),
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = stringResource(Res.string.login_supporting),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = TarmoqdaSpacing.xs, bottom = TarmoqdaSpacing.lg),
+            )
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(Res.string.login_heading),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(Res.string.login_supporting),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
-                    )
+                Column(modifier = Modifier.padding(TarmoqdaSpacing.lg), horizontalAlignment = Alignment.Start) {
                     TarmoqdaTextField(
                         value = state.phone,
                         onValueChange = { onAction(LoginAction.PhoneChanged(it)) },
@@ -99,30 +98,40 @@ fun LoginScreen(state: LoginState, onAction: (LoginAction) -> Unit, modifier: Mo
                         isError = state.passwordError != null,
                         supportingText = state.passwordError?.message(),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = TarmoqdaSpacing.sm),
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(TarmoqdaSpacing.xxs))
                     TextButton(
                         onClick = { onAction(LoginAction.ForgotPassword) },
-                        modifier = Modifier.align(Alignment.End)
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = stringResource(Res.string.forgot_password),
-                            color = Color(0xFF0F2C59),
-                            fontWeight = FontWeight.Bold
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                     state.submissionError?.let {
-                        Text(it.message(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().padding(top = TarmoqdaSpacing.sm),
+                        ) {
+                            Text(it.message(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(TarmoqdaSpacing.sm))
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(140.dp))
+            Spacer(Modifier.height(TarmoqdaSpacing.lg))
         }
-        
+
+        Spacer(Modifier.height(TarmoqdaSpacing.sm))
         Column(
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TarmoqdaButton(
@@ -132,13 +141,13 @@ fun LoginScreen(state: LoginState, onAction: (LoginAction) -> Unit, modifier: Mo
                 loading = state.isSubmitting,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(onClick = { onAction(LoginAction.Register) }, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(Res.string.create_account),
-                    color = Color(0xFF0F2C59),
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            TarmoqdaButton(
+                text = stringResource(Res.string.create_account),
+                onClick = { onAction(LoginAction.Register) },
+                secondary = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(TarmoqdaSpacing.md))
         }
     }
 }
@@ -157,4 +166,3 @@ private fun LoginFieldError.message(): String = when (this) {
     LoginFieldError.INVALID_PHONE -> stringResource(Res.string.error_invalid_phone)
     LoginFieldError.PASSWORD_TOO_SHORT -> stringResource(Res.string.error_password_short)
 }
-

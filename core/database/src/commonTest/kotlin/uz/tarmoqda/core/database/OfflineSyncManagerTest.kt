@@ -97,7 +97,7 @@ class OfflineSyncManagerTest {
     }
 
     @Test
-    fun testTerminalFailureDiscardsMutationToPreventBlocking() = runTest {
+    fun testTerminalFailureRetainsMutationForVisibleRecovery() = runTest {
         var callCount = 0
         
         // Prepare mutations in DB before creating the sync manager
@@ -118,11 +118,11 @@ class OfflineSyncManagerTest {
         advanceUntilIdle()
 
         assertEquals(1, callCount)
-        assertTrue(fakeDao.mutations.isEmpty(), "Mutation with terminal failure should be discarded")
+        assertEquals(listOf(1L), fakeDao.mutations.map { it.id }, "Terminal failure must not discard user intent")
     }
 
     @Test
-    fun testSkipsMutationWhenNoDelegateIsRegistered() = runTest {
+    fun testRetainsMutationWhenNoDelegateIsRegistered() = runTest {
         // Prepare mutations in DB before creating the sync manager
         fakeDao.insert(PendingMutationEntity(id = 1L, accountId = "u1", type = "UNKNOWN_TYPE", targetId = "target_123", createdAtEpochMillis = 100L))
 
@@ -132,7 +132,50 @@ class OfflineSyncManagerTest {
         // Advance dispatcher to let the startup sync loop run
         advanceUntilIdle()
 
-        assertTrue(fakeDao.mutations.isEmpty(), "Mutation without handler delegate should be skipped and deleted")
+        assertEquals(listOf(1L), fakeDao.mutations.map { it.id }, "Startup ordering must not delete unhandled work")
+    }
+
+    @Test
+    fun testRegisteringDelegateProcessesWorkRetainedDuringStartup() = runTest {
+        fakeDao.insert(PendingMutationEntity(id = 1L, accountId = "u1", type = "LATE_TYPE", targetId = "target_123", createdAtEpochMillis = 100L))
+        syncManager = OfflineSyncManager(fakeDao, testScope)
+
+        advanceUntilIdle()
+        assertEquals(listOf(1L), fakeDao.mutations.map { it.id })
+
+        var callCount = 0
+        syncManager.registerDelegate(object : OfflineSyncDelegate {
+            override val type = "LATE_TYPE"
+            override suspend fun execute(accountId: String, targetId: String): Result<Unit, DataError.Network> {
+                callCount++
+                return Result.Success(Unit)
+            }
+        })
+
+        advanceUntilIdle()
+        assertEquals(1, callCount)
+        assertTrue(fakeDao.mutations.isEmpty())
+    }
+
+    @Test
+    fun testTerminalFailureDoesNotBlockIndependentMutation() = runTest {
+        fakeDao.insert(PendingMutationEntity(id = 1L, accountId = "u1", type = "FAIL_TYPE", targetId = "first", createdAtEpochMillis = 100L))
+        fakeDao.insert(PendingMutationEntity(id = 2L, accountId = "u1", type = "SUCCESS_TYPE", targetId = "second", createdAtEpochMillis = 200L))
+        syncManager = OfflineSyncManager(fakeDao, testScope)
+        syncManager.registerDelegate(object : OfflineSyncDelegate {
+            override val type = "FAIL_TYPE"
+            override suspend fun execute(accountId: String, targetId: String) =
+                Result.Failure(DataError.Network.BAD_REQUEST)
+        })
+        syncManager.registerDelegate(object : OfflineSyncDelegate {
+            override val type = "SUCCESS_TYPE"
+            override suspend fun execute(accountId: String, targetId: String) =
+                Result.Success(Unit)
+        })
+
+        advanceUntilIdle()
+
+        assertEquals(listOf(1L), fakeDao.mutations.map { it.id })
     }
 
     @Test

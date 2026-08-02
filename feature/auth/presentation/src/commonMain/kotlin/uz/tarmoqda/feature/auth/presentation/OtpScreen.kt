@@ -4,232 +4,134 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
-import uz.tarmoqda.core.designsystem.TarmoqdaButton
-import uz.tarmoqda.core.designsystem.premiumBackground
-import uz.tarmoqda.core.designsystem.ScreenHeader
+import uz.tarmoqda.core.designsystem.AuthScreenScaffold
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.feature.auth.resources.*
 
 @Composable
-fun OtpScreen(phone: String, state: OtpState, onAction: (OtpAction) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun OtpScreen(
+    phone: String,
+    state: OtpState,
+    onAction: (OtpAction) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val focusRequester = remember { FocusRequester() }
-    
-    Column(
-        modifier = modifier.fillMaxSize().premiumBackground().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    AuthScreenScaffold(
+        onBack = onBack,
+        modifier = modifier,
+        footerText = stringResource(Res.string.verify_label),
+        onFooterClick = { onAction(OtpAction.Verify) },
+        footerEnabled = state.canVerify,
+        footerLoading = state.isVerifying,
     ) {
-        // Back navigation header
-        ScreenHeader(title = "", onBack = onBack, modifier = Modifier.align(Alignment.Start))
-        
-        Spacer(Modifier.height(16.dp))
-        
-        // Branded Logo Card
+        Text(
+            text = stringResource(Res.string.otp_heading),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(Res.string.otp_supporting, maskedPhone(phone)),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = TarmoqdaSpacing.xs, bottom = TarmoqdaSpacing.lg),
+        )
+
         Box(
-            modifier = Modifier
-                .size(72.dp)
-                .background(Color(0xFF0F2C59), RoundedCornerShape(18.dp)),
-            contentAlignment = Alignment.Center
+            modifier = Modifier.fillMaxWidth().clickable { focusRequester.requestFocus() },
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "T",
-                color = Color.White,
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold
+            BasicTextField(
+                value = state.code,
+                onValueChange = { onAction(OtpAction.CodeChanged(it)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier.fillMaxWidth().height(56.dp).focusRequester(focusRequester).alpha(0.01f),
             )
-        }
-        
-        Spacer(Modifier.height(28.dp))
-        
-        // Main Premium Form Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
             ) {
-                Text(
-                    text = stringResource(Res.string.otp_heading),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                
-                Text(
-                    text = stringResource(Res.string.otp_supporting, maskedPhone(phone)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 28.dp)
-                )
-                
-                // Custom 6-digit OTP code cells
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { focusRequester.requestFocus() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    // Hidden BasicTextField that receives inputs
-                    BasicTextField(
-                        value = state.code,
-                        onValueChange = { onAction(OtpAction.CodeChanged(it)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .focusRequester(focusRequester)
-                            .alpha(0.01f)
-                    )
-                    
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                    ) {
-                        for (i in 0 until 6) {
-                            val char = state.code.getOrNull(i)
-                            val isFocused = state.code.length == i
-                            val cellBgColor = if (isFocused) Color(0xFFF1F5F9) else Color(0xFFF8FAFC)
-                            val cellBorderColor = if (isFocused) Color(0xFF0F2C59) else Color(0xFFE2E8F0)
-                            
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 44.dp, height = 54.dp)
-                                    .background(cellBgColor, RoundedCornerShape(12.dp))
-                                    .border(width = 1.dp, color = cellBorderColor, shape = RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = char?.toString() ?: "",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF0F2C59)
-                                )
-                                if (isFocused) {
-                                    // Soft indicator cursor
-                                    Box(
-                                        modifier = Modifier
-                                            .width(2.dp)
-                                            .height(20.dp)
-                                            .background(Color(0xFF0F2C59))
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                // Error display if present
-                state.error?.let {
-                    Text(
-                        text = it.message(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                }
-                
-                Spacer(Modifier.height(24.dp))
-                
-                // Links row: Resend and Help
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(
-                        onClick = { onAction(OtpAction.Resend) },
-                        enabled = state.canResend
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.resend_label),
-                            fontWeight = FontWeight.Bold,
-                            color = if (state.canResend) Color(0xFF0F2C59) else Color.Gray
-                        )
-                    }
-                    
-                    TextButton(onClick = {}) {
-                        Text(
-                            text = "Need Help?",
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F2C59)
-                        )
-                    }
-                }
-                
-                Spacer(Modifier.height(20.dp))
-                
-                // Premium Linear Countdown Progress Slider
-                val totalDuration = 180f
-                val progress = (state.secondsRemaining / totalDuration).coerceIn(0f, 1f)
-                
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFFF1F5F9))
-                ) {
+                repeat(6) { index ->
+                    val character = state.code.getOrNull(index)
+                    val active = state.code.length == index
+                    val borderColor = if (active) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
                     Box(
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(progress)
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(Color(0xFF34D399), Color(0xFF059669)) // Premium Green gradient
-                                )
-                            )
-                    )
+                            .weight(1f)
+                            .height(54.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.small)
+                            .border(1.dp, borderColor, MaterialTheme.shapes.small),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = character?.toString().orEmpty(),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
-                
-                Text(
-                    text = "${state.secondsRemaining}s remaining",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
             }
         }
-        
-        Spacer(Modifier.height(28.dp))
-        
-        // Large action verify button under the card
-        TarmoqdaButton(
-            text = stringResource(Res.string.verify_label),
-            onClick = { onAction(OtpAction.Verify) },
-            enabled = state.canVerify,
-            loading = state.isVerifying,
-            modifier = Modifier.fillMaxWidth()
+
+        state.error?.let { error ->
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(top = TarmoqdaSpacing.sm),
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text(error.message(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(TarmoqdaSpacing.sm))
+            }
+        }
+
+        Spacer(Modifier.height(TarmoqdaSpacing.md))
+        val time = formatOtpTime(state.secondsRemaining)
+        TextButton(
+            onClick = { onAction(OtpAction.Resend) },
+            enabled = state.canResend,
+            modifier = Modifier.align(Alignment.End),
+        ) {
+            Text(
+                text = if (state.canResend) stringResource(Res.string.resend_label)
+                else stringResource(Res.string.resend_countdown, time),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { (state.secondsRemaining / 180f).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(4.dp),
+            color = MaterialTheme.colorScheme.secondary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
 }
 
-private fun maskedPhone(phone: String): String = if (phone.length >= 4) "+${phone.take(3)} •• ••• •• ${phone.takeLast(2)}" else phone
+private fun maskedPhone(phone: String): String =
+    if (phone.length >= 4) "+${phone.take(3)} •• ••• •• ${phone.takeLast(2)}" else phone
+
+private fun formatOtpTime(seconds: Int): String =
+    "${(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}"
 
 @Composable
 private fun OtpError.message() = when (this) {
@@ -239,4 +141,3 @@ private fun OtpError.message() = when (this) {
     OtpError.RATE_LIMITED -> stringResource(Res.string.error_rate_limited)
     OtpError.SERVER -> stringResource(Res.string.error_server)
 }
-

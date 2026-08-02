@@ -13,6 +13,7 @@ kotlin {
     android {
         compileSdk = libs.findVersion("compileSdk").get().requiredVersion.toInt()
         minSdk = libs.findVersion("minSdk").get().requiredVersion.toInt()
+        withHostTest {}
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(libs.findVersion("jvmTarget").get().requiredVersion))
         }

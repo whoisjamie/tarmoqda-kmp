@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
+import uz.tarmoqda.core.designsystem.ValidationStatusIcon
 import uz.tarmoqda.feature.auth.domain.AccountValidationError
 import uz.tarmoqda.feature.auth.resources.*
 
@@ -91,8 +92,8 @@ private fun UsernameField(value: String, onChange: (String) -> Unit, error: Acco
 @Composable
 private fun availabilityIndicator(availability: UsernameAvailability): (@Composable () -> Unit)? = when (availability) {
     UsernameAvailability.CHECKING -> { { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) } }
-    UsernameAvailability.AVAILABLE -> { { Text("✓", color = Color(0xFF059669), fontWeight = FontWeight.Bold) } }
-    UsernameAvailability.TAKEN -> { { Text("✕", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) } }
+    UsernameAvailability.AVAILABLE -> { { ValidationStatusIcon(success = true) } }
+    UsernameAvailability.TAKEN -> { { ValidationStatusIcon(success = false) } }
     UsernameAvailability.IDLE -> null
 }
 

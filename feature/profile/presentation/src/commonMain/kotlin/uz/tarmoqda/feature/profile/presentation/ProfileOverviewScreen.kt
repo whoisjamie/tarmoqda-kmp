@@ -6,20 +6,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.mohamedrejeb.calf.io.getName
@@ -48,6 +55,12 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
 import uz.tarmoqda.core.designsystem.CachedStatusChip
+import uz.tarmoqda.core.designsystem.GroupDivider
+import uz.tarmoqda.core.designsystem.GroupedSurface
+import uz.tarmoqda.core.designsystem.ScreenTitle
+import uz.tarmoqda.core.designsystem.StatePanel
+import uz.tarmoqda.core.designsystem.TarmoqdaColors
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.premiumBackground
 import uz.tarmoqda.feature.profile.domain.ProfileSection
 import uz.tarmoqda.feature.profile.domain.completion
@@ -55,7 +68,7 @@ import uz.tarmoqda.feature.profile.resources.Res
 import uz.tarmoqda.feature.profile.resources.*
 
 @Composable
-fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOverviewAction) -> Unit, assetBaseUrl: String) {
+fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOverviewAction) -> Unit, assetBaseUrl: String, onPreview: () -> Unit = {}) {
     val snapshot = state.snapshot
     if (state.isInitialLoading && snapshot == null) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -65,48 +78,76 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
         return
     }
     val completion = snapshot?.let { it.profile.completion() }
-    Column(
+    LazyColumn(
         Modifier
             .fillMaxSize()
             .premiumBackground()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = TarmoqdaSpacing.lg),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = TarmoqdaSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
     ) {
-        Text(stringResource(Res.string.profile_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-
-        ProfileAvatar(
-            avatarUrl = snapshot?.profile?.avatarUrl?.let { resolveAssetUrl(assetBaseUrl, it) },
-            isUploading = state.isUploadingAvatar,
-            onImagePicked = { bytes, fileName, mimeType -> onAction(ProfileOverviewAction.UploadAvatar(bytes, fileName, mimeType)) },
-            onRemove = { onAction(ProfileOverviewAction.RemoveAvatar) },
-        )
-        state.avatarError?.let { Text(stringResource(it.resource()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-
-        CachedStatusChip(
-            visible = snapshot?.isOffline == true || snapshot?.isStale == true,
-            label = stringResource(if (snapshot?.isOffline == true) Res.string.profile_offline else Res.string.profile_stale)
-        )
-
-        if (state.refreshError != null && snapshot?.profile == null) {
-            StatusCard(stringResource(Res.string.profile_error))
-            TarmoqdaButton(
-                text = stringResource(Res.string.profile_retry),
-                onClick = { onAction(ProfileOverviewAction.Refresh) },
-                modifier = Modifier.fillMaxWidth()
-            )
+        item { ScreenTitle(stringResource(Res.string.profile_title)) }
+        item {
+            TarmoqdaCard(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(TarmoqdaSpacing.lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
+                ) {
+                    ProfileAvatar(
+                        avatarUrl = snapshot?.profile?.avatarUrl?.let { resolveAssetUrl(assetBaseUrl, it) },
+                        isUploading = state.isUploadingAvatar,
+                        onImagePicked = { bytes, fileName, mimeType -> onAction(ProfileOverviewAction.UploadAvatar(bytes, fileName, mimeType)) },
+                        onRemove = { onAction(ProfileOverviewAction.RemoveAvatar) },
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs)) {
+                        val profile = snapshot?.profile
+                        Text(
+                            listOfNotNull(profile?.firstName, profile?.lastName).filter(String::isNotBlank).joinToString(" ").ifBlank { stringResource(Res.string.profile_title) },
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        profile?.headline?.takeIf(String::isNotBlank)?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        CachedStatusChip(
+                            visible = snapshot?.isOffline == true || snapshot?.isStale == true,
+                            label = stringResource(if (snapshot?.isOffline == true) Res.string.profile_offline else Res.string.profile_stale),
+                        )
+                        if (profile != null) {
+                            TarmoqdaButton(
+                                text = stringResource(Res.string.profile_preview),
+                                onClick = onPreview,
+                                secondary = true,
+                            )
+                        }
+                    }
+                }
+            }
         }
-        if (snapshot?.profile == null && state.refreshError == null) Text(stringResource(Res.string.profile_empty))
+        state.avatarError?.let { error ->
+            item { StatePanel { Text(stringResource(error.resource()), color = MaterialTheme.colorScheme.error) } }
+        }
+        if (state.refreshError != null && snapshot?.profile == null) {
+            item {
+                StatePanel {
+                    Text(stringResource(Res.string.profile_error), color = MaterialTheme.colorScheme.error)
+                    TarmoqdaButton(text = stringResource(Res.string.profile_retry), onClick = { onAction(ProfileOverviewAction.Refresh) }, secondary = true)
+                }
+            }
+        }
+        if (snapshot?.profile == null && state.refreshError == null) item { StatePanel { Text(stringResource(Res.string.profile_empty)) } }
         if (completion != null) {
-            TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(Res.string.profile_completion), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            item {
+                TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
+                    Text(stringResource(Res.string.profile_completion), style = MaterialTheme.typography.titleMedium)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("${completion.percent}%", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("${completion.percent}%", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                         Text(
                             text = stringResource(if (completion.missing.isEmpty()) Res.string.profile_ready else Res.string.profile_missing),
                             style = MaterialTheme.typography.bodyMedium,
@@ -117,62 +158,54 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
                     LinearProgressIndicator(
                         progress = { completion.percent / 100f },
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = progressDescription },
+                        color = if (completion.missing.isEmpty()) TarmoqdaColors.Success else MaterialTheme.colorScheme.secondary,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     )
                 }
             }
-
-            Spacer(Modifier.height(4.dp))
-
+            }
             val editableSections = setOf(ProfileSection.BASICS, ProfileSection.CONTACT, ProfileSection.SKILLS, ProfileSection.EXPERIENCE, ProfileSection.EDUCATION, ProfileSection.JOB_PREFERENCES)
             val visibleSections = editableSections.toList() + completion.missing.filterNot(editableSections::contains)
-            visibleSections.forEach { section ->
-                // Every section routes somewhere: SUMMARY has no dedicated editor and opens the Basics editor.
-                SectionCard(
-                    label = section.resource(),
-                    enabled = true,
-                    onClick = { onAction(ProfileOverviewAction.OpenSection(section)) },
-                )
+            item {
+                GroupedSurface {
+                    visibleSections.forEachIndexed { index, section ->
+                        SectionRow(section = section, onClick = { onAction(ProfileOverviewAction.OpenSection(section)) })
+                        if (index != visibleSections.lastIndex) GroupDivider()
+                    }
+                }
             }
         }
-        if (snapshot?.isRefreshing == true) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Spacer(Modifier.height(24.dp))
+        if (snapshot?.isRefreshing == true) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
     }
 }
 
 @Composable
-private fun StatusCard(message: String) {
-    TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
-        Text(message, Modifier.padding(16.dp))
-    }
-}
-
-@Composable
-private fun SectionCard(label: StringResource, enabled: Boolean, onClick: () -> Unit) {
-    TarmoqdaCard(
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-        onClick = if (enabled) onClick else null
+private fun SectionRow(section: ProfileSection, onClick: () -> Unit) {
+    val label = stringResource(section.resource())
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(TarmoqdaSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
     ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp), 
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "✦",
-                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(end = 12.dp),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-            }
-            if (enabled) {
-                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Icon(section.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
         }
+        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+private fun ProfileSection.icon(): ImageVector = when (this) {
+    ProfileSection.BASICS, ProfileSection.SUMMARY -> Icons.Default.AccountCircle
+    ProfileSection.CONTACT -> Icons.Default.Email
+    ProfileSection.SKILLS -> Icons.Default.Star
+    ProfileSection.EXPERIENCE -> Icons.Default.Build
+    ProfileSection.EDUCATION -> Icons.AutoMirrored.Filled.List
+    ProfileSection.JOB_PREFERENCES -> Icons.Default.Settings
+}
 private fun ProfileSection.resource(): StringResource = when (this) {
     ProfileSection.BASICS -> Res.string.profile_basics
     ProfileSection.SUMMARY -> Res.string.profile_summary
@@ -236,7 +269,7 @@ private fun ProfileAvatar(
                 contentScale = ContentScale.Crop,
             )
         } else {
-            Text("+", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Default.AddCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
         }
         if (isUploading) {
             Box(

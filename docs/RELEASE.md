@@ -6,6 +6,12 @@ Release gates include builds/tests, privacy and permission copy, icon/splash, si
 
 Run `./scripts/verify.sh` before a release candidate. It checks module/source boundaries, runs all shared tests, produces debug and optimized release Android APKs, compiles iOS and—on macOS—builds native Debug and Release simulator applications without signing.
 
+Release metadata and Xcode settings must declare iOS 15.0 or later. The architecture gate keeps the checked-in Xcode project and its generator aligned with ADR 0002; lowering the target below Kotlin 2.4's supported floor is not an accepted release workaround.
+
+The Android release toolchain is pinned to AGP 9.3.0 with Gradle 9.6.1 so R8 supports Kotlin 2.4 metadata during optimized builds. Direct prerelease dependency versions are release-gate failures; Material3 1.11.0-alpha07 is the sole documented exception because it is the Material artifact bundled by the approved stable Compose Multiplatform 1.11.1 release.
+
 Debug uses `uz.tarmoqda.tarmoqda.kmp.dev`, a `-dev` version suffix and the development environment. Release uses `uz.tarmoqda.tarmoqda.kmp` and production by default. The Flutter production identifier is not claimed until replacement approval, signing, domain association and rollback readiness are complete.
 
-No CI pipeline is configured yet (see `docs/TESTING.md`); `scripts/verify.sh` must be run locally before a release candidate. Signing credentials, Firebase configuration and store secrets remain outside source control.
+GitHub Actions runs the same verification script for pushes to `main` and pull requests. An Android GitHub Release is created only from a semantic version tag such as `v1.2.3`. The tag supplies `TARMOQDA_VERSION_NAME`; the required `ANDROID_VERSION_CODE` repository variable supplies a positive, monotonically increasing Play Store build number. Gradle defaults to `0.1.0`/`1` only for local builds when these inputs are absent and rejects malformed values.
+
+The tag workflow fails before building when any signing secret is missing, validates the version inputs, runs the architecture gate, and then publishes the signed AAB, APK and R8 mapping. `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` remain GitHub secrets; Firebase configuration and all store credentials remain outside source control. Local release builds may remain unsigned when no signing environment variables are provided, but a partial signing environment is rejected.

@@ -19,8 +19,10 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
 import uz.tarmoqda.core.designsystem.ScreenHeader
+import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge
 import uz.tarmoqda.feature.notifications.domain.AppNotification
 import uz.tarmoqda.feature.notifications.resources.Res
@@ -45,8 +47,8 @@ fun NotificationCenterScreen(
         Modifier
             .fillMaxSize()
             .premiumBackground()
-            .padding(16.dp), 
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = TarmoqdaSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md)
     ) {
         ScreenHeader(
             title = stringResource(Res.string.notifications_title),
@@ -65,7 +67,7 @@ fun NotificationCenterScreen(
             },
         )
         
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { 
+        Row(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
             FilterChip(
                 selected = !state.unreadOnly, 
                 onClick = { onUnreadOnly(false) }, 
@@ -81,17 +83,9 @@ fun NotificationCenterScreen(
         CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.notifications_stale else Res.string.notifications_cached))
         
         if (state.mutationError != null) {
-            TarmoqdaCard(modifier = Modifier.fillMaxWidth()) { 
-                Row(
-                    Modifier.fillMaxWidth().padding(12.dp), 
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) { 
-                    Text(stringResource(Res.string.notifications_mutation_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onDismissMutationError) { 
-                        Text(stringResource(Res.string.notifications_dismiss)) 
-                    } 
-                } 
+            StatePanel {
+                Text(stringResource(Res.string.notifications_mutation_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                TarmoqdaButton(text = stringResource(Res.string.notifications_dismiss), onClick = onDismissMutationError, secondary = true)
             }
         }
         
@@ -103,7 +97,11 @@ fun NotificationCenterScreen(
             emptyMessage = if (state.items.isEmpty()) stringResource(if (state.unreadOnly) Res.string.notifications_no_unread else Res.string.notifications_empty) else null
         )
         
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+        ) {
             items(state.items, key = AppNotification::id) { item -> 
                 NotificationCard(item, { onOpen(item) }, { onDelete(item.id) }) 
             }
@@ -146,7 +144,7 @@ fun NotificationCenterScreen(
             }, 
         onClick = onOpen
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(TarmoqdaSpacing.md), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
             Row(
                 Modifier.fillMaxWidth(), 
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -163,7 +161,7 @@ fun NotificationCenterScreen(
                         style = MaterialTheme.typography.titleMedium
                     )
                     if (!item.read) {
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(TarmoqdaSpacing.xs))
                         TarmoqdaStatusBadge(label = stringResource(Res.string.notifications_new))
                     }
                 }
@@ -199,5 +197,4 @@ fun NotificationCenterScreen(
     }
 }
 private fun Long.displayTime(): String { val value = kotlin.time.Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()); return "${value.date} ${value.hour.toString().padStart(2, '0')}:${value.minute.toString().padStart(2, '0')}" }
-
 

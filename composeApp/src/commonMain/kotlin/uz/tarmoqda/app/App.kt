@@ -42,6 +42,7 @@ import uz.tarmoqda.core.navigation.InterviewDetailRoute
 import uz.tarmoqda.core.navigation.NotificationsRoute
 import uz.tarmoqda.core.navigation.MessagesRoute
 import uz.tarmoqda.core.navigation.ProfileRoute
+import uz.tarmoqda.core.navigation.ProfilePreviewRoute
 import uz.tarmoqda.core.navigation.SettingsRoute
 import uz.tarmoqda.core.navigation.ProfileBasicsRoute
 import uz.tarmoqda.core.navigation.ProfileContactRoute
@@ -82,6 +83,7 @@ import uz.tarmoqda.core.platform.currentEpochMillis
 import uz.tarmoqda.core.platform.observeConnectivity
 import uz.tarmoqda.feature.profile.domain.ProfileRepository
 import uz.tarmoqda.feature.profile.presentation.ProfileOverviewScreen
+import uz.tarmoqda.feature.profile.presentation.ProfilePreviewScreen
 import uz.tarmoqda.feature.profile.presentation.ProfileOverviewViewModel
 import uz.tarmoqda.feature.profile.presentation.ProfileOverviewEvent
 import uz.tarmoqda.feature.profile.presentation.BasicsEditorScreen
@@ -149,7 +151,7 @@ import uz.tarmoqda.feature.settings.presentation.SettingsViewModel
  * through Koin parameters.
  */
 @Composable
-fun App() {
+fun App(onRequestNotificationPermission: () -> Unit = {}) {
     val appPreferences = koinInject<AppPreferences>()
     val profileRepository = koinInject<ProfileRepository>()
     val syncManager = koinInject<OfflineSyncManager>()
@@ -177,8 +179,8 @@ fun App() {
             ImageLoader.Builder(it).components { add(KtorNetworkFetcherFactory()) }.build()
         }
     }
-    // Resync queued offline mutations (notification read/delete, conversation archive) the
-    // moment connectivity returns, instead of waiting for the next app launch or new mutation.
+    // Drain any persisted legacy mutation rows when connectivity returns. Current user actions
+    // remain server-confirmed and are not added to this queue.
     LaunchedEffect(Unit) {
         observeConnectivity().collect { online -> if (online) syncManager.triggerSync() }
     }
@@ -349,8 +351,13 @@ fun App() {
                             }
                         }
                     }
-                    ProfileOverviewScreen(state, viewModel::onAction, assetBaseUrl)
+                    ProfileOverviewScreen(state, viewModel::onAction, assetBaseUrl) { navController.navigate(ProfilePreviewRoute) }
                 }
+            }
+            composable<ProfilePreviewRoute> {
+                val id = accountId ?: return@composable
+                val viewModel = koinViewModel<ProfileOverviewViewModel>(key = "profile-$id", parameters = { parametersOf(id) })
+                ProfilePreviewScreen(viewModel.state.collectAsStateWithLifecycle().value.snapshot?.profile) { navController.popBackStack() }
             }
             composable<ProfileBasicsRoute> {
                 val id = accountId ?: return@composable
@@ -453,6 +460,7 @@ fun App() {
             }
             composable<NotificationsRoute> {
                 val id = accountId ?: return@composable
+                LaunchedEffect(Unit) { onRequestNotificationPermission() }
                 val viewModel = koinViewModel<NotificationCenterViewModel>(key = "notifications-$id", parameters = { parametersOf(id) })
                 NotificationCenterScreen(
                     viewModel.state.collectAsStateWithLifecycle().value,

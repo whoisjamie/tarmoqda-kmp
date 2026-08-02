@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
+import uz.tarmoqda.core.designsystem.ValidationStatusIcon
 import uz.tarmoqda.feature.auth.resources.*
 
 @Composable
@@ -81,7 +82,7 @@ fun PhoneEntryScreen(state: PhoneEntryState, onAction: (PhoneEntryAction) -> Uni
 
 @Composable private fun phoneAvailabilityIndicator(availability: PhoneAvailability): (@Composable () -> Unit)? = when (availability) {
     PhoneAvailability.CHECKING -> { { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) } }
-    PhoneAvailability.AVAILABLE -> { { Text("✓", color = Color(0xFF059669), fontWeight = FontWeight.Bold) } }
-    PhoneAvailability.TAKEN -> { { Text("✕", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) } }
+    PhoneAvailability.AVAILABLE -> { { ValidationStatusIcon(success = true) } }
+    PhoneAvailability.TAKEN -> { { ValidationStatusIcon(success = false) } }
     PhoneAvailability.IDLE -> null
 }

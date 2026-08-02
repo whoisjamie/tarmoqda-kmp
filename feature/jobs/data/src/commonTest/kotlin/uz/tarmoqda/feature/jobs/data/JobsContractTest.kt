@@ -8,6 +8,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.feature.jobs.domain.JobFilters
 import kotlin.test.*
@@ -41,6 +42,20 @@ class JobsContractTest {
         val engine = MockEngine { respond("""{"data":{"job":{"title":"Missing ID"}}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
         val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
         assertIs<Result.Failure<*>>(KtorJobsRepository(client).detail("j1"))
+    }
+
+    @Test fun successfulJobListsRejectOneMalformedRecordInsteadOfReturningPartialData() = runTest {
+        val paged = KtorJobsRepository(client("""{"data":{"jobs":[{"_id":"j1","title":"Engineer"},{"title":"Missing ID"}]}}"""))
+        val array = KtorJobsRepository(client("""{"data":[{"_id":"j1","title":"Engineer"},{"_id":"j2"}]}"""))
+
+        assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(paged.search(JobFilters(), 1, 20)).error)
+        assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(array.recommended("u1", 20)).error)
+    }
+
+    @Test fun malformedScreeningQuestionRejectsItsJob() = runTest {
+        val repository = KtorJobsRepository(client("""{"data":{"job":{"_id":"j1","title":"Engineer","questions":[{"question":"Why?"},{}]}}}"""))
+
+        assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository.detail("j1")).error)
     }
 
     @Test fun authenticatedDiscoveryUsesVerifiedPathsAndPagination() = runTest {
@@ -83,6 +98,15 @@ class JobsContractTest {
         assertEquals(3, page.pages) // ceil(45 / 20)
     }
 
+    @Test fun successfulCompanyListRejectsOneMalformedRecordInsteadOfReturningPartialData() = runTest {
+        val repository = KtorJobsRepository(client("""{"data":{"companies":[{"_id":"c1","name":"Acme"},{"_id":"c2"}]}}"""))
+
+        assertEquals(
+            DataError.Network.SERIALIZATION,
+            assertIs<Result.Failure<DataError.Network>>(repository.searchCompanies(uz.tarmoqda.feature.jobs.domain.CompanyFilters(), 1, 20)).error,
+        )
+    }
+
     @Test fun companyCombinesProfileAndOpenJobs() = runTest {
         var call = 0
         val engine = MockEngine { request -> call++; val body = if (request.url.encodedPath.endsWith("/jobs")) """{"data":{"jobs":[{"_id":"j1","title":"Engineer"}]}}""" else """{"data":{"company":{"_id":"c1","name":"Acme","status":"verified"}}}"""; respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
@@ -91,5 +115,11 @@ class JobsContractTest {
         assertTrue(snapshot.company.verified)
         assertEquals("j1", snapshot.jobs.single().id)
         assertEquals(2, call)
+    }
+
+    private fun client(body: String) = HttpClient(MockEngine {
+        respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+    }) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
     }
 }

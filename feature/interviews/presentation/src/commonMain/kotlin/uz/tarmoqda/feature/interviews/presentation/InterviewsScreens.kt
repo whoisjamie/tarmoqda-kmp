@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,8 +34,8 @@ import uz.tarmoqda.feature.interviews.resources.*
         Modifier
             .fillMaxSize()
             .premiumBackground()
-            .padding(16.dp), 
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = TarmoqdaSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md)
     ) { 
         ScreenHeader(stringResource(Res.string.interviews_title), onBack)
         
@@ -48,19 +49,15 @@ import uz.tarmoqda.feature.interviews.resources.*
             emptyMessage = if (state.items.isEmpty()) stringResource(Res.string.interviews_empty) else null
         )
         
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { 
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
             listOf(InterviewBucket.UPCOMING, InterviewBucket.PAST, InterviewBucket.CANCELLED).forEach { bucket -> 
                 grouped[bucket]?.takeIf(List<Interview>::isNotEmpty)?.let { entries -> 
                     item(key = "header-$bucket") { 
-                        Text(
-                            text = bucket.label(), 
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        ) 
+                        SectionHeader(title = bucket.label(), modifier = Modifier.padding(top = TarmoqdaSpacing.sm))
                     }
                     items(entries, key = Interview::id) { interview -> 
                         TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpen(interview.id) }) { 
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { 
+                            Column(Modifier.padding(TarmoqdaSpacing.md), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
                                 Text(interview.title, style = MaterialTheme.typography.titleMedium)
                                 Text(interview.company?.name.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(interview.localDateTime(), style = MaterialTheme.typography.bodySmall)
@@ -89,35 +86,21 @@ fun InterviewDetailScreen(
     onCalendar: (CalendarEvent) -> Boolean,
     onCompany: (String) -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .premiumBackground()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        ScreenHeader(
-            title = stringResource(Res.string.interviews_title), 
-            onBack = onBack
-        )
-        
+    Column(Modifier.fillMaxSize().premiumBackground()) {
+        ScreenHeader(title = stringResource(Res.string.interviews_title), onBack = onBack, modifier = Modifier.padding(horizontal = TarmoqdaSpacing.sm))
         if (interview == null) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-            ) {
-                Text(stringResource(Res.string.interview_unavailable), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
+            Box(Modifier.weight(1f).padding(TarmoqdaSpacing.lg), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                StatePanel { Text(stringResource(Res.string.interview_unavailable), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium) }
             }
-            return@Column
-        }
-        
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
+            ) {
+            item {
             TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
                     Text(interview.title, style = MaterialTheme.typography.headlineMedium)
                     interview.company?.let { company ->
                         val companyId = company.id
@@ -134,9 +117,10 @@ fun InterviewDetailScreen(
                     }
                 }
             }
-            
+            }
+            item {
             TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
                     Text(interview.localDateTime(), style = MaterialTheme.typography.titleLarge)
                     Text(
                         stringResource(Res.string.interview_timezone, TimeZone.currentSystemDefault().id),
@@ -178,19 +162,23 @@ fun InterviewDetailScreen(
                     }
                 }
             }
-            
+            }
             interview.location?.takeIf(String::isNotBlank)?.let { location ->
+                item {
                 TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.padding(TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
                         Text(stringResource(Res.string.interview_location_label), style = MaterialTheme.typography.titleMedium)
                         Text(location, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+                }
             }
-            
-            Spacer(Modifier.weight(1f))
-            
-            if (interview.status != InterviewStatus.CANCELLED && interview.bucket(nowEpochMillis) != InterviewBucket.PAST) {
+            if (interview.type == InterviewType.VIDEO && interview.safeWebLink == null && interview.status == InterviewStatus.SCHEDULED) {
+                item { StatePanel { Text(stringResource(Res.string.interview_missing_link), color = MaterialTheme.colorScheme.error) } }
+            }
+            }
+            if (interview.status != InterviewStatus.CANCELLED && interview.bucket(nowEpochMillis) != InterviewBucket.PAST) Surface(color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
                 interview.safeWebLink?.let {
                     TarmoqdaButton(text = stringResource(Res.string.interview_join), onClick = { onJoin(it) }, modifier = Modifier.fillMaxWidth())
                 }
@@ -218,13 +206,6 @@ fun InterviewDetailScreen(
                     )
                 }
             }
-            
-            if (interview.type == InterviewType.VIDEO && interview.safeWebLink == null && interview.status == InterviewStatus.SCHEDULED) {
-                Text(
-                    text = stringResource(Res.string.interview_missing_link), 
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
             }
         }
     }

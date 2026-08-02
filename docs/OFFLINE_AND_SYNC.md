@@ -2,9 +2,9 @@
 
 Room is the UI source of truth. Repositories use stale-while-revalidate and expose data plus refresh, offline, stale and last-updated metadata. Search keys are normalized; server records are deduplicated by stable IDs.
 
-Safe queued mutations are save/unsave job, notification read/delete, messages with a stable client ID and local drafts. Authentication, OTP, application submit/withdraw, account deletion, destructive profile mutations and vanished-file uploads are never queued.
+No first-release remote mutation is newly persisted to the synchronization queue. The verified notification and conversation mutation contracts expose neither idempotency keys nor an explicit accepted-pending state, so their screens may update optimistically but must roll back and return a typed failure unless the server confirms success. Authentication, OTP, job save/unsave, message send, application submit/withdraw, profile mutations, account deletion and vanished-file uploads are likewise never queued. Drafts and failed messages may remain in their active presentation state for explicit retry, but they are not represented as delivered.
 
-Queue processing uses connectivity constraints, exponential backoff with jitter, maximum attempts, idempotency keys and a visible terminal failure. Server acknowledgement replaces a local message without duplicating it. Logout, account change, deletion or unrecoverable refresh failure clears user-scoped rows and queued work transactionally.
+The Room `pending_mutations` table remains as a compatibility path for rows written by earlier KMP builds. Its manager serializes processing, retains rows whose feature delegate has not registered yet, retries when that delegate or connectivity becomes available, deletes only server-confirmed successes, and retains terminal failures instead of silently discarding user intent. New feature code must not enqueue into this table until the backend supplies an idempotent mutation contract and the domain/UI can represent pending and terminal states truthfully. Logout, account change, deletion or unrecoverable refresh failure clears user-scoped rows and legacy queued work with the other protected data.
 
 Cache expiry affects freshness presentation, not whether useful content is immediately removed. Authorization, permission and validation failures must never be hidden by cached fallback.
 

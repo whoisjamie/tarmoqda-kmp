@@ -10,91 +10,167 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/**
- * Shared back-navigation + title header bar.
- *
- * Used by form screens and feature details to provide standard, accessible back behavior.
- * If title is empty, it acts as a simple back button header.
- *
- * @param title The localized heading text.
- * @param onBack Callback triggered on clicking the left arrow.
- * @param trailing Optional trailing content (e.g. action buttons).
- */
 @Composable
 fun ScreenHeader(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     titleModifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.headlineMedium,
+    style: TextStyle = MaterialTheme.typography.headlineSmall,
+    backContentDescription: String = title,
     trailing: @Composable () -> Unit = {},
 ) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←") }
-            Text(title, style = style, modifier = titleModifier)
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = TarmoqdaSizes.minimumTouchTarget),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.size(TarmoqdaSizes.minimumTouchTarget)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = backContentDescription.ifBlank { null },
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            if (title.isNotBlank()) {
+                Text(
+                    text = title,
+                    style = style,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = titleModifier.semantics { heading() },
+                )
+            }
         }
         trailing()
     }
 }
 
-/**
- * Shared status chip denoting cached/offline data.
- *
- * Placed in headers or lists to inform candidates when data is stale-cache fallback
- * due to network failure.
- *
- * @param visible True if the data is stale/cached.
- * @param label The localized string warning (e.g. "Oflayn rejim").
- */
+@Composable
+fun ScreenTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (supportingText != null) {
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    action: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (supportingText != null) {
+                Text(
+                    text = supportingText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        action()
+    }
+}
+
 @Composable
 fun CachedStatusChip(visible: Boolean, label: String) {
-    if (visible) AssistChip(onClick = {}, label = { Text(label) })
+    if (visible) {
+        AssistChip(
+            onClick = {},
+            label = { Text(label) },
+            colors = AssistChipDefaults.assistChipColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ),
+            border = null,
+        )
+    }
 }
 
-/**
- * Chip indicating that offline changes are queued and will sync automatically once the device
- * is back online (e.g. a notification marked read, or a conversation archived, while offline).
- *
- * @param count Number of mutations currently queued; the chip renders only when this is positive.
- * @param label Pre-localized text to show (e.g. "3 changes will sync when online").
- */
 @Composable
 fun PendingSyncChip(count: Int, label: String) {
-    if (count > 0) AssistChip(onClick = {}, label = { Text(label) })
+    if (count > 0) {
+        AssistChip(
+            onClick = {},
+            label = { Text(label) },
+            colors = AssistChipDefaults.assistChipColors(
+                containerColor = TarmoqdaColors.WarningContainer,
+                labelColor = TarmoqdaColors.Warning,
+            ),
+            border = null,
+        )
+    }
 }
 
-/**
- * Helper component representing standard states of paginated or detailed lists.
- * Handles circular loaders, errors with retry callbacks, and empty list messages.
- */
 @Composable
 fun ListStatus(
     loading: Boolean,
@@ -104,25 +180,38 @@ fun ListStatus(
     emptyMessage: String? = null,
 ) {
     when {
-        loading -> CircularProgressIndicator()
-        errorMessage != null -> {
-            Text(errorMessage, color = MaterialTheme.colorScheme.error)
-            if (onRetry != null && retryLabel != null) Button(onClick = onRetry) { Text(retryLabel) }
+        loading -> StatePanel { CircularProgressIndicator(strokeWidth = 2.dp) }
+        errorMessage != null -> StatePanel {
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
+            if (onRetry != null && retryLabel != null) {
+                TarmoqdaButton(text = retryLabel, onClick = onRetry, secondary = true)
+            }
         }
-        emptyMessage != null -> Text(emptyMessage)
+        emptyMessage != null -> StatePanel {
+            Text(emptyMessage, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
-/**
- * Branded main call-to-action button supporting primary/secondary colors and loading indicators.
- *
- * Ensures a minimum touch target height of 52dp. Disables interaction when loading or disabled.
- *
- * @param text The button label.
- * @param onClick Action callback on click.
- * @param loading Renders a spinner inside the button and disables clicks when true.
- * @param secondary Renders an outlined style instead of filled primary style.
- */
+@Composable
+fun StatePanel(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(TarmoqdaSpacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
+            content = content,
+        )
+    }
+}
+
 @Composable
 fun TarmoqdaButton(
     text: String,
@@ -132,57 +221,47 @@ fun TarmoqdaButton(
     loading: Boolean = false,
     secondary: Boolean = false,
 ) {
-    val shape = MaterialTheme.shapes.medium
+    val buttonModifier = modifier.heightIn(min = TarmoqdaSizes.controlHeight)
     if (secondary) {
         OutlinedButton(
             onClick = onClick,
-            modifier = modifier.height(52.dp),
+            modifier = buttonModifier,
             enabled = enabled && !loading,
-            shape = shape,
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.primary
-            )
+            shape = MaterialTheme.shapes.medium,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            border = ButtonDefaults.outlinedButtonBorder(enabled && !loading),
         ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(text, style = MaterialTheme.typography.labelLarge)
-            }
+            ButtonContent(text = text, loading = loading, color = MaterialTheme.colorScheme.primary)
         }
     } else {
         Button(
             onClick = onClick,
-            modifier = modifier.height(52.dp),
+            modifier = buttonModifier,
             enabled = enabled && !loading,
-            shape = shape,
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(text, style = MaterialTheme.typography.labelLarge)
-            }
+            ButtonContent(text = text, loading = loading, color = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }
 
-/**
- * Branded input field component.
- *
- * Wraps [OutlinedTextField] with a medium rounded-corner shape, error support,
- * custom icons (leading/trailing), and standard typography.
- */
+@Composable
+private fun ButtonContent(text: String, loading: Boolean, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        if (loading) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = color, strokeWidth = 2.dp)
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 @Composable
 fun TarmoqdaTextField(
     value: String,
@@ -197,6 +276,7 @@ fun TarmoqdaTextField(
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     singleLine: Boolean = true,
+    minLines: Int = 1,
 ) {
     OutlinedTextField(
         value = value,
@@ -211,43 +291,55 @@ fun TarmoqdaTextField(
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         singleLine = singleLine,
+        minLines = minLines,
         shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedBorderColor = MaterialTheme.colorScheme.secondary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        ),
     )
 }
 
-/**
- * Branded card wrapper using clean outline borders and consistent medium rounding.
- * Used for listing job openings, screening steps, and application statuses.
- */
 @Composable
 fun TarmoqdaCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.medium
+    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     if (onClick != null) {
-        OutlinedCard(
-            onClick = onClick,
-            modifier = modifier,
-            shape = shape,
-            content = content
-        )
+        Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, elevation = elevation, content = content)
     } else {
-        OutlinedCard(
-            modifier = modifier,
-            shape = shape,
-            content = content
-        )
+        Card(modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, elevation = elevation, content = content)
     }
 }
 
-/**
- * Branded status badge pill.
- *
- * Typically used to display application stages (Applied, Screening, Interview, Offered, etc.)
- * with dedicated matching state colors.
- */
+@Composable
+fun GroupedSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+fun GroupDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(
+        modifier = modifier.padding(start = TarmoqdaSpacing.md),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
 @Composable
 fun TarmoqdaStatusBadge(
     label: String,
@@ -255,34 +347,28 @@ fun TarmoqdaStatusBadge(
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
 ) {
-    androidx.compose.material3.Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(50),
-        color = containerColor,
-        contentColor = contentColor
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-        }
+    Surface(modifier = modifier, shape = RoundedCornerShape(50), color = containerColor, contentColor = contentColor) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = TarmoqdaSpacing.sm, vertical = TarmoqdaSpacing.xs),
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 
-/**
- * Shared scaffold for onboarding/auth form screens: back header, branded logo badge, a form
- * card, and a bottom-pinned primary action button. Used by every screen in the phone/OTP/password
- * signup and recovery flow so the chrome stays visually identical without copy-pasting it.
- *
- * @param onBack Callback for the header's back button.
- * @param footerText Label of the bottom-pinned primary action button.
- * @param onFooterClick Callback for the primary action button.
- * @param cardContent Form content placed inside the card, below the logo badge.
- */
+@Composable
+fun ValidationStatusIcon(success: Boolean, modifier: Modifier = Modifier) {
+    Icon(
+        imageVector = if (success) Icons.Default.Check else Icons.Default.Close,
+        contentDescription = null,
+        tint = if (success) TarmoqdaColors.Success else MaterialTheme.colorScheme.error,
+        modifier = modifier,
+    )
+}
+
 @Composable
 fun AuthScreenScaffold(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     footerText: String,
     onFooterClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -290,55 +376,55 @@ fun AuthScreenScaffold(
     footerLoading: Boolean = false,
     cardContent: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxSize().premiumBackground().padding(24.dp)) {
+    Box(modifier = modifier.fillMaxSize().premiumBackground()) {
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxSize().padding(horizontal = TarmoqdaSpacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ScreenHeader(title = "", onBack = onBack, modifier = Modifier.align(Alignment.Start))
-            Spacer(Modifier.height(16.dp))
-            Box(
-                modifier = Modifier.size(72.dp).background(TarmoqdaColors.PrimaryBlue, RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "T", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+            if (onBack != null) {
+                ScreenHeader(title = "", onBack = onBack, modifier = Modifier.fillMaxWidth())
+            } else {
+                Spacer(Modifier.height(TarmoqdaSizes.minimumTouchTarget))
             }
-            Spacer(Modifier.height(28.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, content = cardContent)
+                Spacer(Modifier.height(TarmoqdaSpacing.lg))
+                Text(
+                    text = "Tarmoqda",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.Start),
+                )
+                Spacer(Modifier.height(TarmoqdaSpacing.xl))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.xl),
+                        horizontalAlignment = Alignment.Start,
+                        content = cardContent,
+                    )
+                }
+                Spacer(Modifier.height(TarmoqdaSpacing.lg))
             }
-            Spacer(Modifier.height(100.dp))
+            Surface(color = MaterialTheme.colorScheme.background) {
+                TarmoqdaButton(
+                    text = footerText,
+                    onClick = onFooterClick,
+                    enabled = footerEnabled,
+                    loading = footerLoading,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = TarmoqdaSpacing.md),
+                )
+            }
         }
-        TarmoqdaButton(
-            text = footerText,
-            onClick = onFooterClick,
-            enabled = footerEnabled,
-            loading = footerLoading,
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-        )
     }
 }
 
-/**
- * Extension modifier that applies a premium, vertical gradient background.
- * Adapts automatically to light/dark themes to ensure professional styling.
- */
 @Composable
-fun Modifier.premiumBackground(): Modifier {
-    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-    val startColor = if (isDark) Color(0xFF080C14) else Color(0xFFF8FAFC)
-    val endColor = if (isDark) Color(0xFF04060A) else Color(0xFFFFFFFF)
-    return this.background(
-        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(startColor, endColor)
-        )
-    )
-}
-
-
-
+fun Modifier.premiumBackground(): Modifier = background(MaterialTheme.colorScheme.background)

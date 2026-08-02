@@ -4,7 +4,7 @@
 
 Tarmoqda is a candidate-focused employment application for people in Uzbekistan. It helps a job seeker create a recruiter-ready profile, discover suitable jobs, apply safely, track progress, communicate with employers, and manage interviews from one mobile application.
 
-The KMP application supports Android 24+ and iOS 14+. Uzbek is the default language; Russian and English are fully supported. The visual product is a professional, calm redesign. The Flutter application is a historical behavior and API reference, not a UI template or dependency.
+The KMP application supports Android 24+ and iOS 15+. Uzbek is the default language; Russian and English are fully supported. The visual product is a professional, calm redesign. The Flutter application is a historical behavior and API reference, not a UI template or dependency.
 
 ## Primary journeys
 
@@ -55,4 +55,3 @@ Every data screen supports initial loading, refreshing, content, empty, cached/s
 ## Excluded from the first release
 
 Employer/recruiter workflows, desktop/web clients, audio/video calling, offline application submission, offline withdrawals, offline account deletion and unconfirmed backend push-preference endpoints are excluded.
-

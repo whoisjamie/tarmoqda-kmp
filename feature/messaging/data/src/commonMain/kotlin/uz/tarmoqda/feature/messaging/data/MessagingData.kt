@@ -35,8 +35,10 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
         val element = response.body<JsonElement>().unwrap()
         val raw = when { element is JsonArray -> element; element is JsonObject && element["conversations"] is JsonArray -> element.getValue("conversations") as JsonArray; else -> return@request Result.Failure(DataError.Network.SERIALIZATION) }
         val dtos = json.decodeFromJsonElement<List<ConversationDto>>(raw)
-        val items = dtos.mapNotNull { it.domain(accountId) }.distinctBy(Conversation::id).sortedByDescending { it.lastMessage?.sentAtEpochMillis ?: 0L }
-        if (dtos.isNotEmpty() && items.isEmpty()) return@request Result.Failure(DataError.Network.SERIALIZATION)
+        val items = dtos.mapAllOrNull { it.domain(accountId) }
+            ?.distinctBy(Conversation::id)
+            ?.sortedByDescending { it.lastMessage?.sentAtEpochMillis ?: 0L }
+            ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
         Result.Success(ConversationSnapshot(items))
     }
     override suspend fun send(accountId: String, conversationId: String, text: String): Result<Message, DataError.Network> = request {
@@ -65,7 +67,9 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
         val dtos = json.decodeFromJsonElement<List<ConversationDto>>(conversations)
         // Muted conversations still accumulate unreadCount server-side, but a muted chat should
         // not light up the Home badge — matching how archived conversations are treated.
-        val messages = dtos.mapNotNull { it.domain(accountId) }.filterNot { it.archived || it.muted }.sumOf { it.unreadCount }
+        val mappedConversations = dtos.mapAllOrNull { it.domain(accountId) }
+            ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+        val messages = mappedConversations.filterNot { it.archived || it.muted }.sumOf { it.unreadCount }
         Result.Success(UnreadCounts(messages, notifications.size))
     }
     private suspend fun mutation(accountId: String, id: String, path: String): Result<Unit, DataError.Network> = request { if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED); if (!id.isSafeId()) return@request Result.Failure(DataError.Network.BAD_REQUEST); val response = client.put(path); if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error()) }
@@ -75,7 +79,6 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
 class OfflineMessagingRepository(
     private val remote: MessagingRepository, 
     private val dao: CachedConversationsDao, 
-    private val pendingDao: PendingMutationDao,
     private val syncManager: OfflineSyncManager,
     private val now: () -> Long, 
     private val json: Json = Json { ignoreUnknownKeys = true }, 
@@ -102,28 +105,32 @@ class OfflineMessagingRepository(
     override suspend fun markRead(accountId: String, conversationId: String) = remote.markRead(accountId, conversationId).also { if (it is Result.Success) dao.clear(accountId) }
 
     override suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network> =
-        queueToggle(accountId, conversationId, "CONVERSATION_TOGGLE_ARCHIVE") { it.copy(archived = !it.archived) }
+        confirmedToggle(
+            accountId = accountId,
+            conversationId = conversationId,
+            operation = { remote.toggleArchive(accountId, conversationId) },
+            transform = { it.copy(archived = !it.archived) },
+        )
 
     override suspend fun toggleMute(accountId: String, conversationId: String): Result<Unit, DataError.Network> =
-        queueToggle(accountId, conversationId, "CONVERSATION_TOGGLE_MUTE") { it.copy(muted = !it.muted) }
+        confirmedToggle(
+            accountId = accountId,
+            conversationId = conversationId,
+            operation = { remote.toggleMute(accountId, conversationId) },
+            transform = { it.copy(muted = !it.muted) },
+        )
 
-    private suspend fun queueToggle(
+    private suspend fun confirmedToggle(
         accountId: String,
         conversationId: String,
-        type: String,
+        operation: suspend () -> Result<Unit, DataError.Network>,
         transform: (CachedConversation) -> CachedConversation,
     ): Result<Unit, DataError.Network> {
-        pendingDao.insert(
-            PendingMutationEntity(
-                accountId = accountId,
-                type = type,
-                targetId = conversationId,
-                createdAtEpochMillis = now()
-            )
-        )
-        optimisticUpdate(accountId, conversationId, transform)
-        syncManager.triggerSync()
-        return Result.Success(Unit)
+        val result = operation()
+        if (result is Result.Success) {
+            optimisticUpdate(accountId, conversationId, transform)
+        }
+        return result
     }
 
     private suspend fun optimisticUpdate(accountId: String, conversationId: String, transform: (CachedConversation) -> CachedConversation) {
@@ -156,11 +163,13 @@ private fun MessageDto.domain(): Message? { val stable = id?.takeIf(String::isSa
 private fun ConversationDto.domain(accountId: String): Conversation? {
     val stable = id?.takeIf(String::isSafeId) ?: return null
     val me = participants.orEmpty().find { it.userId == accountId }
+    val mappedLastMessage = lastMessage?.domain()
+    if (lastMessage != null && mappedLastMessage == null) return null
     return Conversation(
         stable,
         chatType,
         title?.takeIf(String::isNotBlank) ?: "Conversation",
-        lastMessage?.domain(),
+        mappedLastMessage,
         (me?.unreadCount ?: 0).coerceAtLeast(0),
         me?.muted == true,
         status == "archived",

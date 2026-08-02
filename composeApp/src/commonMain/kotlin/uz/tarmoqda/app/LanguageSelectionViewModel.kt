@@ -13,7 +13,7 @@ import uz.tarmoqda.core.preferences.AppPreferences
 /** Supported in-app language codes, shown in their own script regardless of the active locale. */
 enum class AppLanguage(val code: String) { UZBEK("uz"), RUSSIAN("ru"), ENGLISH("en") }
 
-data class LanguageSelectionState(val selected: AppLanguage = AppLanguage.UZBEK)
+data class LanguageSelectionState(val selected: AppLanguage? = null)
 
 sealed interface LanguageSelectionEvent { data object Completed : LanguageSelectionEvent }
 
@@ -28,7 +28,7 @@ class LanguageSelectionViewModel(private val appPreferences: AppPreferences) : V
     }
 
     fun confirm() {
-        val language = mutableState.value.selected
+        val language = mutableState.value.selected ?: return
         viewModelScope.launch {
             // Persist first: applying the override can trigger an immediate process restart
             // (confirmed on Android via AppCompatDelegate), which would otherwise skip

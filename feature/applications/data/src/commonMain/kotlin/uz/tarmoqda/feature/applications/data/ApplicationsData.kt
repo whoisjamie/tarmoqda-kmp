@@ -36,8 +36,16 @@ class KtorApplicationsRepository(private val client: HttpClient, private val jso
         if (!response.status.isSuccess()) return@request Result.Failure(response.error())
         val element = response.body<JsonElement>().unwrap()
         val applications: List<Application>; val meta: PaginationDto
-        if (element is JsonArray) { applications = json.decodeFromJsonElement<List<ApplicationDto>>(element).mapNotNull(ApplicationDto::domain); meta = PaginationDto(1, limit, applications.size, 1, false) }
-        else { val dto = json.decodeFromJsonElement<PageDto>(element); applications = dto.applications.ifEmpty { dto.items }.mapNotNull(ApplicationDto::domain).distinctBy(Application::id); meta = dto.pagination ?: PaginationDto(page, limit, applications.size) }
+        if (element is JsonArray) {
+            applications = json.decodeFromJsonElement<List<ApplicationDto>>(element).mapAllOrNull(ApplicationDto::domain)?.distinctBy(Application::id)
+                ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+            meta = PaginationDto(1, limit, applications.size, 1, false)
+        } else {
+            val dto = json.decodeFromJsonElement<PageDto>(element)
+            applications = dto.applications.ifEmpty { dto.items }.mapAllOrNull(ApplicationDto::domain)?.distinctBy(Application::id)
+                ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+            meta = dto.pagination ?: PaginationDto(page, limit, applications.size)
+        }
         val pages = meta.pages ?: if (meta.limit > 0) ((meta.total + meta.limit - 1) / meta.limit).coerceAtLeast(1) else 1
         Result.Success(ApplicationPage(PageData(applications, meta.page, meta.limit, meta.total, pages, meta.hasMore ?: (meta.page < pages))))
     }
@@ -87,7 +95,13 @@ private suspend fun HttpResponse.submitError(): DataError.Network {
 }
 private fun String.isSafeId() = length in 1..128 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
 private fun DataError.Network.allowsCache() = this == DataError.Network.OFFLINE || this == DataError.Network.TIMEOUT || this == DataError.Network.SERVER
-private fun ApplicationDto.domain(): Application? { val stable = id?.takeIf(String::isNotBlank) ?: return null; return Application(stable, ApplicationStage.from(stage), appliedAt, post?.let { ApplicationPost(it.id, it.title.orEmpty(), it.company?.let { c -> ApplicationCompany(c.id, c.name.orEmpty(), c.logo) }) }, answers.orEmpty().mapNotNull { a -> a.question?.takeIf(String::isNotBlank)?.let { q -> ScreeningAnswer(q, a.answer.orEmpty()) } }) }
+private fun ApplicationDto.domain(): Application? {
+    val stable = id?.takeIf(String::isNotBlank) ?: return null
+    val screeningAnswers = answers.orEmpty().mapAllOrNull { answer ->
+        answer.question?.takeIf(String::isNotBlank)?.let { ScreeningAnswer(it, answer.answer.orEmpty()) }
+    } ?: return null
+    return Application(stable, ApplicationStage.from(stage), appliedAt, post?.let { ApplicationPost(it.id, it.title.orEmpty(), it.company?.let { c -> ApplicationCompany(c.id, c.name.orEmpty(), c.logo) }) }, screeningAnswers)
+}
 @Serializable private data class CachedCompany(val id: String? = null, val name: String, val logo: String? = null)
 @Serializable private data class CachedPost(val id: String? = null, val title: String, val company: CachedCompany? = null)
 @Serializable private data class CachedAnswer(val question: String, val answer: String)

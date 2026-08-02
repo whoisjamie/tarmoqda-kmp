@@ -36,14 +36,14 @@ class LoginScreenTest {
         assertEquals(listOf<LoginAction>(LoginAction.Submit), actions)
     }
 
-    @Test fun `submitting state hides the label and dispatches nothing on tap`() = runComposeUiTest {
+    @Test fun `submitting state keeps context and disables submission`() = runComposeUiTest {
         val actions = mutableListOf<LoginAction>()
         lateinit var signInLabel: String
         setContent {
             signInLabel = stringResource(Res.string.sign_in)
             LoginScreen(state = LoginState(isSubmitting = true), onAction = { actions += it })
         }
-        onNodeWithText(signInLabel).assertDoesNotExist()
+        onNodeWithText(signInLabel).assertExists().assertIsNotEnabled().performClick()
         assertEquals(emptyList<LoginAction>(), actions)
     }
 

@@ -2,14 +2,14 @@
 
 ## Current milestone
 
-Core implementation and release-safety review complete. Next milestone: dedicated UI/UX and design-system improvement.
+Quiet Executive UI/UX redesign in progress. The selected direction, complete screen inventory and missing-experience audit are recorded in `docs/UI_REDESIGN.md`.
 
 ## Completed
 
 - Product, migration, architecture, design, code, API, offline, security, test, platform, accessibility, performance and release contracts established.
-- Initial ADR accepted.
+- Initial architecture ADR accepted; ADR 0002 supersedes only its iOS minimum and aligns the product with Kotlin 2.4's supported iOS 15 floor.
 - Reproducible Gradle 9.6.1 wrapper and pinned dependency catalog created.
-- Android 24+/iOS 14+ Compose Multiplatform module created.
+- Android 24+/iOS 15+ Compose Multiplatform module created, with Xcode project/generator alignment enforced by the architecture gate.
 - Shared result/error, pagination, design theme, environment and localization foundations created.
 - Android debug APK and iOS Simulator Kotlin compilation verified.
 - Native SwiftUI iOS shell and generated Xcode project added; simulator app build verified.
@@ -60,7 +60,12 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 - The resume cache is keyed by authenticated account ID and stores payload plus freshness metadata without storing credentials.
 - The offline-first repository observes Room, refreshes from the API, preserves cached content on offline failure, reports refreshing/offline/stale/last-updated state and supports account-scoped clearing.
 - Repository tests verify account isolation and cached-profile retention during offline refresh on Android and iOS.
-- AGP was upgraded to 9.0.1 (Kotlin 2.4.10, Gradle 9.6.1). Every core/feature module was migrated from `com.android.library` + `kotlin.androidTarget()` to the new `com.android.kotlin.multiplatform.library` plugin with a `kotlin.androidLibrary {}` block, since AGP 9 no longer supports applying `com.android.library`/`com.android.application` in the same module as `kotlin.multiplatform`. `composeApp` was split into a thin `:app` Android application module (owns `MainActivity`, the manifest, and the composition root) and the `composeApp` KMP library module (owns the shared `App()` UI, unaffected on iOS).
+- AGP was upgraded to 9.3.0 (Kotlin 2.4.10, Gradle 9.6.1), bringing the optimized Android build onto an R8 version that understands Kotlin 2.4 metadata. Every core/feature module uses the AGP 9 `com.android.kotlin.multiplatform.library` plugin with a `kotlin.androidLibrary {}` block; the thin `:app` Android application module owns `MainActivity`, the manifest and composition root, while `composeApp` remains the shared KMP UI library.
+- Direct Lifecycle dependencies use stable 2.10.0. The catalog's only permitted prerelease coordinate is Compose Material3 1.11.0-alpha07, the version bundled by the approved stable Compose Multiplatform 1.11.1 release; the architecture gate rejects other direct prerelease versions.
+- The shared Android KMP convention enables host tests, so common domain, data and ViewModel suites participate in Android/JVM verification. Android resource packaging is opt-in for the three presentation modules that need it; stable Robolectric 4.16.1 runs the Login, application and conversation Compose behavior suites there, while the native Compose harness retains equivalent iOS Simulator coverage.
+- Android UI execution exposed and fixed compact-login overlap: the form now owns a bounded, IME-aware scroll region above fixed sign-in/registration actions, so recovery controls are not covered on short screens.
+- A scoped Authentication device suite now verifies Login semantics, localized error exposure, 48dp action targets and real keyboard visibility on Android 16/API 36.1. It exposed and fixed undersized recovery/registration targets; the release gate assembles its test APK, while connected execution remains an explicit emulator/device acceptance command.
+- The complete verification script bounds Gradle concurrency and serializes native Xcode builds, preventing release checks from being killed when macOS or hosted runners approach their process/thread limits.
 - Android and iOS now construct the Room database with bundled SQLite in platform-appropriate persistent locations and background query contexts.
 - Secure sessions persist the backend user ID as the cache-isolation key and preserve it across token rotation and session restoration.
 - Logout and unrecoverable refresh invoke app-provided Room cleanup before exposing unauthenticated or expired session state; tests verify both paths.
@@ -86,7 +91,7 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 - Cross-platform Compose back interception routes Android system back and iOS back gestures through the same localized unsaved-draft confirmation used by toolbar navigation.
 - Profile/resume is now a complete offline-first vertical slice across overview, all seven sections, guarded mutations, typed errors, localization, navigation and Android/iOS tests.
 - Jobs is split into independent domain/data/presentation modules with no feature-to-feature dependencies.
-- Public search and detail contracts validate stable IDs, unwrap documented envelopes, parse normalized pagination, reject malformed successful responses and map HTTP/offline/serialization failures to typed errors.
+- Public search, recommendation, saved, company-search and detail contracts validate stable IDs and required fields, unwrap documented envelopes, parse normalized pagination, atomically reject mixed valid/malformed successful lists and map HTTP/offline/serialization failures to typed errors.
 - The authenticated Home destination now prioritizes job search with a 350 ms cancellable debounce, retained query state, stale-response protection, result counts, stable-key lists, paginated deduplication and visible load-more retry.
 - Typed job-detail navigation loads by scalar ID and provides localized removed-job and retry states; Profile remains directly reachable from Home.
 - Android/iOS contract and ViewModel tests cover query construction, envelope parsing, malformed detail, latest-query wins and cross-page deduplication.
@@ -106,23 +111,23 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 - Application tracking supports stage filters, pagination deduplication, explicit load-more errors, removed-job fallback, answer review and a truthful derived progression without invented history timestamps.
 - Withdrawal is available only for applied/screening stages, requires destructive confirmation, locks while pending and updates only after server confirmation.
 - Room v4 non-destructively adds account-isolated application page/detail caches with stale/offline presentation and complete logout/session cleanup; submission and withdrawal are never queued.
-- Application endpoint and Apply ViewModel tests cover pagination, conflict mapping, stage preflight, required answers, draft retention and successful acknowledgement.
+- Application endpoint and Apply ViewModel tests cover pagination, atomic malformed-list/answer rejection, conflict mapping, stage preflight, required answers, draft retention and successful acknowledgement.
 - Interviews are split into independent domain/data/presentation modules and load the protected verified `GET /interview/mine` contract without cross-feature dependencies.
-- Interview parsing accepts the documented list, `interviews` and `items` shapes, validates stable IDs/timestamps, deduplicates records and rejects unknown successful envelopes instead of presenting false empty state.
+- Interview parsing accepts the documented list, `interviews` and `items` shapes, validates every stable ID/timestamp atomically, deduplicates valid records and rejects unknown or partly malformed successful payloads instead of presenting false partial/empty state.
 - Room v5 adds a non-destructive account-scoped interview snapshot cache with ten-minute freshness, safe offline/server fallback and complete session cleanup.
 - The localized interview timeline groups upcoming, past and cancelled entries in the device timezone and displays the timezone identifier explicitly.
 - Interview detail exposes meeting, phone, directions, company and calendar actions only when their payload and lifecycle state are valid; missing video links receive an explicit user-safe warning.
 - Android delegates calendar insertion to the system calendar. iOS advertises no calendar capability until EventKit permission and insertion are integrated, so unsupported UI is hidden rather than failing after a tap.
 - Interview domain and Ktor contract tests pass on Android and iOS; Android APK, iOS Kotlin and native iOS host builds are verified.
 - Notifications are split into domain/data/presentation modules and implement the verified paginated messaging-notifications REST contract.
-- Notification parsing accepts arrays and documented `notifications`/`items` envelopes, requires stable IDs, normalizes pagination and rejects unknown successful shapes.
+- Notification parsing accepts arrays and documented `notifications`/`items` envelopes, requires every stable ID, normalizes pagination and atomically rejects unknown or partly malformed successful payloads.
 - Room v6 non-destructively adds account/filter/page notification caches with five-minute freshness, offline/server fallback and session cleanup.
 - The localized Notification Center provides all/unread filters, stable-key pagination, visible load-more failures, cached/stale states, unread counts and one-action acknowledgement copy.
 - Mark-read, mark-all-read and delete are optimistic but server-confirmed; failed operations restore the exact previous collection and expose a localized recovery message.
 - Notification destinations are allowlisted and scalar-validated before navigating to jobs, applications, interviews or conversations; the Notification Center itself is a protected deep-link destination.
 - Notification domain, endpoint, navigation and controller tests pass on Android and iOS; Android and iOS Compose builds are verified.
 - Messaging is split into domain/data/presentation modules and implements the verified list, send, read and archive REST contracts.
-- Conversation parsing validates stable IDs, accepts documented list envelopes, deduplicates and orders by latest known message while rejecting unknown successful shapes.
+- Conversation parsing validates every stable ID and present last message, accepts documented list envelopes, deduplicates and orders by latest known message while atomically rejecting unknown or partly malformed successful payloads; badge polling applies the same rule to prevent silent undercounts.
 - Room v7 adds a non-destructive account-scoped conversation cache with five-minute freshness, offline/server fallback and complete protected-data cleanup.
 - Active and archived conversation states, unread counts, removed/empty/error/offline states and confirmation-protected archive rollback are localized in Uzbek, Russian and English.
 - Chat navigation passes only a conversation ID and reloads from the repository; the screen truthfully explains that the backend exposes only the last message and never fabricates history.
@@ -141,22 +146,34 @@ Core implementation and release-safety review complete. Next milestone: dedicate
 - iOS Debug and Release independently define development/production environments and bundle identifiers. Settings reads version, build and environment from the installed platform build instead of hard-coded UI values.
 - Android release enables code/resource shrinking; the first optimized unsigned APK is approximately 7 MB versus the 20 MB debug APK.
 - A repository architecture gate rejects cross-feature dependencies, hard-coded production endpoints outside the environment boundary, credential-like source text and raw console logging.
-- `scripts/verify.sh` covers architecture checks, all shared tests, debug/release Android builds, iOS compilation and native Debug/Release simulator builds. No GitHub Actions workflow is configured yet; `scripts/verify.sh` is run locally (see `docs/TESTING.md`).
+- `scripts/verify.sh` covers architecture checks, all shared tests, debug/release Android builds, iOS compilation and native Debug/Release simulator builds. GitHub Actions invokes the same script for pushes to `main` and pull requests.
+- Android tag releases now fail closed unless all signing secrets and an explicit monotonically increasing version code are present; semantic version tags supply the release version name, and the architecture gate runs before signed artifacts are published.
 - Final review added cancellation propagation to every network repository, endpoint path-ID/pagination preflight, immediate-local logout, legacy token-only account-scope repair, Android backup/cleartext restrictions and iOS backup-excluded cache storage.
 - `docs/FINAL_REVIEW.md` records verified guarantees, external release blockers, engineering debt and the contract boundary for the upcoming UI/UX phase.
-- Room schema reached v8: `pending_mutations` backs `OfflineSyncManager`, a safe offline mutation queue wired into messaging and notifications data sources.
+- Room schema v8 introduced `pending_mutations`; it is now a legacy compatibility queue only. Its manager no longer deletes work before lazy delegates register or discards terminal failures, while notification and conversation mutations again require server acknowledgement and use the existing exact UI rollback paths on failure.
 - Dependency injection migrated to Koin: one data/presentation module per feature, assembled via `initKoin` in each platform's composition root (`TarmoqdaApplication` on Android, `MainViewController` on iOS). `App()` is now a zero-parameter composable.
 - Home now shows an application/interview activity summary (active applications, upcoming interviews) alongside the existing notification/message badges. Computed client-side from the already-loaded `ApplicationsRepository`/`InterviewsRepository` data rather than `/client/dashboard` — that endpoint's `totalApplications` counts every stage including hired/rejected/withdrawn, and it exposes no interview data at all, so it couldn't have produced this summary correctly on its own.
 - The Home badges/messages count both now read from the backend's lightweight combined polling endpoint (`GET /messaging`) instead of full paginated/list fetches.
 
 ## In progress
 
-- No core implementation task is active. UI/UX, brand assets and device evidence form the next approved phase.
+- The shared light/dark palette, typography, spacing, sizing, shape and component foundations now implement the selected warm-ivory, ink-navy and mineral-blue Quiet Executive direction.
+- Foundation, language selection and all authentication screens have their first redesign pass. Login retains its verified compact/IME-safe structure, OTP no longer overflows a 390dp viewport, and placeholder/non-localized OTP actions were removed.
+- Home/discovery, saved jobs, job/company detail and reporting now use search-first single-scroll layouts, tonal content groups, explicit offline/error states and scroll-safe dialogs.
+- Applications now use compact stage filtering, semantic progression, sticky application actions and scroll-safe screening/withdrawal flows. Android host and iOS Simulator presentation tests pass.
+- Profile overview and all editors now use the shared premium hierarchy, grouped section navigation, fixed headers and keyboard-safe sticky save/add actions while preserving draft recovery, field validation and discard/delete confirmation behavior.
+- Interviews now use an editorial grouped schedule and a scroll-safe detail page with sticky, capability-gated actions; unavailable and missing-link states use the shared state treatment.
+- Notifications now use the shared spacing, filtering, cached-state, mutation-failure and pagination treatments while retaining optimistic rollback and accessible card semantics.
+- Messaging now uses a compact active/archive inbox and keyboard-safe chat composition with fixed sending controls, premium zero-elevation delivery bubbles and explicit offline/read/delivery recovery states.
+- Settings now uses grouped editorial sections, shared form controls, icon-based navigation/selection affordances and scroll-safe support/diagnostic dialogs while preserving protected logout and capability-gated actions.
+- First run now presents a localized value proposition before language selection without a dead-end back affordance or a misleading preselected language, and Profile now includes a protected read-only recruiter preview backed by the already-loaded account-scoped profile snapshot.
+- Android notification permission is now requested contextually after an authenticated user intentionally opens Notification Center, never over first run or sign-in; the platform decision is covered by a JVM test.
+- Every existing feature screen has received a first Quiet Executive visual pass. Production asset generation and physical-device assistive-technology checks remain release follow-ups; implementation visual QA is recorded in `design-qa.md`.
 
 ## Next
 
 - Generate and review production Android adaptive/monochrome and complete opaque iOS icon assets plus branded launch backgrounds.
-- Add Compose UI tests for login accessibility, errors and keyboard layouts.
+- Complete manual TalkBack/VoiceOver navigation and visual Login review on representative physical devices.
 - Add company search and safe native external contact actions.
 - Expand filters to named region/field lookup values and sorting only when backend contracts are confirmed.
 - Add profile overview Compose tests for 200% text, offline/error semantics and compact screens.

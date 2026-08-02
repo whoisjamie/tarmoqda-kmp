@@ -35,11 +35,13 @@ class KtorNotificationsRepository(private val client: HttpClient, private val js
         val element = response.body<JsonElement>().unwrap()
         val items: List<AppNotification>; val meta: PaginationDto
         if (element is JsonArray) {
-            items = json.decodeFromJsonElement<List<NotificationDto>>(element).mapNotNull(NotificationDto::domain).distinctBy(AppNotification::id)
+            items = json.decodeFromJsonElement<List<NotificationDto>>(element).mapAllOrNull(NotificationDto::domain)?.distinctBy(AppNotification::id)
+                ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
             meta = PaginationDto(1, limit, items.size, 1, false)
         } else if (element is JsonObject && (element["notifications"] is JsonArray || element["items"] is JsonArray)) {
             val dto = json.decodeFromJsonElement<PageDto>(element)
-            items = dto.notifications.ifEmpty { dto.items }.mapNotNull(NotificationDto::domain).distinctBy(AppNotification::id)
+            items = dto.notifications.ifEmpty { dto.items }.mapAllOrNull(NotificationDto::domain)?.distinctBy(AppNotification::id)
+                ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
             meta = dto.pagination ?: PaginationDto(page, limit, items.size)
         } else return@request Result.Failure(DataError.Network.SERIALIZATION)
         val pages = meta.pages ?: if (meta.limit > 0) ((meta.total + meta.limit - 1) / meta.limit).coerceAtLeast(1) else 1
@@ -75,7 +77,6 @@ class KtorNotificationsRepository(private val client: HttpClient, private val js
 class OfflineNotificationsRepository(
     private val remote: NotificationsRepository,
     private val dao: CachedNotificationsDao,
-    private val pendingDao: PendingMutationDao,
     private val syncManager: OfflineSyncManager,
     private val now: () -> Long,
     private val json: Json = Json { ignoreUnknownKeys = true },
@@ -110,47 +111,33 @@ class OfflineNotificationsRepository(
     }
 
     override suspend fun markRead(accountId: String, ids: List<String>): Result<Unit, DataError.Network> {
-        pendingDao.insert(
-            PendingMutationEntity(
-                accountId = accountId,
-                type = "NOTIFICATION_MARK_READ",
-                targetId = ids.joinToString(","),
-                createdAtEpochMillis = now()
-            )
-        )
-        optimisticMarkRead(accountId, ids)
-        syncManager.triggerSync()
-        return Result.Success(Unit)
+        return when (val result = remote.markRead(accountId, ids)) {
+            is Result.Success -> {
+                optimisticMarkRead(accountId, ids)
+                result
+            }
+            is Result.Failure -> result
+        }
     }
 
     override suspend fun delete(accountId: String, id: String): Result<Unit, DataError.Network> {
-        pendingDao.insert(
-            PendingMutationEntity(
-                accountId = accountId,
-                type = "NOTIFICATION_DELETE",
-                targetId = id,
-                createdAtEpochMillis = now()
-            )
-        )
-        optimisticDelete(accountId, id)
-        syncManager.triggerSync()
-        return Result.Success(Unit)
+        return when (val result = remote.delete(accountId, id)) {
+            is Result.Success -> {
+                optimisticDelete(accountId, id)
+                result
+            }
+            is Result.Failure -> result
+        }
     }
 
     override suspend fun deleteMany(accountId: String, ids: List<String>): Result<Unit, DataError.Network> {
-        val distinct = ids.distinct()
-        if (distinct.isEmpty()) return Result.Success(Unit)
-        pendingDao.insert(
-            PendingMutationEntity(
-                accountId = accountId,
-                type = "NOTIFICATION_DELETE_MANY",
-                targetId = distinct.joinToString(","),
-                createdAtEpochMillis = now()
-            )
-        )
-        distinct.forEach { optimisticDelete(accountId, it) }
-        syncManager.triggerSync()
-        return Result.Success(Unit)
+        return when (val result = remote.deleteMany(accountId, ids)) {
+            is Result.Success -> {
+                ids.distinct().forEach { optimisticDelete(accountId, it) }
+                result
+            }
+            is Result.Failure -> result
+        }
     }
 
     private suspend fun optimisticMarkRead(accountId: String, ids: List<String>) {

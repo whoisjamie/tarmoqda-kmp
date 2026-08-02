@@ -1,4 +1,5 @@
 <resources>
+<string name="profile_preview">Предпросмотр профиля</string><string name="profile_preview_title">Вид для работодателя</string><string name="profile_preview_supporting">Этот режим только для чтения показывает, как выглядит ваш текущий профиль.</string>
     <string name="profile_title">Профиль</string>
     <string name="profile_completion">Заполнение профиля</string>
     <string name="profile_ready">Профиль готов для работодателей.</string>

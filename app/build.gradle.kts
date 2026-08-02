@@ -12,6 +12,40 @@ if (file("google-services.json").exists()) {
     apply(plugin = libs.plugins.firebase.crashlytics.plugin.get().pluginId)
 }
 
+val versionCodeInput = providers.environmentVariable("TARMOQDA_VERSION_CODE").orNull
+val appVersionCode = when {
+    versionCodeInput == null -> 1
+    versionCodeInput.toIntOrNull()?.let { it in 1..2_100_000_000 } == true ->
+        versionCodeInput.toInt()
+    else -> error("TARMOQDA_VERSION_CODE must be an integer from 1 to 2100000000.")
+}
+
+val versionNameInput = providers.environmentVariable("TARMOQDA_VERSION_NAME").orNull
+val versionNamePattern = Regex("""\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?""")
+val appVersionName = when {
+    versionNameInput == null -> "0.1.0"
+    versionNamePattern.matches(versionNameInput) -> versionNameInput
+    else -> error("TARMOQDA_VERSION_NAME must be a semantic version such as 1.2.3 or 1.2.3-rc.1.")
+}
+
+val signingEnvironment = mapOf(
+    "TARMOQDA_KEYSTORE_PATH" to providers.environmentVariable("TARMOQDA_KEYSTORE_PATH").orNull,
+    "TARMOQDA_KEYSTORE_PASSWORD" to providers.environmentVariable("TARMOQDA_KEYSTORE_PASSWORD").orNull,
+    "TARMOQDA_KEY_ALIAS" to providers.environmentVariable("TARMOQDA_KEY_ALIAS").orNull,
+    "TARMOQDA_KEY_PASSWORD" to providers.environmentVariable("TARMOQDA_KEY_PASSWORD").orNull,
+)
+val configuredSigningValues = signingEnvironment.filterValues { !it.isNullOrBlank() }
+check(configuredSigningValues.isEmpty() || configuredSigningValues.size == signingEnvironment.size) {
+    val missing = signingEnvironment.filterValues { it.isNullOrBlank() }.keys.sorted().joinToString()
+    "Release signing is partially configured. Missing: $missing"
+}
+val keystorePath = signingEnvironment.getValue("TARMOQDA_KEYSTORE_PATH")
+if (keystorePath != null) {
+    check(file(keystorePath).isFile) {
+        "TARMOQDA_KEYSTORE_PATH does not point to a readable file."
+    }
+}
+
 android {
     namespace = "uz.tarmoqda.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -19,19 +53,18 @@ android {
         applicationId = "uz.tarmoqda.tarmoqda.kmp"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
-    // Release signing is driven by environment variables (CI decodes the keystore from a
-    // secret); when they are absent the release build stays unsigned so local
-    // assembleRelease keeps working without a keystore.
-    val keystorePath = System.getenv("TARMOQDA_KEYSTORE_PATH")
+    // Local release builds remain unsigned when no signing variables are supplied. Any partial
+    // signing configuration fails during Gradle configuration instead of producing an artifact
+    // with ambiguous signing state.
     signingConfigs {
         if (keystorePath != null) create("release") {
             storeFile = file(keystorePath)
-            storePassword = System.getenv("TARMOQDA_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("TARMOQDA_KEY_ALIAS")
-            keyPassword = System.getenv("TARMOQDA_KEY_PASSWORD")
+            storePassword = signingEnvironment.getValue("TARMOQDA_KEYSTORE_PASSWORD")
+            keyAlias = signingEnvironment.getValue("TARMOQDA_KEY_ALIAS")
+            keyPassword = signingEnvironment.getValue("TARMOQDA_KEY_PASSWORD")
         }
     }
     buildTypes {
@@ -70,4 +103,5 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.crashlytics)
+    testImplementation(libs.androidx.test.ext.junit)
 }

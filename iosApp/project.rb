@@ -4,7 +4,7 @@ require "fileutils"
 project_path = File.join(__dir__, "iosApp.xcodeproj")
 FileUtils.rm_rf(project_path)
 project = Xcodeproj::Project.new(project_path)
-target = project.new_target(:application, "iosApp", :ios, "14.0")
+target = project.new_target(:application, "iosApp", :ios, "15.0")
 
 group = project.main_group.new_group("iosApp", "iosApp")
 swift = group.new_file("iOSApp.swift")
@@ -34,7 +34,7 @@ target.build_configurations.each do |config|
   config.build_settings["INFOPLIST_FILE"] = "iosApp/Info.plist"
   config.build_settings["CODE_SIGN_ENTITLEMENTS"] = "iosApp/iosApp.entitlements"
   config.build_settings["ASSETCATALOG_COMPILER_APPICON_NAME"] = "AppIcon"
-  config.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = "14.0"
+  config.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = "15.0"
   config.build_settings["SWIFT_VERSION"] = "5.0"
   config.build_settings["MARKETING_VERSION"] = "0.1.0"
   config.build_settings["CURRENT_PROJECT_VERSION"] = "1"

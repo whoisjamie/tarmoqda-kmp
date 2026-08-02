@@ -16,6 +16,10 @@ import kotlinx.coroutines.launch
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
+import uz.tarmoqda.core.designsystem.StatePanel
+import uz.tarmoqda.core.designsystem.SectionHeader
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
+import uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge
 import uz.tarmoqda.feature.jobs.domain.Job
 import uz.tarmoqda.feature.jobs.domain.JobsRepository
 import org.jetbrains.compose.resources.stringResource
@@ -42,94 +46,111 @@ class JobDetailViewModel(private val id: String, private val repository: JobsRep
     onReport: (ReportAction) -> Unit = {}
 ) {
     report?.let { ReportDialog(it, onReport) }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .premiumBackground()
-            .padding(16.dp), 
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Column(Modifier.fillMaxSize().premiumBackground()) {
         ScreenHeader(
-            title = stringResource(Res.string.jobs_title), 
-            onBack = onBack
+            title = stringResource(Res.string.jobs_title),
+            onBack = onBack,
+            modifier = Modifier.padding(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.xs),
         )
-        
         when {
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
+            state.loading -> StatePanel(Modifier.padding(TarmoqdaSpacing.lg)) { CircularProgressIndicator(strokeWidth = 2.dp) }
             state.error != null -> {
-                Column(
-                    modifier = Modifier.fillMaxSize(), 
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-                ) {
+                StatePanel(Modifier.padding(TarmoqdaSpacing.lg)) {
                     Text(
-                        stringResource(if (state.error == DataError.Network.NOT_FOUND) Res.string.job_removed else Res.string.job_detail_error), 
+                        stringResource(if (state.error == DataError.Network.NOT_FOUND) Res.string.job_removed else Res.string.job_detail_error),
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
                     )
-                    Spacer(Modifier.height(16.dp))
                     TarmoqdaButton(text = stringResource(Res.string.jobs_retry), onClick = onRetry, modifier = Modifier.fillMaxWidth())
                 }
             }
             else -> state.job?.let { job ->
-                Column(
-                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Job Meta Info Card
-                    uz.tarmoqda.core.designsystem.TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(job.title, style = MaterialTheme.typography.headlineMedium)
-                            job.company?.let { company ->
-                                TextButton(
-                                    onClick = { onCompany(company.id) },
-                                    modifier = Modifier.padding(start = 0.dp)
-                                ) { 
-                                    Text(company.name, style = MaterialTheme.typography.titleMedium) 
-                                } 
-                            }
-                            Text(listOfNotNull(job.type, job.workMode).joinToString(" • "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    
-                    // Description Section
-                    job.description?.takeIf(String::isNotBlank)?.let { description ->
-                        Text(stringResource(Res.string.jobs_title), style = MaterialTheme.typography.titleLarge)
-                        Text(description, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    
-                    // Requirements Section
-                    job.requirements?.takeIf(String::isNotBlank)?.let { requirements ->
-                        Text(stringResource(Res.string.job_requirements), style = MaterialTheme.typography.titleLarge)
-                        Text(requirements, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    
-                    // Benefits Section
-                    job.benefits?.takeIf(String::isNotBlank)?.let { benefits ->
-                        Text(stringResource(Res.string.job_benefits), style = MaterialTheme.typography.titleLarge)
-                        Text(benefits, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    
-                    Spacer(Modifier.height(16.dp))
-                    
-                    TarmoqdaButton(
-                        text = stringResource(Res.string.job_apply),
-                        onClick = { onApply(job) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (report != null) {
-                        TextButton(
-                            onClick = { onReport(ReportAction.Open) },
-                            modifier = Modifier.fillMaxWidth()
+                Box(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(
+                            start = TarmoqdaSpacing.lg,
+                            end = TarmoqdaSpacing.lg,
+                            top = TarmoqdaSpacing.md,
+                            bottom = 104.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.lg),
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ) {
-                            Text(stringResource(Res.string.report_action), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(Modifier.padding(TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
+                                Text(job.title, style = MaterialTheme.typography.headlineLarge)
+                                job.company?.let { company ->
+                                    TextButton(
+                                        onClick = { onCompany(company.id) },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary),
+                                        contentPadding = PaddingValues(0.dp),
+                                    ) { Text(company.name, style = MaterialTheme.typography.titleMedium) }
+                                }
+                                val metadata = listOfNotNull(job.type, job.workMode).joinToString(" • ")
+                                if (metadata.isNotBlank()) {
+                                    TarmoqdaStatusBadge(
+                                        label = metadata,
+                                        containerColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                }
+                            }
                         }
+
+                        job.description?.takeIf(String::isNotBlank)?.let { description ->
+                            JobDetailSection(title = stringResource(Res.string.job_description), body = description)
+                        }
+                        job.requirements?.takeIf(String::isNotBlank)?.let { requirements ->
+                            JobDetailSection(title = stringResource(Res.string.job_requirements), body = requirements)
+                        }
+                        job.benefits?.takeIf(String::isNotBlank)?.let { benefits ->
+                            JobDetailSection(title = stringResource(Res.string.job_benefits), body = benefits)
+                        }
+                        if (report != null) {
+                            TextButton(onClick = { onReport(ReportAction.Open) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(Res.string.report_action), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().align(androidx.compose.ui.Alignment.BottomCenter),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {
+                        TarmoqdaButton(
+                            text = stringResource(Res.string.job_apply),
+                            onClick = { onApply(job) },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md),
+                        )
                     }
                 }
+            } ?: StatePanel(Modifier.padding(TarmoqdaSpacing.lg)) {
+                Text(stringResource(Res.string.job_detail_error), color = MaterialTheme.colorScheme.error)
+                TarmoqdaButton(text = stringResource(Res.string.jobs_retry), onClick = onRetry, modifier = Modifier.fillMaxWidth())
             }
         }
     }
 }
 
+@Composable
+private fun JobDetailSection(title: String, body: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
+        SectionHeader(title = title)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(TarmoqdaSpacing.md),
+            )
+        }
+    }
+}
 

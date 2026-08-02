@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,36 +24,41 @@ interface OfflineSyncDelegate {
 }
 
 /**
- * Shared synchronization manager that processes queued pending mutations when online.
- * Uses Room database to persist mutations across app launches.
+ * Compatibility manager for mutation rows persisted by earlier builds.
+ *
+ * Current feature repositories do not enqueue new remote mutations because the verified backend
+ * contracts do not provide idempotency keys or an explicit accepted-pending response. Existing
+ * rows are still drained safely across app launches instead of being abandoned or deleted.
  */
 class OfflineSyncManager(
     private val dao: PendingMutationDao,
     scope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 ) {
     private val syncChannel = Channel<Unit>(Channel.CONFLATED)
-    private val delegates = mutableMapOf<String, OfflineSyncDelegate>()
+    private val delegates = MutableStateFlow<Map<String, OfflineSyncDelegate>>(emptyMap())
     private val mutex = Mutex()
 
-    /** Number of mutations currently queued, waiting to sync — drives a "will sync when online" indicator. */
+    /** Number of legacy persisted mutations still waiting for confirmed synchronization. */
     val pendingCount: Flow<Int> = dao.observePendingCount()
 
     init {
         scope.launch {
-            // Process queue on manager startup
-            processQueue()
-            // Listen for sync triggers
             for (trigger in syncChannel) {
                 processQueue()
             }
         }
+        // A conflated startup signal and delegate-registration signals collapse into one pass,
+        // avoiding duplicate attempts while dependency injection is still constructing features.
+        triggerSync()
     }
 
     /**
-     * Registers a delegate handler for a specific mutation type.
+     * Registers a delegate handler for a specific mutation type and retries any persisted work
+     * that may have been loaded before feature wiring completed.
      */
     fun registerDelegate(delegate: OfflineSyncDelegate) {
-        delegates[delegate.type] = delegate
+        delegates.update { current -> current + (delegate.type to delegate) }
+        triggerSync()
     }
 
     /**
@@ -69,10 +76,10 @@ class OfflineSyncManager(
         val mutations = dao.getPendingAll()
         
         for (mutation in mutations) {
-            val delegate = delegates[mutation.type]
+            val delegate = delegates.value[mutation.type]
             if (delegate == null) {
-                // If no delegate is registered, we skip/remove it to prevent blocking the queue
-                dao.delete(mutation.id)
+                // Feature repositories are registered lazily. Retain unknown work so startup
+                // ordering or a temporarily unavailable feature cannot destroy user intent.
                 continue
             }
 
@@ -85,8 +92,9 @@ class OfflineSyncManager(
                         // Halt queue processing and keep the item to retry later
                         break
                     } else {
-                        // Terminal failure (bad request, unauthorized, etc.) - remove to prevent queue blocking
-                        dao.delete(mutation.id)
+                        // A failed mutation is still user data. Keep it visible in pendingCount
+                        // and continue with independent work instead of silently discarding it.
+                        continue
                     }
                 }
             }

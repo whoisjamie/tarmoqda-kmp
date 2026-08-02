@@ -1,4 +1,5 @@
 <resources>
+<string name="profile_preview">Profilni ko‘rish</string><string name="profile_preview_title">Ish beruvchi ko‘rinishi</string><string name="profile_preview_supporting">Bu faqat o‘qish uchun ko‘rinish joriy profilingiz qanday taqdim etilishini ko‘rsatadi.</string>
     <string name="profile_title">Profil</string>
     <string name="profile_completion">Profil to‘liqligi</string>
     <string name="profile_ready">Profilingiz ish beruvchilar uchun tayyor.</string>

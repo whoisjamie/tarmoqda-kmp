@@ -32,7 +32,7 @@ These are explicit remaining deliverables, not hidden implementation assumptions
 
 - Composition is currently manual in platform entry points; documented Koin graph verification remains unfinished. Gradle convention-plugin migration is complete: build-logic plugins are applied across every core/feature module, and the project is migrated to AGP 9's `com.android.kotlin.multiplatform.library` plugin with `:app` split out as the Android application entry point.
 - DataStore-backed user preferences are absent because language/theme currently follow the device and server preferences are gated.
-- `OfflineSyncManager` (Room v8, `pending_mutations` table) now provides a safe offline mutation queue for messaging and notifications; other mutations remain server-confirmed or session-local and never falsely presented as synced.
+- Room v8's `pending_mutations` table is retained only to drain rows written by earlier builds. The compatibility manager preserves unhandled and failed work, while current messaging and notification mutations remain server-confirmed and use exact optimistic rollback on failure.
 - The design system currently provides theme tokens but too few reusable production components. Several screens duplicate toolbars, error/loading treatment and compact one-line composables.
 - Compose UI/golden tests, centralized accessible feedback/live regions, image loading/caching and global redacted crash capture remain incomplete.
 - Development and staging currently resolve to the production API host because distinct backend hosts have not been provided. Build identity is separated, but test accounts must be non-personal.

@@ -1,4 +1,9 @@
 <resources>
+    <string name="onboarding_title">Ваша карьера — ясно и организованно</string>
+    <string name="onboarding_supporting">Создайте готовый для работодателей профиль, находите подходящую работу и отслеживайте каждый следующий шаг в одном месте.</string>
+    <string name="onboarding_profile">Создайте единый полный профессиональный профиль</string>
+    <string name="onboarding_discover">Находите и сохраняйте подходящие возможности</string>
+    <string name="onboarding_progress">Отслеживайте отклики, интервью и сообщения</string>
     <string name="app_name">Tarmoqda</string>
     <string name="foundation_message">Развивайте карьеру уверенно и спокойно.</string>
     <string name="open_profile">Открыть профиль</string>

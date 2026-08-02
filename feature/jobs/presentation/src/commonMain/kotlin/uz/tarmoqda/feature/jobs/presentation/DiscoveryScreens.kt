@@ -3,6 +3,7 @@ package uz.tarmoqda.feature.jobs.presentation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -14,10 +15,13 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
 import uz.tarmoqda.core.designsystem.ScreenHeader
+import uz.tarmoqda.core.designsystem.SectionHeader
+import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
 import uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
+import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.premiumBackground
 import uz.tarmoqda.feature.jobs.domain.Company
 import uz.tarmoqda.feature.jobs.domain.Job
@@ -25,54 +29,65 @@ import uz.tarmoqda.feature.jobs.resources.Res
 import uz.tarmoqda.feature.jobs.resources.*
 
 @Composable fun RecommendedSection(state: RecommendedState, onRetry: () -> Unit, onProfile: () -> Unit, onJob: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(Res.string.jobs_recommended), style = MaterialTheme.typography.titleLarge)
+    Column(verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
+        SectionHeader(title = stringResource(Res.string.jobs_recommended))
         when {
-            state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            state.needsProfile -> TarmoqdaCard(Modifier.fillMaxWidth(), onClick = onProfile) { Text(stringResource(Res.string.jobs_recommended_profile), Modifier.padding(14.dp)) }
-            state.error != null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(stringResource(Res.string.jobs_recommended_error), Modifier.weight(1f)); TextButton(onRetry) { Text(stringResource(Res.string.jobs_retry)) } }
+            state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
+            state.needsProfile -> TarmoqdaCard(Modifier.fillMaxWidth(), onClick = onProfile) { Text(stringResource(Res.string.jobs_recommended_profile), Modifier.padding(TarmoqdaSpacing.md)) }
+            state.error != null -> TarmoqdaCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(TarmoqdaSpacing.md), horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(Res.string.jobs_recommended_error), Modifier.weight(1f))
+                    TextButton(onRetry) { Text(stringResource(Res.string.jobs_retry)) }
+                }
+            }
             state.jobs.isEmpty() -> Text(stringResource(Res.string.jobs_recommended_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> state.jobs.take(3).forEach { JobCard(it, onJob) }
+            else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
+                items(state.jobs.take(3), key = Job::id) { job -> JobCard(job, Modifier.width(280.dp), onJob) }
+            }
         }
     }
 }
 
 @Composable fun SavedJobsScreen(state: SavedJobsState, onBack: () -> Unit, onRetry: () -> Unit, onMore: () -> Unit, onOpen: (String) -> Unit, onRemove: (String) -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .premiumBackground()
-            .padding(16.dp), 
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().premiumBackground(),
+        contentPadding = PaddingValues(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
     ) {
-        ScreenHeader(stringResource(Res.string.jobs_saved), onBack)
-        CachedStatusChip(state.offline, stringResource(Res.string.jobs_cached))
-        ListStatus(loading = state.loading, errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null, retryLabel = stringResource(Res.string.jobs_retry), onRetry = onRetry, emptyMessage = if (state.jobs.isEmpty()) stringResource(Res.string.jobs_saved_empty) else null)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(state.jobs, key = Job::id) { job ->
-                TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JobSummary(job, modifier = Modifier.clickable { onOpen(job.id) }.fillMaxWidth())
-                        HorizontalDivider()
-                        TextButton(
-                            onClick = { onRemove(job.id) }, 
-                            enabled = state.mutationJobId == null,
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        ) { 
-                            Text(stringResource(Res.string.jobs_unsave), style = MaterialTheme.typography.bodyMedium) 
-                        }
-                    }
+        item { ScreenHeader(stringResource(Res.string.jobs_saved), onBack) }
+        item { CachedStatusChip(state.offline, stringResource(Res.string.jobs_cached)) }
+        item {
+            ListStatus(
+                loading = state.loading && state.jobs.isEmpty(),
+                errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null,
+                retryLabel = stringResource(Res.string.jobs_retry),
+                onRetry = onRetry,
+                emptyMessage = if (!state.loading && state.error == null && state.jobs.isEmpty()) stringResource(Res.string.jobs_saved_empty) else null,
+            )
+        }
+        items(state.jobs, key = Job::id) { job ->
+            TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(TarmoqdaSpacing.md), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
+                    JobSummary(job, modifier = Modifier.clickable { onOpen(job.id) }.fillMaxWidth())
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    TextButton(
+                        onClick = { onRemove(job.id) },
+                        enabled = state.mutationJobId == null,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.align(Alignment.End),
+                    ) { Text(stringResource(Res.string.jobs_unsave), style = MaterialTheme.typography.labelLarge) }
                 }
             }
-            if (state.hasMore && state.jobs.isNotEmpty()) {
-                item { 
-                    TarmoqdaButton(
-                        text = stringResource(if (state.loadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more), 
-                        onClick = onMore, 
-                        enabled = !state.loadingMore, 
-                        modifier = Modifier.fillMaxWidth()
-                    ) 
-                }
+        }
+        if (state.hasMore && state.jobs.isNotEmpty()) {
+            item {
+                TarmoqdaButton(
+                    text = stringResource(if (state.loadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more),
+                    onClick = onMore,
+                    enabled = !state.loadingMore,
+                    loading = state.loadingMore,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -91,63 +106,61 @@ import uz.tarmoqda.feature.jobs.resources.*
         Modifier
             .fillMaxSize()
             .premiumBackground()
-            .padding(16.dp), 
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
     ) {
         ScreenHeader(stringResource(Res.string.jobs_profile), onBack)
         
         when { 
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
-            state.error != null -> { 
-                Column(
-                    modifier = Modifier.fillMaxSize(), 
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-                ) {
+            state.loading -> StatePanel { CircularProgressIndicator(strokeWidth = 2.dp) }
+            state.error != null -> {
+                StatePanel {
                     Text(stringResource(Res.string.company_unavailable), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(16.dp))
-                    TarmoqdaButton(text = stringResource(Res.string.jobs_retry), onClick = onRetry, modifier = Modifier.fillMaxWidth()) 
+                    TarmoqdaButton(text = stringResource(Res.string.jobs_retry), onClick = onRetry, modifier = Modifier.fillMaxWidth())
                 }
-            } 
+            }
             else -> state.snapshot?.let { snapshot ->
                 val company = snapshot.company
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
-                    item { 
-                        TarmoqdaCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md), modifier = Modifier.fillMaxSize()) {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) {
+                            Column(Modifier.padding(TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(company.name, style = MaterialTheme.typography.headlineMedium)
                                     if (company.verified) {
-                                        uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge(
+                                        TarmoqdaStatusBadge(
                                             label = stringResource(Res.string.company_verified),
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                            containerColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
                                         )
                                     }
                                 }
-                                company.bio?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                                company.address?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                if (snapshot.fromCache) {
-                                    Spacer(Modifier.height(4.dp))
-                                    AssistChip(onClick = {}, label = { Text(stringResource(Res.string.jobs_cached)) })
+                                company.bio?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                                company.address?.takeIf(String::isNotBlank)?.let {
+                                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.76f))
                                 }
                             }
                         }
                     }
-                    item { 
-                        Text(
-                            stringResource(Res.string.company_open_jobs, snapshot.jobs.size), 
-                            style = MaterialTheme.typography.titleLarge
-                        ) 
+                    if (snapshot.fromCache) {
+                        item { CachedStatusChip(true, stringResource(Res.string.jobs_cached)) }
+                    }
+                    item {
+                        SectionHeader(title = stringResource(Res.string.company_open_jobs, snapshot.jobs.size))
                     }
                     if (snapshot.jobs.isEmpty()) {
-                        item { Text(stringResource(Res.string.company_no_jobs), style = MaterialTheme.typography.bodyMedium) }
+                        item { StatePanel { Text(stringResource(Res.string.company_no_jobs), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                     } else {
-                        items(snapshot.jobs, key = Job::id) { JobCard(it, onJob) }
+                        items(snapshot.jobs, key = Job::id) { JobCard(it, onOpen = onJob) }
                     }
                     if (report != null) {
                         item {
@@ -160,48 +173,49 @@ import uz.tarmoqda.feature.jobs.resources.*
                         }
                     }
                 }
-            } 
+            } ?: StatePanel { Text(stringResource(Res.string.company_unavailable), color = MaterialTheme.colorScheme.error) }
         }
     }
 }
 
 @Composable fun CompanySearchScreen(state: CompanySearchState, onBack: () -> Unit, onAction: (CompanySearchAction) -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .premiumBackground()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().premiumBackground(),
+        contentPadding = PaddingValues(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
     ) {
-        ScreenHeader(stringResource(Res.string.company_search_title), onBack)
-        TarmoqdaTextField(
-            value = state.query,
-            onValueChange = { onAction(CompanySearchAction.QueryChanged(it)) },
-            label = stringResource(Res.string.company_search_hint),
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        CachedStatusChip(state.isOffline, stringResource(Res.string.jobs_cached))
-        ListStatus(
-            loading = state.isLoading && state.companies.isEmpty(),
-            errorMessage = if (state.error != null && state.companies.isEmpty()) stringResource(Res.string.company_search_error) else null,
-            retryLabel = stringResource(Res.string.jobs_retry),
-            onRetry = { onAction(CompanySearchAction.Retry) },
-            emptyMessage = if (!state.isLoading && state.error == null && state.companies.isEmpty()) stringResource(Res.string.company_search_empty) else null,
-        )
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(state.companies, key = Company::id) { company ->
-                CompanyResultCard(company) { onAction(CompanySearchAction.OpenCompany(company.id)) }
-            }
-            if (state.hasMore && state.companies.isNotEmpty()) {
-                item {
-                    TarmoqdaButton(
-                        text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more),
-                        onClick = { onAction(CompanySearchAction.LoadMore) },
-                        enabled = !state.isLoadingMore,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        item { ScreenHeader(stringResource(Res.string.company_search_title), onBack) }
+        item {
+            TarmoqdaTextField(
+                value = state.query,
+                onValueChange = { onAction(CompanySearchAction.QueryChanged(it)) },
+                label = stringResource(Res.string.company_search_hint),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+        }
+        item { CachedStatusChip(state.isOffline, stringResource(Res.string.jobs_cached)) }
+        item {
+            ListStatus(
+                loading = state.isLoading && state.companies.isEmpty(),
+                errorMessage = if (state.error != null && state.companies.isEmpty()) stringResource(Res.string.company_search_error) else null,
+                retryLabel = stringResource(Res.string.jobs_retry),
+                onRetry = { onAction(CompanySearchAction.Retry) },
+                emptyMessage = if (!state.isLoading && state.error == null && state.companies.isEmpty()) stringResource(Res.string.company_search_empty) else null,
+            )
+        }
+        items(state.companies, key = Company::id) { company ->
+            CompanyResultCard(company) { onAction(CompanySearchAction.OpenCompany(company.id)) }
+        }
+        if (state.hasMore && state.companies.isNotEmpty()) {
+            item {
+                TarmoqdaButton(
+                    text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more),
+                    onClick = { onAction(CompanySearchAction.LoadMore) },
+                    enabled = !state.isLoadingMore,
+                    loading = state.isLoadingMore,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -234,8 +248,8 @@ import uz.tarmoqda.feature.jobs.resources.*
     }
 }
 
-@Composable internal fun JobCard(job: Job, onOpen: (String) -> Unit) {
-    TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpen(job.id) }) {
+@Composable internal fun JobCard(job: Job, modifier: Modifier = Modifier.fillMaxWidth(), onOpen: (String) -> Unit) {
+    TarmoqdaCard(modifier = modifier, onClick = { onOpen(job.id) }) {
         JobSummary(job, modifier = Modifier.padding(16.dp))
     }
 }
@@ -248,5 +262,3 @@ import uz.tarmoqda.feature.jobs.resources.*
         Text(listOfNotNull(job.type, job.workMode).joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
-

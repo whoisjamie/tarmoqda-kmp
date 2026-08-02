@@ -25,6 +25,13 @@ class NotificationsContractTest {
         assertEquals("true", request?.url?.parameters?.get("unreadOnly"))
         assertEquals(1, page.data.items.size); assertFalse(page.data.hasMore)
     }
+    @Test fun `successful lists reject one malformed record instead of returning partial data`() = runTest {
+        val objectResult = repository { respond("""{"data":{"notifications":[{"_id":"n1"},{}]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.list("u1", false, 1, 20)
+        val arrayResult = repository { respond("""{"data":[{"_id":"n1"},{"_id":"not safe!"}]}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.list("u1", false, 1, 20)
+
+        assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(objectResult).error)
+        assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(arrayResult).error)
+    }
     @Test fun `unknown successful envelope is malformed`() = runTest { assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(repository { respond("""{"data":{"value":[]}}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }.list("u1", false, 1, 20)).error) }
     @Test fun `mutation methods and paths match contract`() = runTest {
         val requests = mutableListOf<HttpRequestData>(); val repository = repository { requests += it; respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }

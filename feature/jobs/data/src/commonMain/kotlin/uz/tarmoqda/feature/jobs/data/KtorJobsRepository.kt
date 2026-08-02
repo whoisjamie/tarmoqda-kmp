@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
+import uz.tarmoqda.core.common.mapAllOrNull
 import uz.tarmoqda.core.model.PageData
 import uz.tarmoqda.feature.jobs.domain.*
 
@@ -61,7 +62,8 @@ class KtorJobsRepository(private val client: HttpClient, private val json: Json 
         val element = response.body<JsonElement>().unwrap()
         val dto = json.decodeFromJsonElement<JobPageDto>(element)
         val meta = dto.pagination ?: PaginationDto(page, limit, dto.jobs.size + dto.items.size)
-        val jobs = (dto.jobs.ifEmpty { dto.items }).mapNotNull(JobDto::domain).distinctBy(Job::id)
+        val jobs = (dto.jobs.ifEmpty { dto.items }).mapAllOrNull(JobDto::domain)?.distinctBy(Job::id)
+            ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
         val pages = meta.pages ?: if (meta.limit > 0) ((meta.total + meta.limit - 1) / meta.limit).coerceAtLeast(1) else 1
         Result.Success(JobPage(PageData(jobs, meta.page, meta.limit, meta.total, pages, meta.hasMore ?: (meta.page < pages))))
     }
@@ -113,7 +115,8 @@ class KtorJobsRepository(private val client: HttpClient, private val json: Json 
         val element = response.body<JsonElement>().unwrap()
         val dto = json.decodeFromJsonElement<CompanyPageDto>(element)
         val meta = dto.pagination ?: PaginationDto(page, limit, dto.companies.size + dto.items.size)
-        val companies = (dto.companies.ifEmpty { dto.items }).mapNotNull(CompanyDto::domainCompany).distinctBy(Company::id)
+        val companies = (dto.companies.ifEmpty { dto.items }).mapAllOrNull(CompanyDto::domainCompany)?.distinctBy(Company::id)
+            ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
         val pages = meta.pages ?: if (meta.limit > 0) ((meta.total + meta.limit - 1) / meta.limit).coerceAtLeast(1) else 1
         Result.Success(CompanyPage(PageData(companies, meta.page, meta.limit, meta.total, pages, meta.hasMore ?: (meta.page < pages))))
     }
@@ -127,11 +130,13 @@ class KtorJobsRepository(private val client: HttpClient, private val json: Json 
         if (element !is JsonObject) {
             val list = runCatching { json.decodeFromJsonElement<List<JobDto>>(element) }.getOrNull()
                 ?: return Result.Failure(DataError.Network.SERIALIZATION)
-            val jobs = list.mapNotNull(JobDto::domain).distinctBy(Job::id)
+            val jobs = list.mapAllOrNull(JobDto::domain)?.distinctBy(Job::id)
+                ?: return Result.Failure(DataError.Network.SERIALIZATION)
             return Result.Success(JobPage(PageData(jobs, 1, limit, jobs.size, 1, false)))
         }
         val dto = json.decodeFromJsonElement<JobPageDto>(element)
-        val jobs = dto.jobs.ifEmpty { dto.items }.mapNotNull(JobDto::domain).distinctBy(Job::id)
+        val jobs = dto.jobs.ifEmpty { dto.items }.mapAllOrNull(JobDto::domain)?.distinctBy(Job::id)
+            ?: return Result.Failure(DataError.Network.SERIALIZATION)
         val meta = dto.pagination ?: PaginationDto(page, limit, jobs.size)
         val pages = meta.pages ?: if (meta.limit > 0) ((meta.total + meta.limit - 1) / meta.limit).coerceAtLeast(1) else 1
         return Result.Success(JobPage(PageData(jobs, meta.page, meta.limit, meta.total, pages, meta.hasMore ?: (meta.page < pages))))
@@ -160,7 +165,16 @@ private fun String.isSafeId() = length in 1..128 && all { it.isLetterOrDigit() |
 // --- DTO → Domain mapping ---
 
 /** Maps a [JobDto] to a domain [Job], returning `null` if the DTO lacks a stable ID or title. */
-private fun JobDto.domain(): Job? { val stableId = id?.takeIf(String::isNotBlank) ?: return null; val stableTitle = title?.takeIf(String::isNotBlank) ?: return null; return Job(stableId, stableTitle, company?.id?.takeIf(String::isNotBlank)?.let { JobCompany(it, company.name.orEmpty(), company.logo, company.verified == true) }, location, type, experienceLevel, salary?.let { Salary(it.min, it.max, it.visible != false) }, region, field, createdAt, expiresAt, description, requirements, benefits, address, questions.orEmpty().mapNotNull { q -> q.question?.takeIf(String::isNotBlank)?.let { ScreeningQuestion(it, q.required == true, q.type) } }) }
+private fun JobDto.domain(): Job? {
+    val stableId = id?.takeIf(String::isNotBlank) ?: return null
+    val stableTitle = title?.takeIf(String::isNotBlank) ?: return null
+    val screeningQuestions = questions.orEmpty().mapAllOrNull { question ->
+        question.question?.takeIf(String::isNotBlank)?.let {
+            ScreeningQuestion(it, question.required == true, question.type)
+        }
+    } ?: return null
+    return Job(stableId, stableTitle, company?.id?.takeIf(String::isNotBlank)?.let { JobCompany(it, company.name.orEmpty(), company.logo, company.verified == true) }, location, type, experienceLevel, salary?.let { Salary(it.min, it.max, it.visible != false) }, region, field, createdAt, expiresAt, description, requirements, benefits, address, screeningQuestions)
+}
 
 /** Maps a [CompanyDto] to a domain [Company], returning `null` if essential fields are missing. */
 private fun CompanyDto.domainCompany(): Company? = id?.takeIf(String::isNotBlank)?.let { stableId -> Company(stableId, name?.takeIf(String::isNotBlank) ?: return null, logo, bg, bio, industry, size, address, tin, verified == true || status == "verified", contact?.let { CompanyContact(it.website, it.phone, it.telegram, it.instagram) }) }

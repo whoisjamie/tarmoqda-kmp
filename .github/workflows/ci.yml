@@ -11,12 +11,12 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Tests + Android assemble
+    name: Repository verification
     # macOS arm64 runner: iosSimulatorArm64Test is the project's canonical common-test
     # target and needs Apple silicon + Xcode. Compose 1.11 links against the iOS 26 SDK
     # (UIUtilities/UIViewLayoutRegion), so the runner must provide Xcode 26.
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -30,8 +30,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Run common tests and assemble debug + release
-        run: ./gradlew iosSimulatorArm64Test :app:assembleDebug :app:assembleRelease --no-daemon
+      - name: Run architecture, tests, Android, Compose iOS, and native iOS gates
+        run: ./scripts/verify.sh
 
       - name: Upload release mapping for crash de-obfuscation
         uses: actions/upload-artifact@v4
