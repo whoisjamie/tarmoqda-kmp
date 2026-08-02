@@ -16,7 +16,7 @@ The selected visual target is Product Design option 1, **Quiet Executive**. The 
 | Interviews | grouped schedule, detail, unavailable-action warnings | first visual pass complete; visual QA pending |
 | Notifications | all/unread center, pagination and delete/rollback states | first visual pass complete; visual QA pending |
 | Messaging | active/archived conversations, chat, pending/failed/sent message states, archive confirmation | first visual pass complete; visual QA pending |
-| Settings | settings, language/appearance pickers, notification preferences, logout confirmation, diagnostics, unavailable account deletion | first visual pass complete; visual QA pending |
+| Settings | settings, language/appearance pickers, notification preferences, logout confirmation, diagnostics, account deletion confirmation | first visual pass complete; visual QA pending |
 
 ## Missing experience audit
 
@@ -25,8 +25,8 @@ These product-contract experiences are not yet represented as complete first-cla
 - Value-led onboarding is now integrated ahead of the language choices on the first-run screen, preserving the existing one-time preference contract without adding another persistence state.
 - A protected, read-only recruiter-facing profile preview is now reachable from Profile and renders the candidate's current recruiter-relevant sections without requiring an unverified backend endpoint.
 - Job sorting and named region/field filters remain blocked by unverified lookup/API contracts and must not be invented.
-- Notification preferences and account deletion correctly remain unavailable until production endpoints are confirmed; their disabled states still need premium explanatory UX.
-- iOS calendar insertion, native realtime message history and production push setup remain externally blocked and must remain truthful rather than visually simulated.
+- Notification preferences and account deletion are now confirmed, wired and enabled (ADR 0003); account deletion is gated behind a destructive confirmation rather than a disabled state.
+- iOS calendar insertion, realtime socket messaging and production push setup remain externally blocked and must remain truthful rather than visually simulated. Paginated message history is implemented over REST and is no longer blocked.
 - Dedicated skeletons and complete maintenance, permission, session-expired and rate-limit presentations are inconsistent across features.
 
 ## Acceptance matrix

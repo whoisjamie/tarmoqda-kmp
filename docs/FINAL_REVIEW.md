@@ -28,6 +28,15 @@ These are explicit remaining deliverables, not hidden implementation assumptions
 6. TalkBack/VoiceOver, 200% text, compact-device, low-memory, offline restart and timezone matrices need physical/simulator execution and recorded evidence.
 7. Startup, frame timing, Room latency, image memory and reconnect budgets are documented but not yet measured on baseline devices.
 
+## Amendment 2026-08-03
+
+This review is a point-in-time record and its findings above are preserved as written. The following items have changed since the 2026-07-13 review date; `docs/IMPLEMENTATION_STATUS.md` and `docs/PARITY_MATRIX.md` are authoritative for current state.
+
+- Item 3 is resolved for upload. Avatar upload is implemented end to end across `ProfileRepository.uploadAvatar`, `KtorProfileRemoteDataSource` (`POST upload/img/avatar`) and the Profile overview screen. Avatar *removal* is also implemented client-side but is blocked by a backend path-comparison defect recorded under known external blockers in `docs/IMPLEMENTATION_STATUS.md`.
+- Item 4 is resolved. Account deletion (`DELETE /client/me`) and notification preferences (`PUT /client/me` under `settings.notifications`) are wired and enabled; the Settings delete row is gated behind a destructive confirmation and `SettingsCapabilities(accountDeletion = true)`. See ADR 0003.
+- Item 2 is partially resolved. Paginated conversation history (`GET /messaging/{id}/messages`) is implemented per ADR 0003; only the realtime Socket.IO transport remains blocked on a confirmed backend event schema.
+- Item 1 remains open and is now more precisely characterised: Android FCM and Crashlytics code is present but inert because no `google-services.json` is committed, and iOS binds a null-token `PushTokenProvider` stub with no APNs registration.
+
 ## Engineering debt before long-term scale
 
 - Composition is currently manual in platform entry points; documented Koin graph verification remains unfinished. Gradle convention-plugin migration is complete: build-logic plugins are applied across every core/feature module, and the project is migrated to AGP 9's `com.android.kotlin.multiplatform.library` plugin with `:app` split out as the Android application entry point.

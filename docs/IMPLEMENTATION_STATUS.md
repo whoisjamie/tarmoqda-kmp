@@ -173,15 +173,18 @@ Quiet Executive UI/UX redesign in progress. The selected direction, complete scr
 
 ## Next
 
-- Generate and review production Android adaptive/monochrome and complete opaque iOS icon assets plus branded launch backgrounds.
+- Generate and review production Android adaptive/monochrome and complete opaque iOS icon assets plus branded launch backgrounds. No icon assets exist today: `app/src/main/res` has no `mipmap` directory and declares no `android:icon`, and `iosApp/iosApp/Assets.xcassets/AppIcon.appiconset` declares a 1024×1024 slot with no image file. Both stores reject this state.
+- Supply `google-services.json` for the debug and release application IDs. The Android FCM and Crashlytics integrations are compiled in but inert without it, so push delivery and crash reporting do not currently function despite the code being present.
+- Implement iOS push registration. `composeApp/src/iosMain/.../AppDiModules.ios.kt` binds `PushTokenProvider { null }` and the iOS host performs no APNs registration, so iOS obtains no push token at all.
 - Complete manual TalkBack/VoiceOver navigation and visual Login review on representative physical devices.
-- Add company search and safe native external contact actions.
+- Add safe native external contact actions.
 - Expand filters to named region/field lookup values and sorting only when backend contracts are confirmed.
-- Add profile overview Compose tests for 200% text, offline/error semantics and compact screens.
+- Add profile overview Compose tests for 200% text, offline/error semantics and compact screens. Profile presentation currently has ViewModel tests only.
 
 ## Known external blockers
 
 - Verified HTTPS/universal-link activation requires hosted Android Asset Links and Apple App Site Association files for the development/staging/production application identifiers.
 - Production authenticated smoke coverage requires dedicated credentials and platform signing/Firebase configuration.
-- Native Socket.IO authentication, history reconciliation and acknowledgement require a confirmed backend event schema; REST-only chat remains explicit until then.
+- Native Socket.IO authentication, history reconciliation and acknowledgement require a confirmed backend event schema; REST-only chat remains explicit until then. Paginated thread history is implemented over REST (ADR 0003); only the realtime transport is blocked.
 - iOS calendar insertion requires signed-host EventKit permission UX and native integration; the capability remains disabled until it can be tested on device.
+- Avatar removal cannot succeed against the current backend. `POST /upload/img/avatar` stores the value `assets/avatar/<file>`, but `DELETE /upload/img/:type/:fn` compares that stored string against the bare single-segment `:fn` route parameter, so the comparison never matches and the endpoint always returns `400 Image not found`. The client sends the bare filename per the backend's own documented example and cannot work around this, because the full stored path contains slashes and would not match the single-segment route. Avatar upload is unaffected. Verified against `tarmoqdaapi` commit `121af1a` (`src/domains/public/upload.route.ts`); requires a backend fix.
