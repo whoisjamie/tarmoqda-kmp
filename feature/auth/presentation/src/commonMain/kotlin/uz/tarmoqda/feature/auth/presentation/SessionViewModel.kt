@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.withTimeoutOrNull
 import uz.tarmoqda.core.common.AppLogger
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.feature.auth.domain.AuthRepository
@@ -27,6 +28,7 @@ class SessionViewModel(
     private val repository: AuthRepository,
     invalidationBus: SessionInvalidationBus? = null,
     private val clearUserData: suspend () -> Unit = {},
+    private val beforeSignOut: suspend () -> Unit = {},
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<SessionState>(SessionState.Restoring)
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
@@ -71,6 +73,17 @@ class SessionViewModel(
     fun signOut() {
         viewModelScope.launch {
             AppLogger.d(TAG, "signOut requested")
+            // Push-token removal requires credentials that SecureAuthRepository clears at the
+            // beginning of signOut. Bound this best-effort preflight so logout remains responsive.
+            withTimeoutOrNull(2_000L) {
+                try {
+                    beforeSignOut()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Local sign-out remains authoritative when remote token cleanup fails.
+                }
+            }
             // SecureAuthRepository clears local credentials before its first network suspension.
             // The remote invalidation may continue without delaying cache removal or navigation.
             launch(start = CoroutineStart.UNDISPATCHED) { repository.signOut() }

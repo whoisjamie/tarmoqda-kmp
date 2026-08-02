@@ -31,7 +31,8 @@ class ApplicationsContractTest {
 
         assertEquals(DataError.Network.SERIALIZATION, assertIs<Result.Failure<DataError.Network>>(result).error)
     }
-    @Test fun duplicateSubmissionMapsConflict() = runTest { val repo = repository { respond("{}", HttpStatusCode.Conflict, jsonHeaders) }; val result = repo.submit("u1", SubmitApplication("j1", emptyList())); assertEquals(DataError.Network.CONFLICT, assertIs<Result.Failure<DataError.Network>>(result).error) }
+    @Test fun duplicateSubmissionMapsConflict() = runTest { val repo = repository { respond("""{"error":"Allaqachon ariza yuborilgan"}""", HttpStatusCode.BadRequest, jsonHeaders) }; val result = repo.submit("u1", SubmitApplication("j1", emptyList())); assertEquals(DataError.Network.CONFLICT, assertIs<Result.Failure<DataError.Network>>(result).error) }
+    @Test fun unrelatedBadRequestStaysBadRequest() = runTest { val repo = repository { respond("""{"error":"Invalid application payload"}""", HttpStatusCode.BadRequest, jsonHeaders) }; val result = repo.submit("u1", SubmitApplication("j1", emptyList())); assertEquals(DataError.Network.BAD_REQUEST, assertIs<Result.Failure<DataError.Network>>(result).error) }
     @Test fun invalidStageNeverWithdraws() = runTest { var calls = 0; val repo = repository { calls++; respond("{}", HttpStatusCode.OK, jsonHeaders) }; assertIs<Result.Failure<*>>(repo.withdraw("u1", "a1", ApplicationStage.INTERVIEW)); assertEquals(0, calls) }
     private fun repository(handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) = KtorApplicationsRepository(HttpClient(MockEngine(handler)) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } })
     private companion object { val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json") }

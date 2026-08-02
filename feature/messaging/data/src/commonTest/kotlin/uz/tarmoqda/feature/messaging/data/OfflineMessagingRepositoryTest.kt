@@ -11,6 +11,7 @@ import uz.tarmoqda.core.database.OfflineSyncManager
 import uz.tarmoqda.core.database.PendingMutationDao
 import uz.tarmoqda.core.database.PendingMutationEntity
 import uz.tarmoqda.feature.messaging.domain.MessagingRepository
+import uz.tarmoqda.feature.messaging.domain.MessagePage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -41,6 +42,9 @@ class OfflineMessagingRepositoryTest {
 
 private class FailingMessagingRepository : MessagingRepository {
     override suspend fun conversations(accountId: String) =
+        Result.Failure(DataError.Network.OFFLINE)
+
+    override suspend fun history(accountId: String, conversationId: String, before: Long?, limit: Int): Result<MessagePage, DataError.Network> =
         Result.Failure(DataError.Network.OFFLINE)
 
     override suspend fun send(accountId: String, conversationId: String, text: String) =

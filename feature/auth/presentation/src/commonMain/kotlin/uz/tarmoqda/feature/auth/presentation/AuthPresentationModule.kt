@@ -13,5 +13,7 @@ val authPresentationModule: Module = module {
     viewModelOf(::PhoneEntryViewModel)
     viewModel { (phone: String) -> OtpViewModel(phone, get()) }
     viewModel { (phone: String) -> CreateAccountViewModel(phone, get()) }
-    viewModel { (clearUserData: suspend () -> Unit) -> SessionViewModel(get(), get(), clearUserData) }
+    viewModel { (clearUserData: suspend () -> Unit, beforeSignOut: suspend () -> Unit) ->
+        SessionViewModel(get(), get(), clearUserData, beforeSignOut)
+    }
 }

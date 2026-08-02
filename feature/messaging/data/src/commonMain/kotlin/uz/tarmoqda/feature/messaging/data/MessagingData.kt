@@ -31,7 +31,7 @@ import uz.tarmoqda.feature.messaging.domain.*
 @Serializable private data class MessageDto(@SerialName("_id") val id: String? = null, val text: String? = null, val senderId: String? = null, val createdAt: Long? = null, val messageType: String? = null)
 @Serializable private data class ConversationDto(@SerialName("_id") val id: String? = null, val chatType: String? = null, val title: String? = null, val lastMessage: MessageDto? = null, val status: String? = null, val participants: List<ParticipantDto>? = null)
 @Serializable private data class SendBody(val text: String, val messageType: String = "text")
-@Serializable private data class MessagesPageDto(val messages: List<MessageDto> = emptyList(), val total: Int = 0, val hasMore: Boolean = false)
+@Serializable private data class MessagesPageDto(val messages: List<MessageDto>? = null, val total: Int? = null, val hasMore: Boolean? = null)
 
 class KtorMessagingRepository(private val client: HttpClient, private val json: Json = Json { ignoreUnknownKeys = true }) : MessagingRepository {
     override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = request {
@@ -57,7 +57,7 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
     }
     override suspend fun history(accountId: String, conversationId: String, before: Long?, limit: Int): Result<MessagePage, DataError.Network> = request {
         if (accountId.isBlank()) return@request Result.Failure(DataError.Network.UNAUTHORIZED)
-        if (!conversationId.isSafeId() || limit !in 1..100) return@request Result.Failure(DataError.Network.BAD_REQUEST)
+        if (!conversationId.isSafeId() || limit !in 1..100 || before != null && before <= 0L) return@request Result.Failure(DataError.Network.BAD_REQUEST)
         val response = client.get("messaging/$conversationId/messages") {
             parameter("limit", limit)
             before?.let { parameter("before", it) }
@@ -65,7 +65,13 @@ class KtorMessagingRepository(private val client: HttpClient, private val json: 
         if (!response.status.isSuccess()) return@request Result.Failure(response.error())
         val element = response.body<JsonElement>().unwrap() as? JsonObject ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
         val dto = json.decodeFromJsonElement<MessagesPageDto>(element)
-        Result.Success(MessagePage(dto.messages.mapNotNull(MessageDto::domain), dto.total, dto.hasMore))
+        val total = dto.total?.takeIf { it >= 0 } ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+        val hasMore = dto.hasMore ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+        val messages = dto.messages?.mapAllOrNull(MessageDto::domain)
+            ?.distinctBy(Message::id)
+            ?.sortedBy { it.sentAtEpochMillis ?: 0L }
+            ?: return@request Result.Failure(DataError.Network.SERIALIZATION)
+        Result.Success(MessagePage(messages, total, hasMore))
     }
     override suspend fun markRead(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/read/$conversationId")
     override suspend fun toggleArchive(accountId: String, conversationId: String) = mutation(accountId, conversationId, "messaging/archive/$conversationId")

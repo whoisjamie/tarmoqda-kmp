@@ -1,4 +1,4 @@
-# ADR 0002: Wire previously-unconfirmed account and messaging contracts
+# ADR 0003: Wire previously-unconfirmed account and messaging contracts
 
 Status: Accepted
 

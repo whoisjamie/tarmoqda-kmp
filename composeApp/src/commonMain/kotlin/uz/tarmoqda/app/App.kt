@@ -185,16 +185,15 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
         observeConnectivity().collect { online -> if (online) syncManager.triggerSync() }
     }
     TarmoqdaTheme(darkTheme = darkTheme) {
-        val sessionViewModel = koinViewModel<SessionViewModel>(parameters = { parametersOf(userDataCleaner::clear) })
+        val sessionViewModel = koinViewModel<SessionViewModel>(parameters = { parametersOf(userDataCleaner::clear, pushRegistrar::clear) })
         val sessionState = sessionViewModel.state.collectAsStateWithLifecycle().value
 
         val accountId = sessionViewModel.accountId.collectAsStateWithLifecycle().value
         // Best-effort: registers/refreshes the device push token once a session exists, and
-        // drops it (DELETE /client/me/push) once the session ends so a signed-out device stops
-        // receiving pushes for an account it no longer represents. Token rotation (Firebase's
-        // onNewToken) is handled separately by the platform messaging service, which re-syncs
-        // against whatever account is signed in then.
-        LaunchedEffect(accountId) { accountId?.let { pushRegistrar.sync(it) } ?: pushRegistrar.clear() }
+        // Token removal is coordinated by SessionViewModel before credentials are cleared.
+        // Token rotation (Firebase's onNewToken) is handled separately by the platform messaging
+        // service, which re-syncs against whatever account is signed in then.
+        LaunchedEffect(accountId) { accountId?.let { pushRegistrar.sync(it) } }
         // Correlates crash reports with the signed-in account; null on sign-out clears it.
         LaunchedEffect(accountId) { crashReporter.identify(accountId) }
         val loadedPreferences = preferences

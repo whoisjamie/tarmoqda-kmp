@@ -193,9 +193,11 @@ class ChatViewModel(
                         }.orEmpty()
                     }
                     val current = mutableState.value
+                    val localMessages = current.messages.filter { it.delivery != DeliveryState.SENT }
+                    val mergedMessages = (seed + localMessages).distinctBy { it.serverId ?: it.stableKey }
                     mutableState.value = ChatState(
                         conversation = conversation,
-                        messages = current.messages.ifEmpty { seed },
+                        messages = mergedMessages,
                         draft = current.draft,
                         loading = false,
                         offline = result.data.fromCache,
@@ -222,8 +224,9 @@ class ChatViewModel(
         viewModelScope.launch {
             when (val result = repository.history(accountId, conversationId, before = before, limit = 50)) {
                 is Result.Success -> mutableState.update {
+                    val older = result.data.messages.map { message -> message.toChatMessage(accountId) }
                     it.copy(
-                        messages = result.data.messages.map { m -> m.toChatMessage(accountId) } + it.messages,
+                        messages = (older + it.messages).distinctBy { message -> message.serverId ?: message.stableKey },
                         hasOlder = result.data.hasMore,
                         loadingOlder = false,
                     )
@@ -303,4 +306,3 @@ class ChatViewModel(
 }
 
 private fun Message.toChatMessage(accountId: String) = ChatMessage(id, id, text, senderId == accountId, sentAtEpochMillis, DeliveryState.SENT)
-

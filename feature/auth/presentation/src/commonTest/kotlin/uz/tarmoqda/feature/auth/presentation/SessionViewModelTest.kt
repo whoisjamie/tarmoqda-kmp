@@ -86,11 +86,33 @@ class SessionViewModelTest {
         assertEquals(1, clearCount)
         assertEquals(SessionState.Unauthenticated, viewModel.state.value)
     }
+
+    @Test
+    fun signOutRemovesPushRegistrationBeforeCredentialsAreCleared() = runTest(dispatcher) {
+        val events = mutableListOf<String>()
+        val viewModel = SessionViewModel(
+            repository = SessionRepository(
+                restored = AuthSession(accessToken = "a", refreshToken = "r"),
+                onSignOut = { events += "credentials-cleared" },
+            ),
+            clearUserData = { events += "cache-cleared" },
+            beforeSignOut = { events += "push-unregistered" },
+        )
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.signOut()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("push-unregistered", "credentials-cleared", "cache-cleared"), events)
+    }
 }
 
-private class SessionRepository(private val restored: AuthSession?) : AuthRepository {
+private class SessionRepository(
+    private val restored: AuthSession?,
+    private val onSignOut: () -> Unit = {},
+) : AuthRepository {
     override suspend fun signIn(credentials: SignInCredentials): Result<AuthSession, AuthError> = Result.Failure(AuthError.Unknown)
-    override suspend fun signOut(): EmptyResult<AuthError> = Result.Success(Unit)
+    override suspend fun signOut(): EmptyResult<AuthError> { onSignOut(); return Result.Success(Unit) }
     override suspend fun requestSignupOtp(phone: String): EmptyResult<AuthError> = Result.Success(Unit)
     override suspend fun verifySignupOtp(phone: String, otp: String): EmptyResult<AuthError> = Result.Success(Unit)
     override suspend fun resendSignupOtp(phone: String): EmptyResult<AuthError> = Result.Success(Unit)
