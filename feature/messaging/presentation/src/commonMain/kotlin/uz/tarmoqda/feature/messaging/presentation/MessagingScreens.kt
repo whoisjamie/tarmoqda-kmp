@@ -18,10 +18,8 @@ import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
 import uz.tarmoqda.core.designsystem.ScreenHeader
-import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
-import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.feature.messaging.domain.*
 import uz.tarmoqda.feature.messaging.resources.Res
@@ -55,12 +53,12 @@ import uz.tarmoqda.core.designsystem.premiumBackground
         Modifier
             .fillMaxSize()
             .premiumBackground()
-            .padding(horizontal = TarmoqdaSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md)
+            .padding(16.dp), 
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) { 
         ScreenHeader(stringResource(Res.string.messages_title), onBack)
         
-        Row(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { 
             FilterChip(
                 selected = !state.showArchived, 
                 onClick = { onArchived(false) }, 
@@ -76,10 +74,10 @@ import uz.tarmoqda.core.designsystem.premiumBackground
         CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.messages_stale else Res.string.messages_cached))
         
         if (state.mutationError != null) {
-            StatePanel {
-                Text(stringResource(Res.string.messages_archive_failed), color = MaterialTheme.colorScheme.error)
-                TarmoqdaButton(text = stringResource(Res.string.messages_cancel), onClick = onDismissError, secondary = true)
-            }
+            AssistChip(
+                onClick = onDismissError, 
+                label = { Text(stringResource(Res.string.messages_archive_failed)) }
+            )
         }
         
         ListStatus(
@@ -90,11 +88,7 @@ import uz.tarmoqda.core.designsystem.premiumBackground
             emptyMessage = if (state.visible.isEmpty()) stringResource(if (state.showArchived) Res.string.messages_archived_empty else Res.string.messages_empty) else null
         )
         
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
-        ) {
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { 
             items(state.visible, key = Conversation::id) { item -> 
                 val lastMsgText = item.lastMessage?.text ?: stringResource(Res.string.messages_no_messages)
                 val unreadText = if (item.unreadCount > 0) ", ${stringResource(Res.string.messages_unread_count, item.unreadCount)}" else ""
@@ -110,7 +104,7 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                     onClick = { onOpen(item.id) }
                 ) { 
                     Row(
-                        Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md),
+                        Modifier.fillMaxWidth().padding(16.dp), 
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) { 
@@ -118,7 +112,7 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                             Modifier
                                 .weight(1f)
                                 .clearAndSetSemantics { }, 
-                            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) { 
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
                             Text(
@@ -176,48 +170,58 @@ import uz.tarmoqda.core.designsystem.premiumBackground
     onRetry: (String) -> Unit, 
     onCancel: (String) -> Unit
 ) { 
-    Column(Modifier.fillMaxSize().premiumBackground().imePadding()) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .premiumBackground()
+            .padding(16.dp), 
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) { 
         ScreenHeader(
             title = state.conversation?.title ?: stringResource(Res.string.chat_title), 
             onBack = onBack, 
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(horizontal = TarmoqdaSpacing.sm),
+            style = MaterialTheme.typography.headlineSmall
         )
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
-        ) {
-            if (state.offline) item("offline") {
-                StatePanel {
-                    Text(stringResource(Res.string.chat_offline), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    TarmoqdaButton(text = stringResource(Res.string.messages_retry), onClick = onRetryLoad, secondary = true)
-                }
+        
+        if (state.offline) {
+            Row(
+                Modifier.fillMaxWidth().padding(8.dp), 
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) { 
+                Text(stringResource(Res.string.chat_offline), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = onRetryLoad) { 
+                    Text(stringResource(Res.string.messages_retry)) 
+                } 
             }
-            if (state.readError != null) item("read-error") {
-                StatePanel { Text(stringResource(Res.string.chat_read_failed), color = MaterialTheme.colorScheme.error) }
-            }
-            if (state.loading || state.error != null) item("status") {
-                ListStatus(
-                    loading = state.loading,
-                    errorMessage = state.error?.let { stringResource(if (it == uz.tarmoqda.core.common.DataError.Network.NOT_FOUND) Res.string.chat_unavailable else Res.string.messages_error) },
-                    retryLabel = stringResource(Res.string.messages_retry),
-                    onRetry = onRetryLoad,
-                )
-            }
+        }
+        if (state.readError != null) {
+            Text(stringResource(Res.string.chat_read_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
+        
+        ListStatus(
+            loading = state.loading, 
+            errorMessage = state.error?.let { stringResource(if (it == uz.tarmoqda.core.common.DataError.Network.NOT_FOUND) Res.string.chat_unavailable else Res.string.messages_error) }, 
+            retryLabel = stringResource(Res.string.messages_retry), 
+            onRetry = onRetryLoad
+        )
+        
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { 
             if (!state.loading && state.error == null && state.messages.isEmpty()) {
                 item("empty") { 
-                    StatePanel { Text(stringResource(Res.string.chat_empty), style = MaterialTheme.typography.bodyMedium) }
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text(stringResource(Res.string.chat_empty), style = MaterialTheme.typography.bodyMedium) 
+                    }
                 }
             }
             items(state.messages, key = ChatMessage::stableKey) { message -> 
                 ChatBubble(message, state.offline, onRetry, onCancel) 
             } 
         }
-        Surface(color = MaterialTheme.colorScheme.background) {
+        
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TarmoqdaTextField(
                 value = state.draft, 
@@ -233,7 +237,6 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                 enabled = !state.offline && state.error == null && state.draft.isNotBlank() && state.draft.length <= 4_000, 
                 modifier = Modifier.fillMaxWidth()
             ) 
-        }
         }
     } 
 }
@@ -260,11 +263,9 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                 .semantics {
                     contentDescription = bubbleContentDesc
                 },
-            colors = CardDefaults.cardColors(containerColor = bubbleColor),
-            shape = MaterialTheme.shapes.large,
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            colors = CardDefaults.cardColors(containerColor = bubbleColor)
         ) { 
-            Column(Modifier.padding(TarmoqdaSpacing.sm), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { 
                 Text(
                     message.text, 
                     style = MaterialTheme.typography.bodyMedium, 
@@ -342,3 +343,5 @@ import uz.tarmoqda.core.designsystem.premiumBackground
         } 
     } 
 }
+
+

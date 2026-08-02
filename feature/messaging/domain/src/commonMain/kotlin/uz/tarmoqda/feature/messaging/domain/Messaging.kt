@@ -49,6 +49,15 @@ data class Conversation(val id: String, val type: String?, val title: String, va
 data class ConversationSnapshot(val items: List<Conversation>, val fromCache: Boolean = false, val cachedAtEpochMillis: Long? = null, val isStale: Boolean = false)
 
 /**
+ * A page of a conversation's message history, ascending by [Message.sentAtEpochMillis]
+ * (oldest first — matches the wire order from `GET /messaging/:id/messages`).
+ *
+ * @property total Total message count in the conversation, independent of page size.
+ * @property hasMore Whether older messages exist before the oldest item in [messages].
+ */
+data class MessagePage(val messages: List<Message>, val total: Int, val hasMore: Boolean)
+
+/**
  * Repository contract for the messaging feature.
  *
  * All methods require a validated [accountId]; blank values return [DataError.Network.UNAUTHORIZED].
@@ -57,6 +66,15 @@ data class ConversationSnapshot(val items: List<Conversation>, val fromCache: Bo
 interface MessagingRepository {
     /** Fetches all conversations for [accountId], sorted by last-message recency. */
     suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network>
+
+    /**
+     * Fetches a page of message history for [conversationId], ascending by send time.
+     *
+     * @param before When set, only messages strictly older than this epoch-millis timestamp are
+     *   returned (used to page backward into older history); `null` fetches the most recent page.
+     * @param limit Page size, 1–100.
+     */
+    suspend fun history(accountId: String, conversationId: String, before: Long?, limit: Int = 50): Result<MessagePage, DataError.Network>
 
     /**
      * Sends a text message to a conversation.

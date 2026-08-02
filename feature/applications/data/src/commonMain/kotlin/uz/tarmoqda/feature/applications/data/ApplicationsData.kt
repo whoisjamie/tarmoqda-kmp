@@ -81,15 +81,18 @@ private fun JsonElement.unwrap() = if (this is JsonObject && this["data"] != nul
 private fun HttpResponse.error() = when (status.value) { 400 -> DataError.Network.BAD_REQUEST; 401 -> DataError.Network.UNAUTHORIZED; 403 -> DataError.Network.FORBIDDEN; 404 -> DataError.Network.NOT_FOUND; 409 -> DataError.Network.CONFLICT; 429 -> DataError.Network.RATE_LIMITED; in 500..599 -> DataError.Network.SERVER; else -> DataError.Network.UNKNOWN }
 
 /**
- * The backend reports "no resume on file" as a 400 whose message is the documented
- * "Rezyume topilmadi" marker — the status alone cannot distinguish it from other
- * validation failures, so submit peeks at the message and surfaces it as NOT_FOUND.
+ * The backend reports both "no resume on file" and "already applied" as a 400 with a
+ * documented message marker — it never sends 409/Conflict for either case (confirmed against
+ * `applyToJob` in client.service.ts, which always responds via `badRequest()`). The status
+ * alone can't distinguish these from other validation failures, so submit peeks at the
+ * message and remaps: "rezyume" -> NOT_FOUND, "allaqachon" (already applied) -> CONFLICT.
  */
 private suspend fun HttpResponse.submitError(): DataError.Network {
     if (status.value == 400 || status.value == 404) {
         val message = runCatching { body<JsonElement>() }.getOrNull()
             ?.let { (it as? JsonObject)?.get("error")?.jsonPrimitive?.contentOrNull }
         if (message?.contains("rezyume", ignoreCase = true) == true) return DataError.Network.NOT_FOUND
+        if (message?.contains("allaqachon", ignoreCase = true) == true) return DataError.Network.CONFLICT
     }
     return error()
 }

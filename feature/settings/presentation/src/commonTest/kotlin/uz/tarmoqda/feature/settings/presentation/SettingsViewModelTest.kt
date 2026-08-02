@@ -109,6 +109,39 @@ class SettingsViewModelTest {
         viewModel.onAction(SettingsAction.SupportNameChanged("A"))
         assertEquals(setOf(SupportField.TEXT), viewModel.state.value.supportInvalidFields)
     }
+
+    @Test fun deleteAccountRequiresConfirmationThenNotifiesOnSuccess() = runTest(dispatcher) {
+        val account = FakeAccountRepository()
+        var deleted = false
+        val viewModel = SettingsViewModel(FakePreferences(), account, FakeSupportRepository(), onAccountDeleted = { deleted = true })
+        advanceUntilIdle()
+
+        viewModel.onAction(SettingsAction.RequestDeleteAccount)
+        assertTrue(viewModel.state.value.showDeleteAccountConfirmation)
+        assertEquals(0, account.deleteCalls)
+
+        viewModel.onAction(SettingsAction.ConfirmDeleteAccount)
+        advanceUntilIdle()
+
+        assertEquals(1, account.deleteCalls)
+        assertFalse(viewModel.state.value.showDeleteAccountConfirmation)
+        assertTrue(deleted)
+    }
+
+    @Test fun deleteAccountFailureSurfacesErrorAndDoesNotNotify() = runTest(dispatcher) {
+        val account = FakeAccountRepository(deleteResult = Result.Failure(DataError.Network.SERVER))
+        var deleted = false
+        val viewModel = SettingsViewModel(FakePreferences(), account, FakeSupportRepository(), onAccountDeleted = { deleted = true })
+        advanceUntilIdle()
+
+        viewModel.onAction(SettingsAction.RequestDeleteAccount)
+        viewModel.onAction(SettingsAction.ConfirmDeleteAccount)
+        advanceUntilIdle()
+
+        assertEquals(DataError.Network.SERVER, viewModel.state.value.deleteAccountError)
+        assertFalse(viewModel.state.value.isDeletingAccount)
+        assertFalse(deleted)
+    }
 }
 
 private class FakeSupportRepository(
@@ -130,10 +163,16 @@ private class FakePreferences(var snapshot: AppPreferencesSnapshot = AppPreferen
 
 private class FakeAccountRepository(
     private var account: AccountProfile = AccountProfile(email = null, notificationPreferences = NotificationPreferences()),
+    var deleteResult: EmptyResult<DataError.Network> = Result.Success(Unit),
 ) : AccountRepository {
+    var deleteCalls = 0
     override suspend fun fetch(): Result<AccountProfile, DataError.Network> = Result.Success(account)
     override suspend fun update(profile: AccountProfile): EmptyResult<AccountMutationError> {
         account = profile
         return Result.Success(Unit)
+    }
+    override suspend fun delete(): EmptyResult<DataError.Network> {
+        deleteCalls++
+        return deleteResult
     }
 }

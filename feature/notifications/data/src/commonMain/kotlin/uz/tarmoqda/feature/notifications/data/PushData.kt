@@ -2,6 +2,7 @@ package uz.tarmoqda.feature.notifications.data
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.request.delete
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -30,6 +31,19 @@ class KtorPushRegistrationRepository(private val client: HttpClient) : PushRegis
             }
             if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error())
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: HttpRequestTimeoutException) {
+        Result.Failure(DataError.Network.TIMEOUT)
+    } catch (_: IOException) {
+        Result.Failure(DataError.Network.OFFLINE)
+    } catch (_: Throwable) {
+        Result.Failure(DataError.Network.UNKNOWN)
+    }
+
+    override suspend fun unregister(): Result<Unit, DataError.Network> = try {
+        val response = client.delete("client/me/push")
+        if (response.status.isSuccess()) Result.Success(Unit) else Result.Failure(response.error())
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: HttpRequestTimeoutException) {

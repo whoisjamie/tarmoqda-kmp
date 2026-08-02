@@ -25,6 +25,7 @@ import uz.tarmoqda.feature.interviews.domain.InterviewType
 import uz.tarmoqda.feature.interviews.domain.InterviewsRepository
 import uz.tarmoqda.feature.messaging.domain.ConversationSnapshot
 import uz.tarmoqda.feature.messaging.domain.Message
+import uz.tarmoqda.feature.messaging.domain.MessagePage
 import uz.tarmoqda.feature.messaging.domain.MessagingRepository
 import uz.tarmoqda.feature.messaging.domain.UnreadCounts
 
@@ -89,6 +90,7 @@ private fun interview(id: String, status: InterviewStatus, scheduledAtEpochMilli
 
 private class FakeMessaging(private val messages: Int, private val notifications: Int) : MessagingRepository {
     override suspend fun conversations(accountId: String): Result<ConversationSnapshot, DataError.Network> = Result.Failure(DataError.Network.UNKNOWN)
+    override suspend fun history(accountId: String, conversationId: String, before: Long?, limit: Int): Result<MessagePage, DataError.Network> = Result.Failure(DataError.Network.UNKNOWN)
     override suspend fun send(accountId: String, conversationId: String, text: String): Result<Message, DataError.Network> = Result.Failure(DataError.Network.UNKNOWN)
     override suspend fun markRead(accountId: String, conversationId: String): Result<Unit, DataError.Network> = Result.Success(Unit)
     override suspend fun toggleArchive(accountId: String, conversationId: String): Result<Unit, DataError.Network> = Result.Success(Unit)

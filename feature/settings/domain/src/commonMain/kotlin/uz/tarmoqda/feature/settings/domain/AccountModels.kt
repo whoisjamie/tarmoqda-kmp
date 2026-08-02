@@ -22,10 +22,11 @@ data class NotificationPreferences(
  * Account-level identity fields from the `Client` record — distinct from the candidate resume
  * ([uz.tarmoqda.feature.profile.domain.CandidateProfile], a separate document).
  *
- * [backendLanguageCode] and [backendThemeMode] are opaque, preserved byte-for-value on writes:
- * `PUT /client/me` replaces the whole `settings` object rather than merging individual keys, and
- * this client manages language/theme purely on-device via [uz.tarmoqda.core.preferences.AppPreferences],
- * so these must be round-tripped unchanged to avoid clobbering values another client may have set.
+ * [backendLanguageCode] and [backendThemeMode] are opaque, preserved byte-for-value on writes.
+ * `PUT /client/me` now merges the `settings` object field-by-field rather than replacing it
+ * wholesale, but this client still manages language/theme purely on-device via
+ * [uz.tarmoqda.core.preferences.AppPreferences] and has no UI surface for editing these two
+ * backend-side values, so they're round-tripped unchanged regardless of merge semantics.
  */
 data class AccountProfile(
     val email: String?,
@@ -46,4 +47,11 @@ interface AccountRepository {
 
     /** Sends the complete [profile] snapshot; callers must include every field, not just the changed one. */
     suspend fun update(profile: AccountProfile): EmptyResult<AccountMutationError>
+
+    /**
+     * Permanently deletes the caller's own account (`DELETE /client/me`): a server-side
+     * soft-delete that revokes all sessions. This is an online-only, non-queued mutation —
+     * never retried offline, matching every other destructive account action.
+     */
+    suspend fun delete(): EmptyResult<DataError.Network>
 }

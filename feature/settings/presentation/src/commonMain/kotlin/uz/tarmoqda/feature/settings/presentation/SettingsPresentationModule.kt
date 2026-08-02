@@ -6,5 +6,5 @@ import org.koin.dsl.module
 import uz.tarmoqda.core.preferences.ThemeMode
 
 val settingsPresentationModule: Module = module {
-    viewModel { (onThemeModeChanged: (ThemeMode) -> Unit) -> SettingsViewModel(get(), get(), get(), onThemeModeChanged) }
+    viewModel { (onThemeModeChanged: (ThemeMode) -> Unit, onAccountDeleted: () -> Unit) -> SettingsViewModel(get(), get(), get(), onThemeModeChanged, onAccountDeleted) }
 }

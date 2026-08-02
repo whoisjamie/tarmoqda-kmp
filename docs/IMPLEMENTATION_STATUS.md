@@ -139,7 +139,7 @@ Quiet Executive UI/UX redesign in progress. The selected direction, complete scr
 - Logout communicates its cache effect, cannot be triggered without confirmation, clears every user-scoped Room table and secure session, then replaces the protected navigation stack with sign-in.
 - Diagnostic output is generated from an allowlisted model containing only app version/build, platform, environment and session presence; tests reject common sensitive-data labels.
 - Android and iOS platform actions now expose safe email and application-settings launchers without adding runtime permissions.
-- Notification preferences and account deletion are explicitly disabled with explanatory copy because their production contracts remain unverified; the UI cannot claim success for either operation.
+- Notification-preference toggles are wired live against `PUT /client/me`'s `settings.notifications`. Account deletion (`DELETE /client/me`) is now confirmed and wired: Settings shows a destructive confirmation dialog, and a successful deletion tears down the local session exactly as logout does.
 - Tarmoqda theme now follows the device light/dark preference by default while retaining the shared brand palette.
 - Settings domain, presentation-state, navigation and both-platform compilation tests pass; Android APK and iOS Kotlin compilation are verified.
 - Android build types now use separate application IDs (`.dev` for debug), visible development version suffixes and build-generated API environment values; release defaults to production and unknown values fail closed to production.
@@ -154,6 +154,7 @@ Quiet Executive UI/UX redesign in progress. The selected direction, complete scr
 - Dependency injection migrated to Koin: one data/presentation module per feature, assembled via `initKoin` in each platform's composition root (`TarmoqdaApplication` on Android, `MainViewController` on iOS). `App()` is now a zero-parameter composable.
 - Home now shows an application/interview activity summary (active applications, upcoming interviews) alongside the existing notification/message badges. Computed client-side from the already-loaded `ApplicationsRepository`/`InterviewsRepository` data rather than `/client/dashboard` — that endpoint's `totalApplications` counts every stage including hired/rejected/withdrawn, and it exposes no interview data at all, so it couldn't have produced this summary correctly on its own.
 - The Home badges/messages count both now read from the backend's lightweight combined polling endpoint (`GET /messaging`) instead of full paginated/list fetches.
+- Backend API contract sync: fixed the message timestamp DTO field (`sentAt` never matched the wire's `createdAt`, so conversations sorted by last-message time were effectively unordered), added `GET /messaging/{id}/messages` paginated thread history to the chat screen (with a "load earlier messages" affordance) replacing the single-`lastMessage` seed, corrected duplicate-application detection (the backend sends `400` with a message marker, never `409`), wired account deletion (`DELETE /client/me`) and push-token removal on sign-out (`DELETE /client/me/push`), both previously unconfirmed/unwired, and corrected the stale settings-merge doc comment (`PUT /client/me` now merges `settings` field-by-field rather than replacing it).
 
 ## In progress
 
@@ -180,7 +181,6 @@ Quiet Executive UI/UX redesign in progress. The selected direction, complete scr
 
 ## Known external blockers
 
-- Production push token/preferences and account-deletion endpoint availability require backend confirmation.
 - Verified HTTPS/universal-link activation requires hosted Android Asset Links and Apple App Site Association files for the development/staging/production application identifiers.
 - Production authenticated smoke coverage requires dedicated credentials and platform signing/Firebase configuration.
 - Native Socket.IO authentication, history reconciliation and acknowledgement require a confirmed backend event schema; REST-only chat remains explicit until then.

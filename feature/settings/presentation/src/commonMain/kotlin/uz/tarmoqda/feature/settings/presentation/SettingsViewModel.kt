@@ -52,6 +52,9 @@ data class SettingsState(
     val isSubmittingSupport: Boolean = false,
     val supportSent: Boolean = false,
     val supportError: DataError? = null,
+    val showDeleteAccountConfirmation: Boolean = false,
+    val isDeletingAccount: Boolean = false,
+    val deleteAccountError: DataError? = null,
 )
 
 /**
@@ -120,6 +123,15 @@ sealed interface SettingsAction {
 
     /** Submits the support inquiry. */
     data object SubmitSupport : SettingsAction
+
+    /** Opens the destructive delete-account confirmation dialog. */
+    data object RequestDeleteAccount : SettingsAction
+
+    /** Dismisses the delete-account confirmation without deleting anything. */
+    data object DismissDeleteAccount : SettingsAction
+
+    /** Confirms permanent account deletion. */
+    data object ConfirmDeleteAccount : SettingsAction
 }
 
 /**
@@ -128,12 +140,15 @@ sealed interface SettingsAction {
  * @param onThemeModeChanged Notified immediately after a new appearance is selected, so the
  *   composition root can re-render with the new theme without waiting for an app restart
  *   (unlike the language override, Compose theming has no OS-level persistence to fall back on).
+ * @param onAccountDeleted Notified once the server confirms account deletion, so the composition
+ *   root can tear down the local session and navigate away exactly as it does on logout.
  */
 class SettingsViewModel(
     private val appPreferences: AppPreferences,
     private val accountRepository: AccountRepository,
     private val supportRepository: SupportRepository,
     private val onThemeModeChanged: (ThemeMode) -> Unit = {},
+    private val onAccountDeleted: () -> Unit = {},
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SettingsState())
     val state = mutableState.asStateFlow()
@@ -181,6 +196,9 @@ class SettingsViewModel(
             is SettingsAction.SupportEmailChanged -> mutableState.update { it.copy(supportEmail = action.value, supportInvalidFields = it.supportInvalidFields - SupportField.EMAIL) }
             is SettingsAction.SupportTextChanged -> if (action.value.length <= 3_000) mutableState.update { it.copy(supportText = action.value, supportInvalidFields = it.supportInvalidFields - SupportField.TEXT) }
             SettingsAction.SubmitSupport -> submitSupport()
+            SettingsAction.RequestDeleteAccount -> mutableState.update { it.copy(showDeleteAccountConfirmation = true) }
+            SettingsAction.DismissDeleteAccount -> mutableState.update { it.copy(showDeleteAccountConfirmation = false) }
+            SettingsAction.ConfirmDeleteAccount -> deleteAccount()
         }
     }
 
@@ -245,6 +263,17 @@ class SettingsViewModel(
                         is AccountMutationError.Data -> it.copy(isSavingAccount = false, accountError = error.error)
                     }
                 }
+            }
+        }
+    }
+
+    private fun deleteAccount() {
+        if (mutableState.value.isDeletingAccount) return
+        mutableState.update { it.copy(isDeletingAccount = true, deleteAccountError = null, showDeleteAccountConfirmation = false) }
+        viewModelScope.launch {
+            when (val result = accountRepository.delete()) {
+                is Result.Success -> onAccountDeleted()
+                is Result.Failure -> mutableState.update { it.copy(isDeletingAccount = false, deleteAccountError = result.error) }
             }
         }
     }
