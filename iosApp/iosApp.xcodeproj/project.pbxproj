@@ -7,108 +7,116 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		33079E7C48705E03F5CE57AA /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4620433F8C4A32E755EDA7E4 /* iOSApp.swift */; };
-		4939529ED1BDFDF34AF5FF28 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 97035F178F812396E4ED80AA /* Foundation.framework */; };
-		A884EC3D903ED1558240E0CF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0BA525053F88E603857E3C10 /* Assets.xcassets */; };
+		5F14A2C5F4D78091C2DD3DD1 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B1A847B5640BB5F5B9DF655 /* Foundation.framework */; };
+		5F3F43D6B050EC138A770DFB /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990FF35118F041A73F2873AC /* AppDelegate.swift */; };
+		932232ED0A628C71ACE14BC7 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D7DF0613BCBC997B0EFF24A /* iOSApp.swift */; };
+		96DE1D500CC4077F8520D151 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 3261DE13C647978AFBB1F2B6 /* FirebaseMessaging */; };
+		AA8A97190E60E2DAF38A579F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B6ECB915B6D9595C072CF96 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		0BA525053F88E603857E3C10 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		2587CB768A51FE13AA1F25AA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		4620433F8C4A32E755EDA7E4 /* iOSApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
-		97035F178F812396E4ED80AA /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		B80643FC89CECB96B54B31B3 /* iosApp.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = iosApp.entitlements; sourceTree = "<group>"; };
-		D1C9E554B484F099DE01395D /* iosApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iosApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		33527BEAA6EA2A8AD2048AA2 /* iosApp.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = iosApp.entitlements; sourceTree = "<group>"; };
+		4D7DF0613BCBC997B0EFF24A /* iOSApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
+		7973EF8047F897515B2E9650 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7B6ECB915B6D9595C072CF96 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		8B1A847B5640BB5F5B9DF655 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		990FF35118F041A73F2873AC /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		EB3E476C1673517D97949BEB /* iosApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iosApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		1770F34DD8876C7BA32BEEDC /* Frameworks */ = {
+		74F3FCD3447332E4AFB68D1B /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4939529ED1BDFDF34AF5FF28 /* Foundation.framework in Frameworks */,
+				5F14A2C5F4D78091C2DD3DD1 /* Foundation.framework in Frameworks */,
+				96DE1D500CC4077F8520D151 /* FirebaseMessaging in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		247CE1FEF8A32C569E87C0B1 /* Products */ = {
+		234C7D7DE88ADE9A94428ECF /* iOS */ = {
 			isa = PBXGroup;
 			children = (
-				D1C9E554B484F099DE01395D /* iosApp.app */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
-		461EF2F4B3EB1D34E282BC42 /* iOS */ = {
-			isa = PBXGroup;
-			children = (
-				97035F178F812396E4ED80AA /* Foundation.framework */,
+				8B1A847B5640BB5F5B9DF655 /* Foundation.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
 		};
-		4CF0F9F0719A3D05A3D01C04 /* Frameworks */ = {
+		5BDBE13626041DCFA4036A67 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				461EF2F4B3EB1D34E282BC42 /* iOS */,
+				234C7D7DE88ADE9A94428ECF /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		51A4FE0B014645C651DE2CCB /* iosApp */ = {
+		A007D994E3D91A65B4F67890 /* iosApp */ = {
 			isa = PBXGroup;
 			children = (
-				4620433F8C4A32E755EDA7E4 /* iOSApp.swift */,
-				2587CB768A51FE13AA1F25AA /* Info.plist */,
-				B80643FC89CECB96B54B31B3 /* iosApp.entitlements */,
-				0BA525053F88E603857E3C10 /* Assets.xcassets */,
+				4D7DF0613BCBC997B0EFF24A /* iOSApp.swift */,
+				990FF35118F041A73F2873AC /* AppDelegate.swift */,
+				7973EF8047F897515B2E9650 /* Info.plist */,
+				33527BEAA6EA2A8AD2048AA2 /* iosApp.entitlements */,
+				7B6ECB915B6D9595C072CF96 /* Assets.xcassets */,
 			);
 			name = iosApp;
 			path = iosApp;
 			sourceTree = "<group>";
 		};
-		C2E31B998D245C76F5468EDB = {
+		A56AE039C1B3CF63010640F0 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				247CE1FEF8A32C569E87C0B1 /* Products */,
-				4CF0F9F0719A3D05A3D01C04 /* Frameworks */,
-				51A4FE0B014645C651DE2CCB /* iosApp */,
+				EB3E476C1673517D97949BEB /* iosApp.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E4351B4D8D2E46C8BF7EC26B = {
+			isa = PBXGroup;
+			children = (
+				A56AE039C1B3CF63010640F0 /* Products */,
+				5BDBE13626041DCFA4036A67 /* Frameworks */,
+				A007D994E3D91A65B4F67890 /* iosApp */,
 			);
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		00279ED3ACA7DCAAEE13EF92 /* iosApp */ = {
+		FA3A9D280670CBC5F314FAE3 /* iosApp */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = C3607DA3928A76A79EE230B4 /* Build configuration list for PBXNativeTarget "iosApp" */;
+			buildConfigurationList = 1C65A8331EB9E8D4CF3049AB /* Build configuration list for PBXNativeTarget "iosApp" */;
 			buildPhases = (
-				095BC12A023353CA23AF2EA4 /* Build Compose framework */,
-				2E9DB7ECA2B6C8F09ED0B5E7 /* Sources */,
-				1770F34DD8876C7BA32BEEDC /* Frameworks */,
-				EA660C35CE875CD417369988 /* Resources */,
+				AA10BDB54C3672ACA6378589 /* Build Compose framework */,
+				421B7A3D846ED068D56CC263 /* Sources */,
+				74F3FCD3447332E4AFB68D1B /* Frameworks */,
+				389626AFBBDF2A5306757A93 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			name = iosApp;
+			packageProductDependencies = (
+				3261DE13C647978AFBB1F2B6 /* FirebaseMessaging */,
+			);
 			productName = iosApp;
-			productReference = D1C9E554B484F099DE01395D /* iosApp.app */;
+			productReference = EB3E476C1673517D97949BEB /* iosApp.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		12BF9D8C2493950B26551D9D /* Project object */ = {
+		14262E91B9BFB2047E4309BB /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = BF1C3A091E7ABB33BE185979 /* Build configuration list for PBXProject "iosApp" */;
+			buildConfigurationList = 7942553B200A5BF2D3DA34CB /* Build configuration list for PBXProject "iosApp" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -116,31 +124,34 @@
 				en,
 				Base,
 			);
-			mainGroup = C2E31B998D245C76F5468EDB;
+			mainGroup = E4351B4D8D2E46C8BF7EC26B;
 			minimizedProjectReferenceProxies = 0;
+			packageReferences = (
+				4EA18CD72A1AC6203BB052AD /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 247CE1FEF8A32C569E87C0B1 /* Products */;
+			productRefGroup = A56AE039C1B3CF63010640F0 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				00279ED3ACA7DCAAEE13EF92 /* iosApp */,
+				FA3A9D280670CBC5F314FAE3 /* iosApp */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		EA660C35CE875CD417369988 /* Resources */ = {
+		389626AFBBDF2A5306757A93 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A884EC3D903ED1558240E0CF /* Assets.xcassets in Resources */,
+				AA8A97190E60E2DAF38A579F /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		095BC12A023353CA23AF2EA4 /* Build Compose framework */ = {
+		AA10BDB54C3672ACA6378589 /* Build Compose framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -157,23 +168,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode";
+			shellScript = "cd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		2E9DB7ECA2B6C8F09ED0B5E7 /* Sources */ = {
+		421B7A3D846ED068D56CC263 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				33079E7C48705E03F5CE57AA /* iOSApp.swift in Sources */,
+				932232ED0A628C71ACE14BC7 /* iOSApp.swift in Sources */,
+				5F3F43D6B050EC138A770DFB /* AppDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		3CA37BC795B40EB045811708 /* Release */ = {
+		199F678262F93FD892D5124C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -227,7 +239,35 @@
 			};
 			name = Release;
 		};
-		715A888FF26D6337B55249C8 /* Debug */ = {
+		5CB5D67725BF656E13C7AC5B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(TARGET_BUILD_DIR)",
+				);
+				INFOPLIST_FILE = iosApp/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = uz.tarmoqda.tarmoqda.kmp;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TARMOQDA_API_ENVIRONMENT = production;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		852F368EE359A2F2BFF5EA58 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -288,35 +328,7 @@
 			};
 			name = Debug;
 		};
-		88CAFA045EDB5A804D14DD34 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(TARGET_BUILD_DIR)",
-				);
-				INFOPLIST_FILE = iosApp/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = uz.tarmoqda.tarmoqda.kmp;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TARMOQDA_API_ENVIRONMENT = production;
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
-		C6E50C52CC40F8B11C0C261B /* Debug */ = {
+		D4A25843D9E5FE4F73890972 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -346,25 +358,44 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		BF1C3A091E7ABB33BE185979 /* Build configuration list for PBXProject "iosApp" */ = {
+		1C65A8331EB9E8D4CF3049AB /* Build configuration list for PBXNativeTarget "iosApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				715A888FF26D6337B55249C8 /* Debug */,
-				3CA37BC795B40EB045811708 /* Release */,
+				5CB5D67725BF656E13C7AC5B /* Release */,
+				D4A25843D9E5FE4F73890972 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		C3607DA3928A76A79EE230B4 /* Build configuration list for PBXNativeTarget "iosApp" */ = {
+		7942553B200A5BF2D3DA34CB /* Build configuration list for PBXProject "iosApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				88CAFA045EDB5A804D14DD34 /* Release */,
-				C6E50C52CC40F8B11C0C261B /* Debug */,
+				852F368EE359A2F2BFF5EA58 /* Debug */,
+				199F678262F93FD892D5124C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		4EA18CD72A1AC6203BB052AD /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 11.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		3261DE13C647978AFBB1F2B6 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4EA18CD72A1AC6203BB052AD /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
-	rootObject = 12BF9D8C2493950B26551D9D /* Project object */;
+	rootObject = 14262E91B9BFB2047E4309BB /* Project object */;
 }

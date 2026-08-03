@@ -35,7 +35,7 @@ This review is a point-in-time record and its findings above are preserved as wr
 - Item 3 is resolved for upload. Avatar upload is implemented end to end across `ProfileRepository.uploadAvatar`, `KtorProfileRemoteDataSource` (`POST upload/img/avatar`) and the Profile overview screen. Avatar *removal* is also implemented client-side but is blocked by a backend path-comparison defect recorded under known external blockers in `docs/IMPLEMENTATION_STATUS.md`.
 - Item 4 is resolved. Account deletion (`DELETE /client/me`) and notification preferences (`PUT /client/me` under `settings.notifications`) are wired and enabled; the Settings delete row is gated behind a destructive confirmation and `SettingsCapabilities(accountDeletion = true)`. See ADR 0003.
 - Item 2 is partially resolved. Paginated conversation history (`GET /messaging/{id}/messages`) is implemented per ADR 0003; only the realtime Socket.IO transport remains blocked on a confirmed backend event schema.
-- Item 1 remains open and is now more precisely characterised: Android FCM and Crashlytics code is present but inert because no `google-services.json` is committed, and iOS binds a null-token `PushTokenProvider` stub with no APNs registration.
+- Item 1 remains open but push is now code-complete on both platforms (ADR 0005), pending external configuration only: Android FCM/Crashlytics is inert without `google-services.json`; iOS's `FirebaseMessaging`-via-SPM integration and `AppDelegate` registration are inert without `GoogleService-Info.plist`, and cannot be verified end-to-end without an Apple Developer Program account for a real APNs entitlement.
 
 ## Engineering debt before long-term scale
 

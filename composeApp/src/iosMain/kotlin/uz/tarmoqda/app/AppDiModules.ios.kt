@@ -20,9 +20,10 @@ actual val platformModule: Module = module {
     single<AppPreferences> { IosAppPreferences() }
     single { IosDatabaseFactory().create() }
     single<ExternalActions> { IosExternalActions() }
-    // The backend only has an FCM/Android sender; register nothing on iOS until
-    // an APNs pipeline exists.
-    single<PushTokenProvider> { PushTokenProvider { null } }
+    // Firebase Messaging on the Swift side writes the FCM token into IosPushTokenHolder; see
+    // IosPushTokenProvider.kt and AppDelegate.swift. Yields null (never registers) until
+    // GoogleService-Info.plist exists and APNs registration has actually completed.
+    single<PushTokenProvider> { IosPushTokenProvider() }
     // No crash-reporting pipeline wired up on iOS yet.
     single<CrashReporter> { CrashReporter {} }
 }

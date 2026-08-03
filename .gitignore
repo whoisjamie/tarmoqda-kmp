@@ -53,6 +53,12 @@ xcuserdata/
 *.dSYM.zip
 *.dSYM
 Pods/
+# iosApp/project.rb deletes and regenerates iosApp.xcodeproj from scratch every run (see
+# ADR 0001), which wipes any nested project.xcworkspace (Xcode's SPM package-resolution
+# cache/Package.resolved) along with it — committing that state wouldn't survive regeneration
+# anyway. The previous rule below only matched a workspace at the repo root, never this
+# project's actual nested one; kept as a harmless no-op for any other top-level workspace.
+**/*.xcworkspace/
 *.xcworkspace/xcshareddata/
 !default.xcworkspace
 
@@ -79,5 +85,6 @@ node_modules/
 
 # Firebase config is per-environment (dev/prod projects differ) and not a shared secret
 # to commit; each developer/CI environment supplies its own. Push registration degrades
-# to a no-op when this file is absent (see app/build.gradle.kts).
+# to a no-op when this file is absent (see app/build.gradle.kts and iosApp/project.rb).
 app/google-services.json
+iosApp/iosApp/GoogleService-Info.plist

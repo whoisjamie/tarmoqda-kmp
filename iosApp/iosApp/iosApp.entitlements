@@ -7,5 +7,13 @@
         <string>applinks:tarmoqda.uz</string>
         <string>applinks:www.tarmoqda.uz</string>
     </array>
+    <!--
+      Xcode rewrites this to "production" automatically during archive/export for App Store
+      distribution when using automatic signing; checked in as "development" for local/debug
+      builds. Requires the Push Notifications capability enabled on the provisioning profile,
+      which requires an Apple Developer Program account.
+    -->
+    <key>aps-environment</key>
+    <string>development</string>
 </dict>
 </plist>

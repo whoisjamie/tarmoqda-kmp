@@ -21,4 +21,5 @@
     <key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBackground</string></dict>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
+    <key>UIBackgroundModes</key><array><string>remote-notification</string></array>
 </dict></plist>
