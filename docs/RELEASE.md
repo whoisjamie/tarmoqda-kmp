@@ -8,7 +8,7 @@ Run `./scripts/verify.sh` before a release candidate. It checks module/source bo
 
 Release metadata and Xcode settings must declare iOS 15.0 or later. The architecture gate keeps the checked-in Xcode project and its generator aligned with ADR 0002; lowering the target below Kotlin 2.4's supported floor is not an accepted release workaround.
 
-The Android release toolchain is pinned to AGP 9.3.0 with Gradle 9.6.1 so R8 supports Kotlin 2.4 metadata during optimized builds. Direct prerelease dependency versions are release-gate failures; Material3 1.11.0-alpha07 is the sole documented exception because it is the Material artifact bundled by the approved stable Compose Multiplatform 1.11.1 release.
+The Android release toolchain is pinned to AGP 9.1.0 with Gradle 9.6.1 and Kotlin 2.4.10 (see `docs/adr/0006-agp-9-1-0-for-android-studio-compatibility.md` — reverted from 9.3.0 for Android Studio IDE sync compatibility; release minification with R8 was re-verified clean against this combination, with no Kotlin-metadata warnings). Direct prerelease dependency versions are release-gate failures; Material3 1.11.0-alpha07 is the sole documented exception because it is the Material artifact bundled by the approved stable Compose Multiplatform 1.11.1 release.
 
 Debug uses `uz.tarmoqda.tarmoqda.kmp.dev`, a `-dev` version suffix and the development environment. Release uses `uz.tarmoqda.tarmoqda.kmp` and production by default. The Flutter production identifier is not claimed until replacement approval, signing, domain association and rollback readiness are complete.
 
