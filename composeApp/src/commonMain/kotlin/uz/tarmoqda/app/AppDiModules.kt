@@ -46,7 +46,7 @@ val coreModule: Module = module {
     single { SessionInvalidationBus() }
     single { EpochClock { currentEpochMillis() } }
     single { OfflineSyncManager(get()) }
-    single { platformHttpClient(environment = get(), sessionStorage = get(), invalidationBus = get()) }
+    single { platformHttpClient(environment = get(), sessionStorage = get(), invalidationBus = get(), deviceIdStorage = get()) }
     single { UserDataCleaner(get()) }
     single { get<TarmoqdaDatabase>().cachedResumeDao() }
     single { get<TarmoqdaDatabase>().cachedJobsDao() }

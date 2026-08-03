@@ -54,7 +54,7 @@ class AuthRepositoryContractTest {
         repository.signOut()
 
         assertNull(storage.read())
-        assertEquals("Bearer access", request?.headers?.get(HttpHeaders.Authorization))
+        assertEquals("access", request?.headers?.get("access"))
     }
 
     @Test

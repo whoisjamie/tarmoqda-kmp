@@ -7,7 +7,6 @@ import io.ktor.client.request.post
 import io.ktor.client.request.get
 import io.ktor.client.request.setBody
 import io.ktor.client.request.header
-import io.ktor.http.HttpHeaders
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -146,7 +145,8 @@ class KtorAuthRemoteDataSource(private val client: HttpClient) : AuthRemoteDataS
 
     override suspend fun signOut(accessToken: String?): Result<Unit, AuthError> = request {
         val response = client.post("client/auth/signout") {
-            accessToken?.takeIf(String::isNotBlank)?.let { header(HttpHeaders.Authorization, "Bearer $it") }
+            // Raw header, not Authorization: Bearer — see core/network's PlatformHttpClient for why.
+            accessToken?.takeIf(String::isNotBlank)?.let { header("access", it) }
         }
         if (response.status.value in 200..299 || response.status == HttpStatusCode.Unauthorized) {
             Result.Success(Unit)

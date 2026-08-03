@@ -13,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import uz.tarmoqda.core.security.DeviceIdStorage
 import uz.tarmoqda.core.security.SessionInvalidationBus
 import uz.tarmoqda.core.security.SessionInvalidationReason
 import uz.tarmoqda.core.security.SessionStorage
@@ -21,15 +22,24 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+/**
+ * The backend has no `Authorization: Bearer` support at all (see the backend's
+ * docs/00-overview.md, "Authentication") — protected requests need a raw `access` header, the
+ * refresh call needs `refresh`/`mobile`, and every session-bound request needs `deviceid`. These
+ * tests assert the real wire contract rather than Ktor's default bearer-scheme headers.
+ */
 class AuthenticatedHttpClientTest {
     @Test
-    fun resumeRequestsReceiveAccessToken() = runBlocking {
+    fun resumeRequestsReceiveAccessTokenAndDeviceId() = runBlocking {
         val storage = MemorySessionStorage(StoredSession("access-1", "refresh-1", "user-1"))
+        val deviceIdStorage = MemoryDeviceIdStorage("device-1")
         val engine = MockEngine { request ->
-            assertEquals("Bearer access-1", request.headers[HttpHeaders.Authorization])
+            assertEquals("access-1", request.headers["access"])
+            assertEquals("device-1", request.headers["deviceid"])
+            assertNull(request.headers[HttpHeaders.Authorization])
             respondJson("""{"ok":true}""")
         }
-        val client = HttpClient(engine) { configureTarmoqda(ApiEnvironment.Development, storage) }
+        val client = HttpClient(engine) { configureTarmoqda(ApiEnvironment.Development, storage, deviceIdStorage = deviceIdStorage) }
 
         client.get("resume/me")
         Unit
@@ -38,27 +48,31 @@ class AuthenticatedHttpClientTest {
     @Test
     fun unauthorizedRequestRefreshesPersistsAndRetries() = runBlocking {
         val storage = MemorySessionStorage(StoredSession("expired", "refresh-1"))
+        val deviceIdStorage = MemoryDeviceIdStorage("device-1")
         var protectedCalls = 0
         var refreshCalls = 0
         val engine = MockEngine { request ->
             when (request.url.encodedPath) {
                 "/v1/refresh" -> {
                     refreshCalls++
-                    assertEquals("Bearer refresh-1", request.headers[HttpHeaders.Authorization])
-                    respondJson("""{"ok":true,"data":{"tokens":{"access_token":"access-2","refresh_token":"refresh-2"}}}""")
+                    assertEquals("refresh-1", request.headers["refresh"])
+                    assertEquals("1", request.headers["mobile"])
+                    assertEquals("device-1", request.headers["deviceid"])
+                    respondJson("""{"ok":true,"data":{"access":"access-2","refresh":"refresh-2"}}""")
                 }
                 "/v1/client/dashboard" -> {
                     protectedCalls++
                     if (protectedCalls == 1) respond("", HttpStatusCode.Unauthorized)
                     else {
-                        assertEquals("Bearer access-2", request.headers[HttpHeaders.Authorization])
+                        assertEquals("access-2", request.headers["access"])
+                        assertEquals("device-1", request.headers["deviceid"])
                         respondJson("""{"ok":true}""")
                     }
                 }
                 else -> error("Unexpected path ${request.url.encodedPath}")
             }
         }
-        val client = HttpClient(engine) { configureTarmoqda(ApiEnvironment.Development, storage) }
+        val client = HttpClient(engine) { configureTarmoqda(ApiEnvironment.Development, storage, deviceIdStorage = deviceIdStorage) }
 
         assertEquals("""{"ok":true}""", client.get("client/dashboard").bodyAsText())
         assertEquals(1, refreshCalls)
@@ -95,4 +109,8 @@ private class MemorySessionStorage(initial: StoredSession? = null) : SessionStor
     override suspend fun read(): StoredSession? = value
     override suspend fun write(session: StoredSession) { value = session }
     override suspend fun clear() { value = null }
+}
+
+private class MemoryDeviceIdStorage(private val id: String) : DeviceIdStorage {
+    override suspend fun deviceId(): String = id
 }

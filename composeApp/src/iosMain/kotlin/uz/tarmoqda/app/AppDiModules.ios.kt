@@ -8,12 +8,15 @@ import uz.tarmoqda.core.platform.IosExternalActions
 import uz.tarmoqda.core.preferences.AppPreferences
 import uz.tarmoqda.core.preferences.IosAppPreferences
 import uz.tarmoqda.core.common.CrashReporter
+import uz.tarmoqda.core.security.DeviceIdStorage
+import uz.tarmoqda.core.security.IosDeviceIdStorage
 import uz.tarmoqda.core.security.IosKeychainSessionStorage
 import uz.tarmoqda.core.security.SessionStorage
 import uz.tarmoqda.feature.notifications.domain.PushTokenProvider
 
 actual val platformModule: Module = module {
     single<SessionStorage> { IosKeychainSessionStorage() }
+    single<DeviceIdStorage> { IosDeviceIdStorage() }
     single<AppPreferences> { IosAppPreferences() }
     single { IosDatabaseFactory().create() }
     single<ExternalActions> { IosExternalActions() }
