@@ -32,7 +32,7 @@ sealed interface NotificationDestination {
  * a type-safe [NotificationDestination] using safe-ID validation.
  *
  * @property id Server-assigned stable identifier.
- * @property type Backend notification type string (e.g. "stage_change", "interview_scheduled").
+ * @property type Backend notification type string (e.g. "application_update", "interview_scheduled").
  * @property title Human-readable title; may be null for system notifications.
  * @property body Notification body text.
  * @property read Whether the user has marked this notification as read.
@@ -69,7 +69,7 @@ data class AppNotification(
         postId.isSafeId() -> NotificationDestination.Job(postId!!)
         applicationId.isSafeId() -> NotificationDestination.Application(applicationId)
         interviewId.isSafeId() -> NotificationDestination.Interview(interviewId)
-        type == "stage_change" -> NotificationDestination.Application(null)
+        type == "application_update" -> NotificationDestination.Application(null)
         type?.startsWith("interview") == true -> NotificationDestination.Interview(null)
         else -> null
     }

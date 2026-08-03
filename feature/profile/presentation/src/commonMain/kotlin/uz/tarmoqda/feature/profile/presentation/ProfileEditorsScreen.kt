@@ -156,7 +156,10 @@ fun JobPreferenceEditorScreen(state: JobPreferenceEditorState, onAction: (JobPre
     TarmoqdaBackHandler { onAction(JobPreferenceEditorAction.Back) }
     EditorLayout(Res.string.profile_preferences, state.isLoading, state.isSaving, state.error, state.showDiscardDialog, { onAction(JobPreferenceEditorAction.Back) }, { onAction(JobPreferenceEditorAction.Save) }, { onAction(JobPreferenceEditorAction.DiscardChanges) }, { onAction(JobPreferenceEditorAction.KeepEditing) }) {
         SectionHeader(stringResource(Res.string.profile_job_type))
-        listOf(1 to Res.string.profile_full_time, 2 to Res.string.profile_part_time, 3 to Res.string.profile_contract, 4 to Res.string.profile_internship).chunked(2).forEach { row ->
+        // Backend jobtype codes: 1 full-time, 2 part-time, 3 internship, 4 contract (see
+        // ProfileModels.kt's JobPreference doc comment) — note 3/4 do not match this row's
+        // left-to-right label order.
+        listOf(1 to Res.string.profile_full_time, 2 to Res.string.profile_part_time, 4 to Res.string.profile_contract, 3 to Res.string.profile_internship).chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
                 row.forEach { (value, label) ->
                     FilterChip(

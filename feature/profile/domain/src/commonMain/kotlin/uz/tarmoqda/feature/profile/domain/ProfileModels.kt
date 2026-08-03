@@ -79,7 +79,10 @@ data class Education(
 /**
  * Candidate's job-seeking preferences.
  *
- * [jobType] uses verified backend codes: 1=full-time, 2=part-time, 3=contract, 4=internship.
+ * [jobType] uses verified backend codes: 1=full-time, 2=part-time, 3=internship, 4=contract
+ * (`resume.model.ts`'s `jobtype` field comment on the backend; note this differs from the job
+ * post `type` string enum used elsewhere, and its order does not match "full-time, part-time,
+ * contract, internship").
  * [fieldIds] and [regionIds] are opaque backend IDs preserved byte-for-value until lookup endpoints exist.
  * [minimumSalary] must not exceed [maximumSalary] when both are set.
  */
