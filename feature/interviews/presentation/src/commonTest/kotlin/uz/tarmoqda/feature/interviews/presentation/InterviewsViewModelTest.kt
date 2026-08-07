@@ -48,6 +48,42 @@ class InterviewsViewModelTest {
             assertFalse(viewModel.state.value.loading)
         } finally { Dispatchers.resetMain() }
     }
+
+    /**
+     * A reload with rows on screen must not swap them for the initial-load skeleton, so it reports
+     * `refreshing` and leaves `loading` alone.
+     */
+    @Test fun `reload over existing interviews reports refreshing rather than loading`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler)); try {
+            val repository = FakeInterviews(Result.Success(InterviewSnapshot(listOf(interview("i1")))))
+            val viewModel = InterviewsViewModel("u1", repository); advanceUntilIdle()
+
+            repository.gate = kotlinx.coroutines.CompletableDeferred()
+            viewModel.load(); runCurrent()
+            val inFlight = viewModel.state.value
+            assertTrue(inFlight.refreshing); assertFalse(inFlight.loading)
+            assertEquals(listOf("i1"), inFlight.items.map { it.id })
+
+            repository.gate?.complete(Unit); advanceUntilIdle()
+            assertFalse(viewModel.state.value.refreshing)
+        } finally { Dispatchers.resetMain() }
+    }
+
+    /** A failed reload keeps the cached rows visible rather than blanking the screen. */
+    @Test fun `a failed reload keeps the rows it already had`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler)); try {
+            val repository = FakeInterviews(Result.Success(InterviewSnapshot(listOf(interview("i1")))))
+            val viewModel = InterviewsViewModel("u1", repository); advanceUntilIdle()
+
+            repository.result = Result.Failure(DataError.Network.SERVER)
+            viewModel.load(); advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals(listOf("i1"), state.items.map { it.id })
+            assertEquals(DataError.Network.SERVER, state.error)
+            assertFalse(state.refreshing)
+        } finally { Dispatchers.resetMain() }
+    }
 }
 
 private class FakeInterviews(var result: Result<InterviewSnapshot, DataError.Network>) : InterviewsRepository {

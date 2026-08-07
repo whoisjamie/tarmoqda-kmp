@@ -17,6 +17,7 @@ data class HomeSummaryState(
     val unreadMessages: Int = 0,
     val activeApplications: Int = 0,
     val upcomingInterviews: Int = 0,
+    val isRefreshing: Boolean = false,
 )
 
 /**
@@ -37,7 +38,22 @@ class HomeSummaryViewModel(
     private val mutableState = MutableStateFlow(HomeSummaryState())
     val state = mutableState.asStateFlow()
 
-    fun refresh() {
+    /** Counts still in flight for the current refresh. Only touched from `viewModelScope` (main). */
+    private var outstanding = 0
+
+    /**
+     * Refreshes all counts and reports progress via [HomeSummaryState.isRefreshing].
+     *
+     * [visible] is what pull-to-refresh passes: the indicator must stay up until every source has
+     * answered. The automatic refresh on entering Home passes false, since a spinner appearing on
+     * its own each time the tab is opened would be noise.
+     */
+    fun refresh(visible: Boolean = false) {
+        if (visible) {
+            if (mutableState.value.isRefreshing) return
+            outstanding = 3
+            mutableState.value = mutableState.value.copy(isRefreshing = true)
+        }
         // Both badges come from one call to the backend's lightweight combined polling endpoint
         // (GET /messaging), which returns unread conversations and unread notifications together —
         // fetching them separately would hit the same endpoint twice per refresh.
@@ -49,6 +65,7 @@ class HomeSummaryViewModel(
                     unreadMessages = counts.data.messages,
                 )
             }
+            settle(visible)
         }
         viewModelScope.launch {
             // No lightweight "count only" contract exists for applications, so this reads one
@@ -61,6 +78,7 @@ class HomeSummaryViewModel(
                 val active = applications.data.data.items.count { it.stage.isActive }
                 mutableState.value = mutableState.value.copy(activeApplications = active)
             }
+            settle(visible)
         }
         viewModelScope.launch {
             val interviews = interviewsRepository.mine(accountId)
@@ -69,6 +87,13 @@ class HomeSummaryViewModel(
                 val upcoming = interviews.data.items.count { it.bucket(now) == InterviewBucket.UPCOMING }
                 mutableState.value = mutableState.value.copy(upcomingInterviews = upcoming)
             }
+            settle(visible)
         }
+    }
+
+    private fun settle(visible: Boolean) {
+        if (!visible) return
+        outstanding -= 1
+        if (outstanding <= 0) mutableState.value = mutableState.value.copy(isRefreshing = false)
     }
 }

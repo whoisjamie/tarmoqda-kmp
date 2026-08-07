@@ -19,11 +19,12 @@ data class ApplicationsState(
     val stage: ApplicationStage? = null, 
     val page: Int = 0, 
     val hasMore: Boolean = true, 
-    val loading: Boolean = true, 
-    val loadingMore: Boolean = false, 
-    val offline: Boolean = false, 
-    val stale: Boolean = false, 
-    val error: DataError.Network? = null, 
+    val loading: Boolean = true,
+    val refreshing: Boolean = false,
+    val loadingMore: Boolean = false,
+    val offline: Boolean = false,
+    val stale: Boolean = false,
+    val error: DataError.Network? = null,
     val paginationError: DataError.Network? = null
 )
 
@@ -55,15 +56,29 @@ class ApplicationsViewModel(
     fun loadMore() = load(true)
     fun open(id: String) = openDetail(id)
 
+    /**
+     * Reloads the first page while keeping the current rows visible.
+     *
+     * Distinct from [retry] only in which flag it raises: pull-to-refresh has its own indicator, so
+     * the list must not collapse into the initial-load skeleton underneath it.
+     */
+    fun refresh() {
+        if (mutableState.value.refreshing) return
+        load(more = false, refreshing = mutableState.value.items.isNotEmpty())
+    }
+
     /** Performs the remote/local list retrieval. */
-    private fun load(more: Boolean) { 
+    private fun load(more: Boolean, refreshing: Boolean = false) {
         if (more && (!mutableState.value.hasMore || mutableState.value.loadingMore)) return
-        viewModelScope.launch { 
+        viewModelScope.launch {
             val stage = mutableState.value.stage
             val page = if (more) mutableState.value.page + 1 else 1
-            mutableState.update { 
-                if (more) it.copy(loadingMore = true, paginationError = null) 
-                else it.copy(loading = true, error = null) 
+            mutableState.update {
+                when {
+                    more -> it.copy(loadingMore = true, paginationError = null)
+                    refreshing -> it.copy(refreshing = true, error = null)
+                    else -> it.copy(loading = true, error = null)
+                }
             }
             when (val result = repository.list(accountId, stage, page, 20)) { 
                 is Result.Success -> mutableState.update { current -> 
@@ -71,17 +86,18 @@ class ApplicationsViewModel(
                     else current.copy(
                         items = (if (more) current.items + result.data.data.items else result.data.data.items).distinctBy(Application::id), 
                         page = result.data.data.page, 
-                        hasMore = result.data.data.hasMore, 
-                        loading = false, 
-                        loadingMore = false, 
-                        offline = result.data.fromCache, 
+                        hasMore = result.data.data.hasMore,
+                        loading = false,
+                        refreshing = false,
+                        loadingMore = false,
+                        offline = result.data.fromCache,
                         stale = result.data.isStale
-                    ) 
+                    )
                 }
-                is Result.Failure -> mutableState.update { 
-                    if (more) it.copy(loadingMore = false, paginationError = result.error) 
-                    else it.copy(loading = false, error = result.error) 
-                } 
+                is Result.Failure -> mutableState.update {
+                    if (more) it.copy(loadingMore = false, paginationError = result.error)
+                    else it.copy(loading = false, refreshing = false, error = result.error)
+                }
             } 
         } 
     }

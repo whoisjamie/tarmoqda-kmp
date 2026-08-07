@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,6 +37,7 @@ import uz.tarmoqda.core.designsystem.TarmoqdaCard
 import uz.tarmoqda.core.designsystem.TarmoqdaCrest
 import uz.tarmoqda.core.designsystem.TarmoqdaIcons
 import uz.tarmoqda.core.designsystem.TarmoqdaProgressBar
+import uz.tarmoqda.core.designsystem.TarmoqdaRefreshBox
 import uz.tarmoqda.core.designsystem.TarmoqdaSizes
 import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.TarmoqdaStatCard
@@ -74,58 +77,66 @@ fun HomeDashboardScreen(
     onOpenInterviews: () -> Unit,
     onOpenJob: (String) -> Unit,
     onRetryRecommended: () -> Unit,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
-    ) {
-        item {
-            HomeHeader(
-                displayName = displayName,
-                onOpenSearch = onOpenSearch,
-                onOpenProfile = onOpenProfile,
-                onOpenNotifications = onOpenNotifications,
-                unreadNotifications = summary.unreadNotifications,
-            )
-        }
-
-        item {
-            Box(Modifier.padding(horizontal = TarmoqdaSpacing.md)) {
-                PendingSyncChip(pendingSyncCount, stringResource(Res.string.home_pending_sync, pendingSyncCount))
-            }
-        }
-
-        profileCompletionPercent?.takeIf { it < 100 }?.let { percent ->
-            item { ProfileCompletionCard(percent, onOpenProfile, Modifier.padding(horizontal = TarmoqdaSpacing.md)) }
-        }
-
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = TarmoqdaSpacing.md),
-                horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+    Column(modifier.fillMaxSize()) {
+        // The header stays put while the dashboard scrolls and refreshes: the search field and bell are
+        // the two things a candidate reaches for most, and the pull indicator would otherwise drop
+        // straight onto them.
+        HomeHeader(
+            displayName = displayName,
+            onOpenSearch = onOpenSearch,
+            onOpenProfile = onOpenProfile,
+            onOpenNotifications = onOpenNotifications,
+            unreadNotifications = summary.unreadNotifications,
+        )
+        TarmoqdaRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = TarmoqdaSpacing.sm, bottom = TarmoqdaSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
             ) {
-                TarmoqdaStatCard(
-                    value = summary.activeApplications.toString(),
-                    label = stringResource(Res.string.home_active_applications),
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenApplications,
-                )
-                TarmoqdaStatCard(
-                    value = summary.upcomingInterviews.toString(),
-                    label = stringResource(Res.string.home_upcoming_interviews),
-                    modifier = Modifier.weight(1f),
-                    valueColor = MaterialTheme.colorScheme.tertiary,
-                    onClick = onOpenInterviews,
-                )
-            }
-        }
+                item {
+                    Box(Modifier.padding(horizontal = TarmoqdaSpacing.md)) {
+                        PendingSyncChip(pendingSyncCount, stringResource(Res.string.home_pending_sync, pendingSyncCount))
+                    }
+                }
 
-        recommended?.let {
-            item {
-                Box(Modifier.padding(horizontal = TarmoqdaSpacing.md)) {
-                    RecommendedSection(it, onRetryRecommended, onOpenProfile, onOpenJob)
+                profileCompletionPercent?.takeIf { it < 100 }?.let { percent ->
+                    item { ProfileCompletionCard(percent, onOpenProfile, Modifier.padding(horizontal = TarmoqdaSpacing.md)) }
+                }
+
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = TarmoqdaSpacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+                    ) {
+                        TarmoqdaStatCard(
+                            value = summary.activeApplications.toString(),
+                            label = stringResource(Res.string.home_active_applications),
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenApplications,
+                        )
+                        TarmoqdaStatCard(
+                            value = summary.upcomingInterviews.toString(),
+                            label = stringResource(Res.string.home_upcoming_interviews),
+                            modifier = Modifier.weight(1f),
+                            valueColor = MaterialTheme.colorScheme.tertiary,
+                            onClick = onOpenInterviews,
+                        )
+                    }
+                }
+
+                recommended?.let {
+                    item {
+                        Box(Modifier.padding(horizontal = TarmoqdaSpacing.md)) {
+                            RecommendedSection(it, onRetryRecommended, onOpenProfile, onOpenJob)
+                        }
+                    }
                 }
             }
         }

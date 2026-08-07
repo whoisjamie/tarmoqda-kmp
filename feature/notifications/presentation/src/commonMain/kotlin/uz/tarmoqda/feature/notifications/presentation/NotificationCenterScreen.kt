@@ -18,6 +18,9 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
+import uz.tarmoqda.core.designsystem.TarmoqdaEmptyState
+import uz.tarmoqda.core.designsystem.TarmoqdaListSkeleton
+import uz.tarmoqda.core.designsystem.TarmoqdaRefreshBox
 import uz.tarmoqda.core.designsystem.ScreenHeader
 import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
@@ -88,38 +91,60 @@ fun NotificationCenterScreen(
             }
         }
         
-        ListStatus(
-            loading = state.loading, 
-            errorMessage = if (state.error != null && state.items.isEmpty()) stringResource(Res.string.notifications_error) else null, 
-            retryLabel = stringResource(Res.string.notifications_retry), 
-            onRetry = onRetry, 
-            emptyMessage = if (state.items.isEmpty()) stringResource(if (state.unreadOnly) Res.string.notifications_no_unread else Res.string.notifications_empty) else null
-        )
-        
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+        if (state.error != null && state.items.isEmpty()) {
+            ListStatus(
+                loading = false,
+                errorMessage = stringResource(Res.string.notifications_error),
+                retryLabel = stringResource(Res.string.notifications_retry),
+                onRetry = onRetry
+            )
+        }
+
+        TarmoqdaRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = onRetry,
+            modifier = Modifier.weight(1f),
         ) {
-            items(state.items, key = AppNotification::id) { item -> 
-                NotificationCard(item, { onOpen(item) }, { onDelete(item.id) }) 
-            }
-            if (state.loadingMore) {
-                item("loading") { 
-                    Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                        CircularProgressIndicator() 
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+            ) {
+                // First load only. Refresh already keeps the previous items visible under the indicator.
+                if (state.loading && state.items.isEmpty()) {
+                    item("skeleton") { TarmoqdaListSkeleton(count = 4) }
+                }
+                if (!state.loading && state.error == null && state.items.isEmpty()) {
+                    item("empty") {
+                        TarmoqdaEmptyState(
+                            icon = TarmoqdaIcons.Bell,
+                            title = stringResource(Res.string.notifications_empty_title),
+                            description = stringResource(
+                                if (state.unreadOnly) Res.string.notifications_no_unread else Res.string.notifications_empty
+                            ),
+                        )
                     }
                 }
-            }
-            if (state.paginationError != null) {
-                item("pagination-error") { 
-                    TarmoqdaButton(text = stringResource(Res.string.notifications_load_more_failed), onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) 
+                items(state.items, key = AppNotification::id) { item -> 
+                    NotificationCard(item, { onOpen(item) }, { onDelete(item.id) }) 
                 }
-            } else if (state.hasMore && state.items.isNotEmpty()) {
-                item("load-more") { 
-                    TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) { 
-                        Text(stringResource(Res.string.notifications_load_more)) 
-                    } 
+                if (state.loadingMore) {
+                    item("loading") { 
+                        Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            CircularProgressIndicator() 
+                        }
+                    }
+                }
+                if (state.paginationError != null) {
+                    item("pagination-error") { 
+                        TarmoqdaButton(text = stringResource(Res.string.notifications_load_more_failed), onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) 
+                    }
+                } else if (state.hasMore && state.items.isNotEmpty()) {
+                    item("load-more") { 
+                        TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) { 
+                            Text(stringResource(Res.string.notifications_load_more)) 
+                        } 
+                    }
                 }
             }
         }

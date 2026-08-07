@@ -10,6 +10,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import uz.tarmoqda.core.common.DataError
 import uz.tarmoqda.core.common.Result
 import uz.tarmoqda.core.model.PageData
@@ -82,6 +84,38 @@ class HomeSummaryViewModelTest {
         assertEquals(1, state.unreadMessages)
         assertEquals(0, state.activeApplications) // failed source: stays at the default, not surfaced as an error
         assertEquals(0, state.upcomingInterviews)
+    }
+
+    @Test fun `a visible refresh stays busy until every source has answered`() = runTest(dispatcher) {
+        val viewModel = HomeSummaryViewModel(
+            accountId = "u1",
+            messagingRepository = FakeMessaging(messages = 1, notifications = 1),
+            applicationsRepository = FakeApplications(emptyList(), fails = true),
+            interviewsRepository = FakeInterviews(emptyList()),
+            nowEpochMillis = { 0L },
+        )
+
+        viewModel.refresh(visible = true)
+        assertTrue(viewModel.state.value.isRefreshing)
+
+        advanceUntilIdle()
+        // A failing source still settles, or the indicator would spin forever.
+        assertFalse(viewModel.state.value.isRefreshing)
+    }
+
+    @Test fun `the automatic refresh on entering Home never raises the indicator`() = runTest(dispatcher) {
+        val viewModel = HomeSummaryViewModel(
+            accountId = "u1",
+            messagingRepository = FakeMessaging(messages = 1, notifications = 1),
+            applicationsRepository = FakeApplications(emptyList()),
+            interviewsRepository = FakeInterviews(emptyList()),
+            nowEpochMillis = { 0L },
+        )
+
+        viewModel.refresh()
+        assertFalse(viewModel.state.value.isRefreshing)
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.isRefreshing)
     }
 }
 

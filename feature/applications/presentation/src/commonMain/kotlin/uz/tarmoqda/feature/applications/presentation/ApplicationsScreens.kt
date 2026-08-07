@@ -2,11 +2,14 @@ package uz.tarmoqda.feature.applications.presentation
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,64 +31,92 @@ fun ApplicationsScreen(
     onRetry: () -> Unit,
     onMore: () -> Unit,
     onOpen: (String) -> Unit,
+    onRefresh: () -> Unit = onRetry,
+    listState: LazyListState = rememberLazyListState(),
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().premiumBackground(),
-        contentPadding = PaddingValues(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
-    ) {
-        item { ScreenHeader(stringResource(Res.string.applications_title), onBack) }
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
+    Column(Modifier.fillMaxSize().premiumBackground()) {
+        // Pinned above the refresh box: an indicator that slid down over the title would obscure the
+        // one piece of text that says which screen this is.
+        ScreenHeader(
+            title = stringResource(Res.string.applications_title),
+            onBack = onBack,
+            modifier = Modifier.padding(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.xs),
+        )
+        TarmoqdaRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.md),
+            ) {
                 item {
-                    FilterChip(
-                        selected = state.stage == null,
-                        onClick = { onStage(null) },
-                        label = { Text(stringResource(Res.string.stage_all)) },
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
+                        item {
+                            FilterChip(
+                                selected = state.stage == null,
+                                onClick = { onStage(null) },
+                                label = { Text(stringResource(Res.string.stage_all)) },
+                            )
+                        }
+                        items(
+                            items = ApplicationStage.entries.filter { it != ApplicationStage.UNKNOWN && it != ApplicationStage.WITHDRAWN },
+                            key = ApplicationStage::name,
+                        ) { stage ->
+                            FilterChip(
+                                selected = state.stage == stage,
+                                onClick = { onStage(stage) },
+                                label = { Text(stage.label()) },
+                            )
+                        }
+                    }
+                }
+                item {
+                    CachedStatusChip(
+                        visible = state.offline,
+                        label = stringResource(if (state.stale) Res.string.applications_cached_stale else Res.string.applications_cached),
                     )
                 }
-                items(
-                    items = ApplicationStage.entries.filter { it != ApplicationStage.UNKNOWN && it != ApplicationStage.WITHDRAWN },
-                    key = ApplicationStage::name,
-                ) { stage ->
-                    FilterChip(
-                        selected = state.stage == stage,
-                        onClick = { onStage(stage) },
-                        label = { Text(stage.label()) },
-                    )
+                // Skeletons stand in for the first load only. A pull-refresh keeps the rows already on
+                // screen, since the pull indicator says work is in flight without discarding content.
+                if (state.loading && state.items.isEmpty()) {
+                    item { TarmoqdaListSkeleton(count = 4) }
                 }
+                if (state.error != null && state.items.isEmpty()) {
+                    item {
+                        ListStatus(
+                            loading = false,
+                            errorMessage = state.error.applicationErrorMessage(),
+                            retryLabel = stringResource(Res.string.applications_retry),
+                            onRetry = onRetry,
+                        )
+                    }
+                }
+                if (!state.loading && state.error == null && state.items.isEmpty()) {
+                    item {
+                        TarmoqdaEmptyState(
+                            icon = TarmoqdaIcons.Checklist,
+                            title = stringResource(Res.string.applications_empty_title),
+                            description = stringResource(Res.string.applications_empty),
+                        )
+                    }
+                }
+                items(state.items, key = Application::id) { application ->
+                    ApplicationRow(application = application, onClick = { onOpen(application.id) })
+                }
+                if (state.hasMore && state.items.isNotEmpty()) {
+                    item {
+                        TarmoqdaButton(
+                            text = stringResource(if (state.loadingMore) Res.string.applications_loading else Res.string.applications_more),
+                            onClick = onMore,
+                            enabled = !state.loadingMore,
+                            loading = state.loadingMore,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                state.paginationError?.let { error -> item { ApplicationErrorPanel(error = error, retry = onMore) } }
             }
         }
-        item {
-            CachedStatusChip(
-                visible = state.offline,
-                label = stringResource(if (state.stale) Res.string.applications_cached_stale else Res.string.applications_cached),
-            )
-        }
-        item {
-            ListStatus(
-                loading = state.loading && state.items.isEmpty(),
-                errorMessage = if (state.error != null && state.items.isEmpty()) state.error.applicationErrorMessage() else null,
-                retryLabel = stringResource(Res.string.applications_retry),
-                onRetry = onRetry,
-                emptyMessage = if (!state.loading && state.error == null && state.items.isEmpty()) stringResource(Res.string.applications_empty) else null,
-            )
-        }
-        items(state.items, key = Application::id) { application ->
-            ApplicationRow(application = application, onClick = { onOpen(application.id) })
-        }
-        if (state.hasMore && state.items.isNotEmpty()) {
-            item {
-                TarmoqdaButton(
-                    text = stringResource(if (state.loadingMore) Res.string.applications_loading else Res.string.applications_more),
-                    onClick = onMore,
-                    enabled = !state.loadingMore,
-                    loading = state.loadingMore,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-        state.paginationError?.let { error -> item { ApplicationErrorPanel(error = error, retry = onMore) } }
     }
 }
 
@@ -244,13 +275,15 @@ fun ApplicationDetailScreen(
     }
 
     if (state.confirmWithdrawal) {
+        val haptics = rememberTarmoqdaHaptics()
         AlertDialog(
             onDismissRequest = onDismissWithdraw,
             title = { Text(stringResource(Res.string.application_withdraw_title)) },
             text = { Text(stringResource(Res.string.application_withdraw_warning)) },
             confirmButton = {
                 TextButton(
-                    onClick = onConfirmWithdraw,
+                    // Withdrawing is irreversible, so the confirmation is worth feeling.
+                    onClick = { haptics.success(); onConfirmWithdraw() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(Res.string.application_withdraw)) }
             },
@@ -319,6 +352,9 @@ fun ApplyScreen(
     onSubmit: () -> Unit,
     onApplications: () -> Unit,
 ) {
+    // Applying is the app's most consequential action; confirm it in the hand as well as on screen.
+    val haptics = rememberTarmoqdaHaptics()
+    LaunchedEffect(state.submitted) { if (state.submitted) haptics.success() }
     Column(modifier = Modifier.fillMaxSize().premiumBackground()) {
         ScreenHeader(
             title = stringResource(Res.string.apply_title),

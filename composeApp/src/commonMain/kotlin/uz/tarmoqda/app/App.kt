@@ -5,10 +5,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.navigation.NavBackStackEntry
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -67,6 +75,7 @@ import uz.tarmoqda.core.designsystem.BottomNavItem
 import uz.tarmoqda.core.designsystem.TarmoqdaBottomBar
 import uz.tarmoqda.core.designsystem.TarmoqdaIcons
 import uz.tarmoqda.core.designsystem.TarmoqdaTheme
+import uz.tarmoqda.core.designsystem.rememberTarmoqdaHaptics
 import uz.tarmoqda.resources.Res
 import uz.tarmoqda.resources.tab_applications
 import uz.tarmoqda.resources.tab_home
@@ -273,6 +282,36 @@ fun App(
         }
         val barSummary = summaryForBar?.state?.collectAsStateWithLifecycle()?.value
 
+        // Tab list state is hoisted here rather than owned by each screen so re-tapping the active
+        // tab can scroll it back to the top — the platform convention on both iOS and Android — and
+        // so each tab keeps its scroll position while the others are off-screen.
+        val tabScope = rememberCoroutineScope()
+        val tabHaptics = rememberTarmoqdaHaptics()
+        val homeListState = rememberLazyListState()
+        val jobsListState = rememberLazyListState()
+        val applicationsListState = rememberLazyListState()
+        val messagesListState = rememberLazyListState()
+        val onTabSelected: (Any) -> Unit = { route ->
+            val alreadyHere = currentRouteName == (route as Any)::class.simpleName
+            if (alreadyHere) {
+                val active = when (route) {
+                    HomeRoute -> homeListState
+                    JobsRoute -> jobsListState
+                    ApplicationsRoute -> applicationsListState
+                    MessagesRoute -> messagesListState
+                    else -> null
+                }
+                active?.let {
+                    // Re-tapping the active tab has no visible navigation, so the tick is the only
+                    // signal that the gesture registered.
+                    tabHaptics.threshold()
+                    tabScope.launch { it.animateScrollToItem(0) }
+                }
+            } else {
+                navController.navigateToTab(route)
+            }
+        }
+
         Scaffold(
             // The status-bar inset is applied as *content* padding rather than as a modifier on
             // the Scaffold: padding the Scaffold itself would shrink it away from the top edge and
@@ -287,7 +326,7 @@ fun App(
                         items = bottomNavItems(
                             currentRouteName = currentRouteName,
                             unreadMessages = barSummary?.unreadMessages ?: 0,
-                            onSelect = navController::navigateToTab,
+                            onSelect = onTabSelected,
                         ),
                     )
                 }
@@ -297,6 +336,15 @@ fun App(
             navController = navController,
             startDestination = startDestination,
             modifier = Modifier.padding(scaffoldPadding),
+            // Two different motions, because the two navigations mean different things. Pushing a
+            // detail screen slides in from the trailing edge — the standard "you went deeper"
+            // gesture, reversed on back. Switching tabs is lateral, not deeper: sliding there would
+            // imply a hierarchy the tabs do not have, and would fight the bar that stays put, so
+            // tab roots cross-fade instead.
+            enterTransition = { if (isTabSwitch()) tabFadeIn() else pushEnter() },
+            exitTransition = { if (isTabSwitch()) tabFadeOut() else pushExit() },
+            popEnterTransition = { if (isTabSwitch()) tabFadeIn() else popEnter() },
+            popExitTransition = { if (isTabSwitch()) tabFadeOut() else popExit() },
         ) {
             composable<LanguageSelectionRoute> {
                 val viewModel = koinViewModel<LanguageSelectionViewModel>()
@@ -412,6 +460,12 @@ fun App(
                     onOpenInterviews = { navController.navigate(InterviewsRoute) },
                     onOpenJob = { navController.navigate(JobDetailRoute(it)) },
                     onRetryRecommended = { recommendations?.load() },
+                    isRefreshing = summaryState?.isRefreshing == true,
+                    onRefresh = {
+                        summary?.refresh(visible = true)
+                        recommendations?.load()
+                    },
+                    listState = homeListState,
                 )
             }
             composable<JobsRoute> {
@@ -428,6 +482,7 @@ fun App(
                     onOpenNotifications = { navController.navigate(NotificationsRoute) },
                     unreadNotifications = summaryState?.unreadNotifications ?: 0,
                     pendingSyncCount = pendingSyncCount,
+                    listState = jobsListState,
                 )
             }
             composable<ProfileRoute> {
@@ -531,7 +586,16 @@ fun App(
                 val id = accountId ?: return@composable
                 val openDetail: (String) -> Unit = { navController.navigate(ApplicationDetailRoute(it)) }
                 val viewModel = koinViewModel<ApplicationsViewModel>(key = "applications-$id", parameters = { parametersOf(id, openDetail) })
-                ApplicationsScreen(viewModel.state.collectAsStateWithLifecycle().value, null, viewModel::select, viewModel::retry, viewModel::loadMore, viewModel::open)
+                ApplicationsScreen(
+                    state = viewModel.state.collectAsStateWithLifecycle().value,
+                    onBack = null,
+                    onStage = viewModel::select,
+                    onRetry = viewModel::retry,
+                    onMore = viewModel::loadMore,
+                    onOpen = viewModel::open,
+                    onRefresh = viewModel::refresh,
+                    listState = applicationsListState,
+                )
             }
             composable<ApplicationDetailRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ApplicationDetailRoute>()
@@ -590,7 +654,7 @@ fun App(
             composable<MessagesRoute> {
                 val id = accountId ?: return@composable
                 val viewModel = koinViewModel<ConversationsViewModel>(key = "messages-$id", parameters = { parametersOf(id) })
-                ConversationsScreen(viewModel.state.collectAsStateWithLifecycle().value, null, viewModel::refresh, viewModel::showArchived, { navController.navigate(ConversationRoute(it)) }, viewModel::requestArchive, viewModel::cancelArchive, viewModel::confirmArchive, viewModel::toggleMute, viewModel::clearMutationError)
+                ConversationsScreen(viewModel.state.collectAsStateWithLifecycle().value, null, viewModel::refresh, viewModel::showArchived, { navController.navigate(ConversationRoute(it)) }, viewModel::requestArchive, viewModel::cancelArchive, viewModel::confirmArchive, viewModel::toggleMute, viewModel::clearMutationError, messagesListState)
             }
             composable<ConversationRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ConversationRoute>()
@@ -625,6 +689,45 @@ fun App(
         }
     }
 }
+
+private const val PUSH_DURATION_MILLIS = 280
+private const val TAB_FADE_DURATION_MILLIS = 160
+
+/** Route name of a back stack entry, matching the form used by [isBottomNavigationRoute]. */
+private fun NavBackStackEntry.routeName(): String? =
+    destination.route?.substringAfterLast('.')?.substringBefore('/')
+
+/** True when both sides of the transition are tab roots, i.e. a lateral move rather than a push. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    isBottomNavigationRoute(initialState.routeName()) && isBottomNavigationRoute(targetState.routeName())
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.pushEnter() =
+    slideIntoContainer(
+        AnimatedContentTransitionScope.SlideDirection.Start,
+        tween(PUSH_DURATION_MILLIS),
+    ) + fadeIn(tween(PUSH_DURATION_MILLIS))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.pushExit() =
+    slideOutOfContainer(
+        AnimatedContentTransitionScope.SlideDirection.Start,
+        tween(PUSH_DURATION_MILLIS),
+    ) + fadeOut(tween(PUSH_DURATION_MILLIS))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter() =
+    slideIntoContainer(
+        AnimatedContentTransitionScope.SlideDirection.End,
+        tween(PUSH_DURATION_MILLIS),
+    ) + fadeIn(tween(PUSH_DURATION_MILLIS))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit() =
+    slideOutOfContainer(
+        AnimatedContentTransitionScope.SlideDirection.End,
+        tween(PUSH_DURATION_MILLIS),
+    ) + fadeOut(tween(PUSH_DURATION_MILLIS))
+
+private fun tabFadeIn() = fadeIn(tween(TAB_FADE_DURATION_MILLIS))
+
+private fun tabFadeOut() = fadeOut(tween(TAB_FADE_DURATION_MILLIS))
 
 /**
  * Switches to a tab root the way a tab bar is expected to behave: one entry per tab on the back

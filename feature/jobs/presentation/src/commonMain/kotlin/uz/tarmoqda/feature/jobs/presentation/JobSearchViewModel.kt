@@ -26,6 +26,7 @@ data class JobSearchState(
     val page: Int = 0, 
     val hasMore: Boolean = true, 
     val isLoading: Boolean = false, 
+    val isRefreshing: Boolean = false, 
     val isLoadingMore: Boolean = false, 
     val isOffline: Boolean = false, 
     val isStale: Boolean = false, 
@@ -56,6 +57,12 @@ sealed interface JobSearchAction {
     
     /** Retries a failed initial load search query. */
     data object Retry : JobSearchAction
+    
+    /**
+     * Pull-to-refresh. Re-runs the current query but reports [JobSearchState.isRefreshing] instead
+     * of [JobSearchState.isLoading], so the rows already on screen stay put under the indicator.
+     */
+    data object Refresh : JobSearchAction
     
     /** Opens details for the selected job. */
     data class OpenJob(val id: String) : JobSearchAction 
@@ -103,6 +110,7 @@ class JobSearchViewModel(
             }
         }
         JobSearchAction.Search, JobSearchAction.Retry -> search(false)
+        JobSearchAction.Refresh -> search(false, refreshing = mutableState.value.jobs.isNotEmpty())
         JobSearchAction.LoadMore -> search(true)
         is JobSearchAction.OpenJob -> onOpenJob(action.id)
     }
@@ -111,15 +119,18 @@ class JobSearchViewModel(
      * Executes the search operation via the repository.
      * @param loadMore True when pulling the next paginated page of results.
      */
-    private fun search(loadMore: Boolean) {
+    private fun search(loadMore: Boolean, refreshing: Boolean = false) {
         if (loadMore && (!mutableState.value.hasMore || mutableState.value.isLoadingMore)) return
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             val requestFilters = mutableState.value.filters
             val page = if (loadMore) mutableState.value.page + 1 else 1
             mutableState.update { 
-                if (loadMore) it.copy(isLoadingMore = true, loadMoreError = null) 
-                else it.copy(isLoading = true, error = null, loadMoreError = null) 
+                when {
+                    loadMore -> it.copy(isLoadingMore = true, loadMoreError = null)
+                    refreshing -> it.copy(isRefreshing = true, error = null, loadMoreError = null)
+                    else -> it.copy(isLoading = true, error = null, loadMoreError = null)
+                }
             }
             when (val result = repository.search(requestFilters, page, 20)) {
                 is Result.Success -> mutableState.update { current ->
@@ -132,6 +143,7 @@ class JobSearchViewModel(
                         page = pageData.page, 
                         hasMore = pageData.hasMore, 
                         isLoading = false, 
+                        isRefreshing = false, 
                         isLoadingMore = false, 
                         isOffline = result.data.fromCache, 
                         isStale = result.data.isStale, 
@@ -140,7 +152,7 @@ class JobSearchViewModel(
                 }
                 is Result.Failure -> mutableState.update { 
                     if (loadMore) it.copy(isLoadingMore = false, loadMoreError = result.error) 
-                    else it.copy(isLoading = false, error = result.error) 
+                    else it.copy(isLoading = false, isRefreshing = false, error = result.error) 
                 }
             }
         }

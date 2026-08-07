@@ -27,6 +27,12 @@ data class ProfileOverviewState(
     val snapshot: ProfileSnapshot? = null,
     val isInitialLoading: Boolean = true,
     val refreshError: DataError? = null,
+    /**
+     * True only for a refresh the user asked for by pulling. Distinct from the repository's own
+     * [ProfileSnapshot.isRefreshing], which is also raised by the automatic sync on entering the
+     * screen — driving the pull indicator from that would spin it every time Profile is opened.
+     */
+    val isUserRefreshing: Boolean = false,
     val isUploadingAvatar: Boolean = false,
     val avatarError: ProfileEditorError? = null,
 )
@@ -86,7 +92,7 @@ class ProfileOverviewViewModel(
     /** Handles UI interactions from the candidate. */
     fun onAction(action: ProfileOverviewAction) {
         when (action) {
-            ProfileOverviewAction.Refresh -> refresh()
+            ProfileOverviewAction.Refresh -> refresh(userInitiated = true)
             ProfileOverviewAction.Back -> viewModelScope.launch { mutableEvents.send(ProfileOverviewEvent.NavigateBack) }
             is ProfileOverviewAction.OpenSection -> viewModelScope.launch {
                 mutableEvents.send(ProfileOverviewEvent.NavigateToSection(action.section))
@@ -98,12 +104,15 @@ class ProfileOverviewViewModel(
     }
 
     /** Dispatches a synchronization request to pull the latest profile data. */
-    private fun refresh() {
+    private fun refresh(userInitiated: Boolean = false) {
+        if (userInitiated && mutableState.value.isUserRefreshing) return
         viewModelScope.launch {
-            mutableState.update { it.copy(refreshError = null) }
+            mutableState.update { it.copy(refreshError = null, isUserRefreshing = userInitiated) }
             when (val result = repository.refresh(accountId)) {
-                is Result.Success -> Unit
-                is Result.Failure -> mutableState.update { it.copy(refreshError = result.error, isInitialLoading = false) }
+                is Result.Success -> mutableState.update { it.copy(isUserRefreshing = false) }
+                is Result.Failure -> mutableState.update {
+                    it.copy(refreshError = result.error, isInitialLoading = false, isUserRefreshing = false)
+                }
             }
         }
     }

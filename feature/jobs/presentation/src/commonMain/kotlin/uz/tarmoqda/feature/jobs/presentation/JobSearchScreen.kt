@@ -2,6 +2,8 @@ package uz.tarmoqda.feature.jobs.presentation
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -19,6 +21,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
+import uz.tarmoqda.core.designsystem.rememberTarmoqdaHaptics
+import uz.tarmoqda.core.designsystem.TarmoqdaEmptyState
+import uz.tarmoqda.core.designsystem.TarmoqdaListSkeleton
+import uz.tarmoqda.core.designsystem.TarmoqdaRefreshBox
 import uz.tarmoqda.core.designsystem.PendingSyncChip
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
@@ -48,6 +54,7 @@ import uz.tarmoqda.feature.jobs.resources.*
     onOpenNotifications: () -> Unit = {},
     unreadNotifications: Int = 0,
     pendingSyncCount: Int = 0,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     var filtersVisible by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -63,51 +70,72 @@ import uz.tarmoqda.feature.jobs.resources.*
             onOpenCompanies = onOpenCompanies,
             unreadNotifications = unreadNotifications,
         )
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = TarmoqdaSpacing.md,
-                end = TarmoqdaSpacing.md,
-                top = TarmoqdaSpacing.sm,
-                bottom = TarmoqdaSpacing.lg,
-            ),
-            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+        TarmoqdaRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(JobSearchAction.Refresh) },
         ) {
-            item { PendingSyncChip(pendingSyncCount, stringResource(Res.string.jobs_pending_sync, pendingSyncCount)) }
-            item { CachedStatusChip(state.isOffline, stringResource(if (state.isStale) Res.string.jobs_cached_stale else Res.string.jobs_cached)) }
-            item {
-                Text(
-                    text = stringResource(Res.string.jobs_results, state.total),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            item {
-                ListStatus(
-                    loading = state.isLoading && state.jobs.isEmpty(),
-                    errorMessage = if (state.error != null && state.jobs.isEmpty()) stringResource(Res.string.jobs_error) else null,
-                    retryLabel = stringResource(Res.string.jobs_retry),
-                    onRetry = { onAction(JobSearchAction.Retry) },
-                    emptyMessage = if (!state.isLoading && state.error == null && state.jobs.isEmpty()) stringResource(Res.string.jobs_empty) else null,
-                )
-            }
-            items(state.jobs, key = { it.id }) { job -> JobCard(job) { id -> onAction(JobSearchAction.OpenJob(id)) } }
-            if (state.hasMore && state.jobs.isNotEmpty()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = TarmoqdaSpacing.md,
+                    end = TarmoqdaSpacing.md,
+                    top = TarmoqdaSpacing.sm,
+                    bottom = TarmoqdaSpacing.lg,
+                ),
+                verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+            ) {
+                item { PendingSyncChip(pendingSyncCount, stringResource(Res.string.jobs_pending_sync, pendingSyncCount)) }
+                item { CachedStatusChip(state.isOffline, stringResource(if (state.isStale) Res.string.jobs_cached_stale else Res.string.jobs_cached)) }
                 item {
-                    TarmoqdaButton(
-                        text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more),
-                        onClick = { onAction(JobSearchAction.LoadMore) },
-                        enabled = !state.isLoadingMore,
-                        modifier = Modifier.fillMaxWidth(),
+                    Text(
+                        text = stringResource(Res.string.jobs_results, state.total),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-            state.loadMoreError?.let {
-                item {
-                    TarmoqdaCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(Res.string.jobs_load_more_error), color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { onAction(JobSearchAction.LoadMore) }) { Text(stringResource(Res.string.jobs_retry)) }
+                // Initial load only: a pull-refresh keeps the existing rows, and the pull indicator
+                // already reports that work is in flight.
+                if (state.isLoading && state.jobs.isEmpty()) {
+                    item { TarmoqdaListSkeleton(count = 5) }
+                }
+                if (state.error != null && state.jobs.isEmpty()) {
+                    item {
+                        ListStatus(
+                            loading = false,
+                            errorMessage = stringResource(Res.string.jobs_error),
+                            retryLabel = stringResource(Res.string.jobs_retry),
+                            onRetry = { onAction(JobSearchAction.Retry) },
+                        )
+                    }
+                }
+                if (!state.isLoading && state.error == null && state.jobs.isEmpty()) {
+                    item {
+                        TarmoqdaEmptyState(
+                            icon = TarmoqdaIcons.Briefcase,
+                            title = stringResource(Res.string.jobs_empty_title),
+                            description = stringResource(Res.string.jobs_empty),
+                        )
+                    }
+                }
+                items(state.jobs, key = { it.id }) { job -> JobCard(job) { id -> onAction(JobSearchAction.OpenJob(id)) } }
+                if (state.hasMore && state.jobs.isNotEmpty()) {
+                    item {
+                        TarmoqdaButton(
+                            text = stringResource(if (state.isLoadingMore) Res.string.jobs_loading_more else Res.string.jobs_load_more),
+                            onClick = { onAction(JobSearchAction.LoadMore) },
+                            enabled = !state.isLoadingMore,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                state.loadMoreError?.let {
+                    item {
+                        TarmoqdaCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(stringResource(Res.string.jobs_load_more_error), color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = { onAction(JobSearchAction.LoadMore) }) { Text(stringResource(Res.string.jobs_retry)) }
+                            }
                         }
                     }
                 }
@@ -318,9 +346,10 @@ private fun JobFilterSheet(
             )
         }
 
+        val haptics = rememberTarmoqdaHaptics()
         TarmoqdaButton(
             text = stringResource(Res.string.jobs_filters_apply, total),
-            onClick = { onApply(draft) },
+            onClick = { haptics.toggleOn(); onApply(draft) },
             modifier = Modifier.fillMaxWidth(),
         )
     }

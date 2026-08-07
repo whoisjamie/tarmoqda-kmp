@@ -3,6 +3,8 @@ package uz.tarmoqda.feature.messaging.presentation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -17,6 +19,11 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
+import uz.tarmoqda.core.designsystem.rememberTarmoqdaHaptics
+import uz.tarmoqda.core.designsystem.TarmoqdaEmptyState
+import uz.tarmoqda.core.designsystem.TarmoqdaIcons
+import uz.tarmoqda.core.designsystem.TarmoqdaListSkeleton
+import uz.tarmoqda.core.designsystem.TarmoqdaRefreshBox
 import uz.tarmoqda.core.designsystem.ScreenHeader
 import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
@@ -41,7 +48,8 @@ import uz.tarmoqda.core.designsystem.premiumBackground
     onCancelArchive: () -> Unit,
     onConfirmArchive: () -> Unit,
     onToggleMute: (String) -> Unit,
-    onDismissError: () -> Unit
+    onDismissError: () -> Unit,
+    listState: LazyListState = rememberLazyListState()
 ) {
     if (state.confirmArchiveId != null) {
         AlertDialog(
@@ -82,89 +90,112 @@ import uz.tarmoqda.core.designsystem.premiumBackground
             }
         }
         
-        ListStatus(
-            loading = state.loading, 
-            errorMessage = state.error?.let { stringResource(Res.string.messages_error) }, 
-            retryLabel = stringResource(Res.string.messages_retry), 
-            onRetry = onRetry, 
-            emptyMessage = if (state.visible.isEmpty()) stringResource(if (state.showArchived) Res.string.messages_archived_empty else Res.string.messages_empty) else null
-        )
-        
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
-        ) {
-            items(state.visible, key = Conversation::id) { item -> 
-                val lastMsgText = item.lastMessage?.text ?: stringResource(Res.string.messages_no_messages)
-                val unreadText = if (item.unreadCount > 0) ", ${stringResource(Res.string.messages_unread_count, item.unreadCount)}" else ""
-                val cardContentDesc = "${item.title}. $lastMsgText$unreadText"
+        if (state.error != null && state.visible.isEmpty()) {
+            ListStatus(
+                loading = false,
+                errorMessage = stringResource(Res.string.messages_error),
+                retryLabel = stringResource(Res.string.messages_retry),
+                onRetry = onRetry
+            )
+        }
 
-                TarmoqdaCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = cardContentDesc
-                        }, 
-                    onClick = { onOpen(item.id) }
-                ) { 
-                    Row(
-                        Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)
-                    ) {
-                        // Decorative: the row's own semantics already announce title, last message
-                        // and unread count together.
-                        TarmoqdaCrest(
-                            name = item.title,
-                            key = item.id,
-                            shape = androidx.compose.foundation.shape.CircleShape,
+        TarmoqdaRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = onRetry,
+            modifier = Modifier.weight(1f),
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+            ) {
+                // First load only. A refresh leaves the conversation rows in place.
+                if (state.loading && state.visible.isEmpty()) {
+                    item("skeleton") { TarmoqdaListSkeleton(count = 4) }
+                }
+                if (!state.loading && state.error == null && state.visible.isEmpty()) {
+                    item("empty") {
+                        TarmoqdaEmptyState(
+                            icon = TarmoqdaIcons.Chat,
+                            title = stringResource(Res.string.messages_empty_title),
+                            description = stringResource(
+                                if (state.showArchived) Res.string.messages_archived_empty else Res.string.messages_empty
+                            ),
                         )
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .clearAndSetSemantics { },
-                            verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs)
+                    }
+                }
+                items(state.visible, key = Conversation::id) { item -> 
+                    val lastMsgText = item.lastMessage?.text ?: stringResource(Res.string.messages_no_messages)
+                    val unreadText = if (item.unreadCount > 0) ", ${stringResource(Res.string.messages_unread_count, item.unreadCount)}" else ""
+                    val cardContentDesc = "${item.title}. $lastMsgText$unreadText"
+
+                    TarmoqdaCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = cardContentDesc
+                            }, 
+                        onClick = { onOpen(item.id) }
+                    ) { 
+                        Row(
+                            Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)
                         ) {
-                            Text(item.title, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = lastMsgText, 
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
+                            // Decorative: the row's own semantics already announce title, last message
+                            // and unread count together.
+                            TarmoqdaCrest(
+                                name = item.title,
+                                key = item.id,
+                                shape = androidx.compose.foundation.shape.CircleShape,
                             )
-                            if (item.unreadCount > 0) {
-                                Spacer(Modifier.height(2.dp))
-                                uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge(
-                                    label = stringResource(Res.string.messages_unread_count, item.unreadCount),
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .clearAndSetSemantics { },
+                                verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs)
+                            ) {
+                                Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = lastMsgText, 
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
+                                if (item.unreadCount > 0) {
+                                    Spacer(Modifier.height(2.dp))
+                                    uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge(
+                                        label = stringResource(Res.string.messages_unread_count, item.unreadCount),
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
-                        }
-                        val muteActionText = stringResource(if (item.muted) Res.string.messages_unmute else Res.string.messages_mute)
-                        val archiveActionText = stringResource(if (item.archived) Res.string.messages_unarchive else Res.string.messages_archive)
-                        Column(horizontalAlignment = Alignment.End) {
-                            TextButton(
-                                onClick = { onRequestArchive(item.id) },
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                    .semantics {
-                                        contentDescription = "$archiveActionText: ${item.title}"
-                                    }
-                            ) {
-                                Text(archiveActionText)
-                            }
-                            TextButton(
-                                onClick = { onToggleMute(item.id) },
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                    .semantics {
-                                        contentDescription = "$muteActionText: ${item.title}"
-                                    }
-                            ) {
-                                Text(muteActionText)
+                            val muteActionText = stringResource(if (item.muted) Res.string.messages_unmute else Res.string.messages_mute)
+                            val archiveActionText = stringResource(if (item.archived) Res.string.messages_unarchive else Res.string.messages_archive)
+                            Column(horizontalAlignment = Alignment.End) {
+                                TextButton(
+                                    onClick = { onRequestArchive(item.id) },
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .semantics {
+                                            contentDescription = "$archiveActionText: ${item.title}"
+                                        }
+                                ) {
+                                    Text(archiveActionText)
+                                }
+                                TextButton(
+                                    onClick = { onToggleMute(item.id) },
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .semantics {
+                                            contentDescription = "$muteActionText: ${item.title}"
+                                        }
+                                ) {
+                                    Text(muteActionText)
+                                }
                             }
                         }
                     }
@@ -247,9 +278,10 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                 supportingText = "${state.draft.length}/4000", 
                 modifier = Modifier.fillMaxWidth()
             )
+            val haptics = rememberTarmoqdaHaptics()
             TarmoqdaButton(
                 text = stringResource(Res.string.chat_send), 
-                onClick = onSend, 
+                onClick = { haptics.success(); onSend() }, 
                 enabled = !state.offline && state.error == null && state.draft.isNotBlank() && state.draft.length <= 4_000, 
                 modifier = Modifier.fillMaxWidth()
             ) 

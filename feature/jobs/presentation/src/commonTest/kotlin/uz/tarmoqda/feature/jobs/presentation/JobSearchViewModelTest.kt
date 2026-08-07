@@ -37,6 +37,31 @@ class JobSearchViewModelTest {
         assertEquals(500, repository.lastFilters?.salaryMinimum) // only the last typed value searched
     }
 
+    @Test fun refreshKeepsExistingRowsVisibleWhileReloading() = runTest(dispatcher) {
+        val repository = FakeJobsRepository(searchDelayMillis = 100)
+        repository.pages[1] = listOf(Job("1", "One", null, null, null, null, null, null, null, null, null))
+        val viewModel = JobSearchViewModel(repository); dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onAction(JobSearchAction.Refresh); dispatcher.scheduler.runCurrent()
+        // isLoading is what collapses the list into skeletons; a pull must not raise it.
+        assertTrue(viewModel.state.value.isRefreshing)
+        assertFalse(viewModel.state.value.isLoading)
+        assertEquals(listOf("1"), viewModel.state.value.jobs.map { it.id })
+
+        dispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.state.value.isRefreshing)
+    }
+
+    @Test fun refreshOnAnEmptyListFallsBackToTheInitialLoadingState() = runTest(dispatcher) {
+        val repository = FakeJobsRepository(searchDelayMillis = 100)
+        val viewModel = JobSearchViewModel(repository); dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onAction(JobSearchAction.Refresh); dispatcher.scheduler.runCurrent()
+        // Nothing on screen to preserve, so the skeletons are the right feedback.
+        assertTrue(viewModel.state.value.isLoading)
+        assertFalse(viewModel.state.value.isRefreshing)
+    }
+
     @Test fun paginationDeduplicatesStableIds() = runTest(dispatcher) {
         val repository = FakeJobsRepository()
         repository.pages[1] = listOf(Job("1", "One", null, null, null, null, null, null, null, null, null))
@@ -46,8 +71,9 @@ class JobSearchViewModelTest {
         assertEquals(listOf("1", "2"), viewModel.state.value.jobs.map { it.id })
     }
 }
-private class FakeJobsRepository : JobsRepository {
+/** [searchDelayMillis] lets a test observe the in-flight state instead of only the settled one. */
+private class FakeJobsRepository(private val searchDelayMillis: Long = 0) : JobsRepository {
     val pages = mutableMapOf<Int, List<Job>>(); var lastFilters: JobFilters? = null
-    override suspend fun search(filters: JobFilters, page: Int, limit: Int): Result<JobPage, DataError.Network> { lastFilters = filters; val items = pages[page].orEmpty(); return Result.Success(JobPage(PageData(items, page, limit, pages.values.flatten().distinctBy { it.id }.size, 2, page < 2))) }
+    override suspend fun search(filters: JobFilters, page: Int, limit: Int): Result<JobPage, DataError.Network> { lastFilters = filters; if (searchDelayMillis > 0) kotlinx.coroutines.delay(searchDelayMillis); val items = pages[page].orEmpty(); return Result.Success(JobPage(PageData(items, page, limit, pages.values.flatten().distinctBy { it.id }.size, 2, page < 2))) }
     override suspend fun detail(jobId: String): Result<Job, DataError.Network> = Result.Failure(DataError.Network.NOT_FOUND)
 }

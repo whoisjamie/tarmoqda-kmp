@@ -14,10 +14,11 @@ import uz.tarmoqda.feature.interviews.domain.*
  * Tracks the list of interview sessions, loading progress, offline cache fallback, and error channels.
  */
 data class InterviewsState(
-    val items: List<Interview> = emptyList(), 
-    val loading: Boolean = true, 
-    val offline: Boolean = false, 
-    val stale: Boolean = false, 
+    val items: List<Interview> = emptyList(),
+    val loading: Boolean = true,
+    val refreshing: Boolean = false,
+    val offline: Boolean = false,
+    val stale: Boolean = false,
     val error: DataError.Network? = null
 )
 
@@ -38,23 +39,33 @@ class InterviewsViewModel(
     
     /**
      * Loads the interview listings from the repository.
+     *
+     * A reload with rows already on screen reports [InterviewsState.refreshing] rather than
+     * [InterviewsState.loading], so the screen can keep showing the existing list under the pull
+     * indicator instead of collapsing back to placeholders.
      */
-    fun load() { 
-        viewModelScope.launch { 
-            mutableState.value = mutableState.value.copy(loading = true, error = null)
-            mutableState.value = when (val result = repository.mine(accountId)) { 
+    fun load() {
+        viewModelScope.launch {
+            val hadItems = mutableState.value.items.isNotEmpty()
+            mutableState.value = mutableState.value.copy(
+                loading = !hadItems,
+                refreshing = hadItems,
+                error = null
+            )
+            mutableState.value = when (val result = repository.mine(accountId)) {
                 is Result.Success -> InterviewsState(
-                    items = result.data.items, 
-                    loading = false, 
-                    offline = result.data.fromCache, 
+                    items = result.data.items,
+                    loading = false,
+                    offline = result.data.fromCache,
                     stale = result.data.isStale
                 )
                 is Result.Failure -> InterviewsState(
-                    loading = false, 
+                    items = mutableState.value.items,
+                    loading = false,
                     error = result.error
-                ) 
-            } 
-        } 
-    } 
+                )
+            }
+        }
+    }
 }
 

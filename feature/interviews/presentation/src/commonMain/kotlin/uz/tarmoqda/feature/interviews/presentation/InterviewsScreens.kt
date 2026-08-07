@@ -43,30 +43,50 @@ import uz.tarmoqda.feature.interviews.resources.*
         
         CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.interviews_cached_stale else Res.string.interviews_cached))
         
-        ListStatus(
-            loading = state.loading, 
-            errorMessage = state.error?.let { stringResource(Res.string.interviews_error) }, 
-            retryLabel = stringResource(Res.string.interviews_retry), 
-            onRetry = onRetry, 
-            emptyMessage = if (state.items.isEmpty()) stringResource(Res.string.interviews_empty) else null
-        )
-        
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
-            listOf(InterviewBucket.UPCOMING, InterviewBucket.PAST, InterviewBucket.CANCELLED).forEach { bucket -> 
-                grouped[bucket]?.takeIf(List<Interview>::isNotEmpty)?.let { entries -> 
-                    item(key = "header-$bucket") { 
-                        SectionHeader(title = bucket.label(), modifier = Modifier.padding(top = TarmoqdaSpacing.sm))
-                    }
-                    items(entries, key = Interview::id) { interview ->
-                        InterviewRow(
-                            interview = interview,
-                            muted = bucket != InterviewBucket.UPCOMING,
-                            onOpen = { onOpen(interview.id) },
+        if (state.error != null && state.items.isEmpty()) {
+            ListStatus(
+                loading = false,
+                errorMessage = stringResource(Res.string.interviews_error),
+                retryLabel = stringResource(Res.string.interviews_retry),
+                onRetry = onRetry
+            )
+        }
+
+        TarmoqdaRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = onRetry,
+            modifier = Modifier.weight(1f),
+        ) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
+                // Skeletons for the first load only; a refresh keeps the rows already grouped below.
+                if (state.loading && state.items.isEmpty()) {
+                    item(key = "skeleton") { TarmoqdaListSkeleton(count = 3) }
+                }
+                if (!state.loading && state.error == null && state.items.isEmpty()) {
+                    item(key = "empty") {
+                        TarmoqdaEmptyState(
+                            icon = TarmoqdaIcons.Calendar,
+                            title = stringResource(Res.string.interviews_empty_title),
+                            description = stringResource(Res.string.interviews_empty),
                         )
                     }
+                }
+                listOf(InterviewBucket.UPCOMING, InterviewBucket.PAST, InterviewBucket.CANCELLED).forEach { bucket -> 
+                    grouped[bucket]?.takeIf(List<Interview>::isNotEmpty)?.let { entries -> 
+                        item(key = "header-$bucket") { 
+                            SectionHeader(title = bucket.label(), modifier = Modifier.padding(top = TarmoqdaSpacing.sm))
+                        }
+                        items(entries, key = Interview::id) { interview ->
+                            InterviewRow(
+                                interview = interview,
+                                muted = bucket != InterviewBucket.UPCOMING,
+                                onOpen = { onOpen(interview.id) },
+                            )
+                        }
+                    } 
                 } 
             } 
-        } 
+        }
     } 
 }
 

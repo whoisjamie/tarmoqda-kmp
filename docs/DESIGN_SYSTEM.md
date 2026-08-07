@@ -36,4 +36,33 @@ The shared implementation exposes `TarmoqdaColors`, `TarmoqdaSpacing` and `Tarmo
 
 Shared primitives include page and section headings, icon-based headers, primary/secondary buttons, text fields, status/state panels, grouped surfaces and dividers, validation indicators, authentication scaffolding and semantic status badges. Feature code must prefer these primitives and promote a genuinely reusable pattern here before copying it.
 
+### Loading, refresh and empty states
+
+Pull-to-refresh (`TarmoqdaRefreshBox`) is the primary refresh affordance on every list surface; error
+and empty states keep their explicit retry buttons because a pull gesture is undiscoverable on a
+screen with nothing to pull. Screen headers sit *above* the refresh box, not inside the scrolling
+list, so the indicator cannot land on the title.
+
+Shimmer skeletons (`TarmoqdaSkeleton`, `TarmoqdaSkeletonLine`, `TarmoqdaListItemSkeleton`,
+`TarmoqdaListSkeleton`) stand in for the **first** load only. A refresh over content already on
+screen leaves that content in place. This means every list state carries two busy flags — `loading`
+for "nothing to preserve" and `refreshing` for "rows on screen" — and a new list screen that adds
+only the first will collapse into skeletons on pull. Skeletons are hidden from screen readers.
+
+`TarmoqdaEmptyState` gives "nothing here" a brand medallion, a heading, guidance and an optional
+action, so an empty result reads as a deliberate state. Failures keep `StatePanel`/`ListStatus`: an
+empty result and an error are different facts and must not look the same.
+
+### Motion and haptics
+
+Pushed destinations slide in from the trailing edge over 280ms and reverse on back; tab roots
+cross-fade over 160ms, because switching tabs is lateral rather than deeper. Re-tapping the active
+tab scrolls it to the top.
+
+`rememberTarmoqdaHaptics()` names the moments worth feeling — `success`, `failure`, `toggleOn`,
+`toggleOff`, `threshold`, `longPress` — rather than exposing raw feedback constants. They are used
+sparingly: application submitted, withdrawal confirmed, message sent, filters applied, and active-tab
+re-tap. Haptics stop meaning anything if every tap buzzes. Compose Multiplatform routes them to the
+platform generator on both Android and iOS, so no `expect`/`actual` is involved.
+
 Motion must be restrained, interruptible and disabled or simplified when reduced motion is requested. Every component supports light/dark themes, three languages, 200% text and screen-reader semantics.
