@@ -1,6 +1,14 @@
 <resources>
-    <!-- Canvas behind the splash and the window before Compose draws. -->
+    <!--
+      Splash plate. Deliberately brand blue in both light and dark, with no values-night override:
+      the splash runs before Compose can read the stored appearance preference, so it cannot know
+      which theme the app is about to draw. Matching the system instead would still be wrong
+      whenever the in-app preference differs from it. A brand colour belongs to neither mode, so
+      it reads as intentional rather than as a mismatched flash.
+    -->
+    <color name="brand_splash">#2563EB</color>
+    <!-- Window background behind the app before Compose paints; follows the system. -->
     <color name="brand_canvas">#F6F9FF</color>
-    <!-- Adaptive-icon background; the mark is blue, so the plate stays neutral. -->
+    <!-- Adaptive-icon plate; the mark is blue, so this stays neutral. -->
     <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

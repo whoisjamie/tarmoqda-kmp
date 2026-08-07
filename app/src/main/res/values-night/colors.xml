@@ -1,3 +1,4 @@
 <resources>
+    <!-- brand_splash is intentionally not overridden here — see values/colors.xml. -->
     <color name="brand_canvas">#0A1222</color>
 </resources>
