@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Email
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,8 @@ import uz.tarmoqda.core.designsystem.TarmoqdaCard
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.GroupDivider
 import uz.tarmoqda.core.designsystem.GroupedSurface
+import uz.tarmoqda.core.designsystem.PillTone
+import uz.tarmoqda.core.designsystem.TarmoqdaPill
 import uz.tarmoqda.core.designsystem.ScreenTitle
 import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaColors
@@ -169,7 +173,11 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
             item {
                 GroupedSurface {
                     visibleSections.forEachIndexed { index, section ->
-                        SectionRow(section = section, onClick = { onAction(ProfileOverviewAction.OpenSection(section)) })
+                        SectionRow(
+                            section = section,
+                            complete = section !in completion.missing,
+                            onClick = { onAction(ProfileOverviewAction.OpenSection(section)) },
+                        )
                         if (index != visibleSections.lastIndex) GroupDivider()
                     }
                 }
@@ -179,21 +187,61 @@ fun ProfileOverviewScreen(state: ProfileOverviewState, onAction: (ProfileOvervie
     }
 }
 
+/**
+ * One profile section, carrying its own completion state.
+ *
+ * A section that still needs filling in is marked with an amber pill *and* an amber icon tile, so
+ * the reader can act on the overall percentage instead of opening each section to find the gaps.
+ * Status is never colour-only: the pill carries text, and the row announces its state.
+ */
 @Composable
-private fun SectionRow(section: ProfileSection, onClick: () -> Unit) {
+private fun SectionRow(section: ProfileSection, complete: Boolean, onClick: () -> Unit) {
     val label = stringResource(section.resource())
+    val missingLabel = stringResource(Res.string.profile_section_missing)
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(TarmoqdaSpacing.md),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = if (complete) label else "$label, $missingLabel" }
+            .padding(TarmoqdaSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
     ) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(
+                    if (complete) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        TarmoqdaColors.WarningContainer
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(section.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+            Icon(
+                section.icon(),
+                contentDescription = null,
+                tint = if (complete) MaterialTheme.colorScheme.secondary else TarmoqdaColors.Warning,
+                modifier = Modifier.size(20.dp),
+            )
         }
-        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f).clearAndSetSemantics { },
+        )
+        if (complete) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                tint = TarmoqdaColors.Success,
+                modifier = Modifier.size(20.dp),
+            )
+        } else {
+            TarmoqdaPill(text = missingLabel, tone = PillTone.Attention)
+        }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
