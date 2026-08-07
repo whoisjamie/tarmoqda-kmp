@@ -23,4 +23,5 @@
     <string name="tab_applications">Arizalar</string>
     <string name="tab_messages">Xabarlar</string>
     <string name="tab_settings">Sozlamalar</string>
+    <string name="home_open_profile">Profilingizni ochish</string>
 </resources>

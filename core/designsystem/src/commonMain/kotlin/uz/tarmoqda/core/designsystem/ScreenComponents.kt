@@ -1,6 +1,7 @@
 package uz.tarmoqda.core.designsystem
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,8 +47,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.painterResource
+import uz.tarmoqda.core.designsystem.resources.Res
+import uz.tarmoqda.core.designsystem.resources.tarmoqda_logo
 
 /**
  * Screen title with an optional back affordance.
@@ -66,35 +71,41 @@ fun ScreenHeader(
     backContentDescription: String = title,
     trailing: @Composable () -> Unit = {},
 ) {
-    Row(
+    Box(
         modifier = modifier.fillMaxWidth().heightIn(min = TarmoqdaSizes.minimumTouchTarget),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
-        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.size(TarmoqdaSizes.minimumTouchTarget)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = backContentDescription.ifBlank { null },
-                        tint = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            } else {
-                Spacer(Modifier.size(TarmoqdaSpacing.md))
-            }
-            if (title.isNotBlank()) {
-                Text(
-                    text = title,
-                    style = style,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = titleModifier.semantics { heading() },
+        // Centred title with the leading and trailing slots overlaid, so the title stays optically
+        // centred in the bar regardless of whether a back arrow or trailing action is present —
+        // a weighted row would shift it whenever one side appeared.
+        if (title.isNotBlank()) {
+            Text(
+                text = title,
+                style = style,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = titleModifier
+                    .align(Alignment.Center)
+                    // Keeps a long title clear of the 48dp slots on either side.
+                    .padding(horizontal = TarmoqdaSizes.minimumTouchTarget)
+                    .semantics { heading() },
+            )
+        }
+        if (onBack != null) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.align(Alignment.CenterStart).size(TarmoqdaSizes.minimumTouchTarget),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = backContentDescription.ifBlank { null },
+                    tint = MaterialTheme.colorScheme.onBackground,
                 )
             }
         }
-        trailing()
+        Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
     }
 }
 
@@ -402,13 +413,25 @@ fun AuthScreenScaffold(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(TarmoqdaSpacing.lg))
-                Text(
-                    text = "Tarmoqda",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                Row(
                     modifier = Modifier.align(Alignment.Start),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
+                ) {
+                    // The mark itself carries no text, so the wordmark beside it stays the
+                    // accessible name and the image is decorative.
+                    Image(
+                        painter = painterResource(Res.drawable.tarmoqda_logo),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                    )
+                    Text(
+                        text = "Tarmoqda",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Spacer(Modifier.height(TarmoqdaSpacing.xl))
                 Card(
                     modifier = Modifier.fillMaxWidth(),

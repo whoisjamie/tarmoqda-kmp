@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Tarmoqda.Splash" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">@color/brand_canvas</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+    </style>
+</resources>

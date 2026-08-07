@@ -1,0 +1,24 @@
+<resources>
+    <!--
+      Transparent system bars. The app draws edge to edge and MainActivity decides icon contrast
+      from the resolved theme at runtime, because the app's appearance follows a stored preference
+      (system/light/dark) that the resource qualifier alone cannot know. Previously these were
+      pinned to a light colour with dark icons, which left a pale status bar sitting above a dark
+      navy app whenever dark mode was active.
+    -->
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/brand_canvas</item>
+    </style>
+
+    <!--
+      Splash for API < 31: a plain window background layering the mark over the brand canvas.
+      MainActivity swaps to AppTheme before setContent so this never persists into the app.
+    -->
+    <style name="Theme.Tarmoqda.Splash" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
+</resources>

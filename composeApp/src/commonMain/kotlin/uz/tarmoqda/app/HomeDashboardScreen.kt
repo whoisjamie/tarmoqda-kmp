@@ -1,6 +1,8 @@
 package uz.tarmoqda.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -38,7 +43,7 @@ import uz.tarmoqda.feature.jobs.presentation.RecommendedState
 import uz.tarmoqda.resources.Res
 import uz.tarmoqda.resources.home_active_applications
 import uz.tarmoqda.resources.home_finish_profile
-import uz.tarmoqda.resources.home_greeting
+import uz.tarmoqda.resources.home_open_profile
 import uz.tarmoqda.resources.home_pending_sync
 import uz.tarmoqda.resources.home_profile_percent
 import uz.tarmoqda.resources.home_search_hint
@@ -57,6 +62,7 @@ import uz.tarmoqda.resources.home_upcoming_interviews
  */
 @Composable
 fun HomeDashboardScreen(
+    displayName: String?,
     profileCompletionPercent: Int?,
     summary: HomeSummaryState,
     recommended: RecommendedState?,
@@ -75,7 +81,15 @@ fun HomeDashboardScreen(
         contentPadding = PaddingValues(bottom = TarmoqdaSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
     ) {
-        item { HomeHeader(onOpenSearch, onOpenNotifications, summary.unreadNotifications) }
+        item {
+            HomeHeader(
+                displayName = displayName,
+                onOpenSearch = onOpenSearch,
+                onOpenProfile = onOpenProfile,
+                onOpenNotifications = onOpenNotifications,
+                unreadNotifications = summary.unreadNotifications,
+            )
+        }
 
         item {
             Box(Modifier.padding(horizontal = TarmoqdaSpacing.md)) {
@@ -119,18 +133,25 @@ fun HomeDashboardScreen(
 }
 
 /**
- * Greeting, notification bell and a search field that hands off to the Jobs tab.
+ * Avatar, search field and notification bell on a single row.
  *
- * The field is a button rather than a live input: typing belongs on Jobs, where results, filters
- * and sort live. Tapping here switches tab instead of duplicating a second search surface.
+ * The screen title is deliberately absent: the selected tab already names where the user is, so a
+ * "Home" heading spent a full row restating it. That row now carries the three things a candidate
+ * actually reaches for. The avatar opens Profile — the LinkedIn placement rather than a sixth tab,
+ * since all five slots are taken.
+ *
+ * The search field is a button rather than a live input: typing belongs on Jobs, where results,
+ * filters and sort live, so tapping switches tab instead of duplicating a second search surface.
  */
 @Composable
 private fun HomeHeader(
+    displayName: String?,
     onOpenSearch: () -> Unit,
+    onOpenProfile: () -> Unit,
     onOpenNotifications: () -> Unit,
     unreadNotifications: Int,
 ) {
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
             .background(
@@ -142,27 +163,30 @@ private fun HomeHeader(
                 ),
             )
             .padding(horizontal = TarmoqdaSpacing.md)
-            .padding(top = TarmoqdaSpacing.xs, bottom = TarmoqdaSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+            .padding(top = TarmoqdaSpacing.xs, bottom = TarmoqdaSpacing.sm)
+            .heightIn(min = TarmoqdaSizes.minimumTouchTarget),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
     ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = TarmoqdaSizes.minimumTouchTarget),
-            verticalAlignment = Alignment.CenterVertically,
+        val profileLabel = stringResource(Res.string.home_open_profile)
+        Box(
+            Modifier
+                .size(TarmoqdaSizes.minimumTouchTarget)
+                .clickable(role = Role.Button, onClick = onOpenProfile)
+                .semantics { contentDescription = profileLabel },
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = stringResource(Res.string.home_greeting),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-            uz.tarmoqda.feature.jobs.presentation.NotificationBellButton(
-                unread = unreadNotifications,
-                onClick = onOpenNotifications,
+            TarmoqdaCrest(
+                name = displayName?.takeIf(String::isNotBlank) ?: "?",
+                key = displayName.orEmpty(),
+                size = 34.dp,
+                shape = CircleShape,
             )
         }
         Surface(
             onClick = onOpenSearch,
-            modifier = Modifier.fillMaxWidth().heightIn(min = TarmoqdaSizes.minimumTouchTarget),
-            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.surface,
         ) {
             Row(
@@ -174,15 +198,21 @@ private fun HomeHeader(
                     imageVector = TarmoqdaIcons.Briefcase,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(17.dp),
                 )
                 Text(
                     text = stringResource(Res.string.home_search_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+        uz.tarmoqda.feature.jobs.presentation.NotificationBellButton(
+            unread = unreadNotifications,
+            onClick = onOpenNotifications,
+        )
     }
 }
 

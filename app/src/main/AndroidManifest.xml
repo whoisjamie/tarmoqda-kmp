@@ -5,7 +5,9 @@
     <application
         android:name=".TarmoqdaApplication"
         android:label="Tarmoqda"
-        android:theme="@style/AppTheme"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Theme.Tarmoqda.Splash"
         android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"

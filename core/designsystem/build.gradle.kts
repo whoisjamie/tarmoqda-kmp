@@ -18,6 +18,7 @@ kotlin {
         implementation(libs.compose.ui)
         implementation(libs.compose.material3)
         implementation(libs.compose.material.icons.core)
+        implementation(libs.compose.resources)
         implementation(libs.navigationevent.compose)
     }
     sourceSets.commonTest.dependencies { implementation(libs.kotlin.test) }
@@ -27,3 +28,7 @@ kotlin {
         implementation(libs.robolectric)
     }
 }
+
+// The brand mark lives here so every consumer — auth, onboarding, feature screens — draws the
+// same asset instead of each module shipping its own copy.
+compose.resources { publicResClass = true; packageOfResClass = "uz.tarmoqda.core.designsystem.resources" }

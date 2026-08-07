@@ -23,4 +23,5 @@
     <string name="tab_applications">Отклики</string>
     <string name="tab_messages">Сообщения</string>
     <string name="tab_settings">Настройки</string>
+    <string name="home_open_profile">Открыть профиль</string>
 </resources>

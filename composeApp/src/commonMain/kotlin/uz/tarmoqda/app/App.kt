@@ -9,7 +9,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Alignment
@@ -169,7 +172,10 @@ import uz.tarmoqda.feature.settings.presentation.SettingsViewModel
  * through Koin parameters.
  */
 @Composable
-fun App(onRequestNotificationPermission: () -> Unit = {}) {
+fun App(
+    onRequestNotificationPermission: () -> Unit = {},
+    onAppearanceResolved: (darkTheme: Boolean) -> Unit = {},
+) {
     val appPreferences = koinInject<AppPreferences>()
     val profileRepository = koinInject<ProfileRepository>()
     val syncManager = koinInject<OfflineSyncManager>()
@@ -202,6 +208,7 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
     LaunchedEffect(Unit) {
         observeConnectivity().collect { online -> if (online) syncManager.triggerSync() }
     }
+    LaunchedEffect(darkTheme) { onAppearanceResolved(darkTheme) }
     TarmoqdaTheme(darkTheme = darkTheme) {
         val sessionViewModel = koinViewModel<SessionViewModel>(parameters = { parametersOf(userDataCleaner::clear, pushRegistrar::clear) })
         val sessionState = sessionViewModel.state.collectAsStateWithLifecycle().value
@@ -267,6 +274,13 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
         val barSummary = summaryForBar?.state?.collectAsStateWithLifecycle()?.value
 
         Scaffold(
+            // The status-bar inset is applied as *content* padding rather than as a modifier on
+            // the Scaffold: padding the Scaffold itself would shrink it away from the top edge and
+            // let the window background show through behind the status bar — which reads as a pale
+            // strip above a dark app whenever the in-app appearance differs from the system's. This
+            // way the Scaffold paints its themed background edge to edge and only the content is
+            // inset. The navigation inset is consumed by the bar itself.
+            contentWindowInsets = WindowInsets.statusBars,
             bottomBar = {
                 if (isBottomNavigationRoute(currentRouteName)) {
                     TarmoqdaBottomBar(
@@ -383,7 +397,10 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
                 LaunchedEffect(summary) { summary?.refresh() }
                 val summaryState = summary?.state?.collectAsStateWithLifecycle()?.value
                 val pendingSyncCount = syncManager.pendingCount.collectAsStateWithLifecycle(0).value
+                val profileForHeader = accountId?.let { id -> profileRepository.observe(id).collectAsStateWithLifecycle(ProfileSnapshot(null)).value.profile }
                 HomeDashboardScreen(
+                    displayName = listOfNotNull(profileForHeader?.firstName, profileForHeader?.lastName)
+                        .filter(String::isNotBlank).joinToString(" ").takeIf(String::isNotBlank),
                     profileCompletionPercent = completion,
                     summary = summaryState ?: HomeSummaryState(),
                     recommended = recommendations?.state?.collectAsStateWithLifecycle()?.value,
