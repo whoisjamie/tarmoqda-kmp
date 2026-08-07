@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -55,23 +57,96 @@ import uz.tarmoqda.feature.interviews.resources.*
                     item(key = "header-$bucket") { 
                         SectionHeader(title = bucket.label(), modifier = Modifier.padding(top = TarmoqdaSpacing.sm))
                     }
-                    items(entries, key = Interview::id) { interview -> 
-                        TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpen(interview.id) }) { 
-                            Column(Modifier.padding(TarmoqdaSpacing.md), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
-                                Text(interview.title, style = MaterialTheme.typography.titleMedium)
-                                Text(interview.company?.name.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(interview.localDateTime(), style = MaterialTheme.typography.bodySmall)
-                                Spacer(Modifier.height(4.dp))
-                                uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge(
-                                    label = interview.type.label()
-                                )
-                            } 
-                        } 
-                    } 
+                    items(entries, key = Interview::id) { interview ->
+                        InterviewRow(
+                            interview = interview,
+                            muted = bucket != InterviewBucket.UPCOMING,
+                            onOpen = { onOpen(interview.id) },
+                        )
+                    }
                 } 
             } 
         } 
     } 
+}
+
+/**
+ * One scheduled interview.
+ *
+ * A calendar block carries the date so the list scans chronologically without reading each row's
+ * body, and the interview type leads with its own icon — the three types imply very different
+ * preparation. Past and cancelled rows render muted so the upcoming ones dominate.
+ */
+@Composable
+private fun InterviewRow(interview: Interview, muted: Boolean, onOpen: () -> Unit) {
+    TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = onOpen) {
+        Row(
+            Modifier.padding(TarmoqdaSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            val (day, month) = interview.dayAndMonth()
+            TarmoqdaDateBlock(day = day, month = month, muted = muted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs + 2.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = interview.type.icon(),
+                        contentDescription = null,
+                        tint = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else TarmoqdaColors.Violet,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = interview.type.label(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else TarmoqdaColors.Violet,
+                    )
+                }
+                Text(
+                    interview.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = listOfNotNull(
+                        interview.company?.name?.takeIf(String::isNotBlank),
+                        interview.localDateTime(),
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Splits the scheduled instant into day and month for [TarmoqdaDateBlock].
+ *
+ * The month is numeric rather than a short name because no localized month formatter is available
+ * in common code, and a hardcoded English "MAY" would be wrong for the Uzbek and Russian locales
+ * this app defaults to. Parsed from the ISO date (`YYYY-MM-DD`) so it does not depend on
+ * kotlinx-datetime's evolving field names. The row's own text still carries the full date and time.
+ */
+private fun Interview.dayAndMonth(): Pair<String, String> {
+    val isoDate = kotlin.time.Instant.fromEpochMilliseconds(scheduledAtEpochMillis)
+        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .date
+        .toString()
+    val parts = isoDate.split('-')
+    return if (parts.size == 3) parts[2] to parts[1] else "—" to ""
+}
+
+@Composable
+private fun InterviewType.icon() = when (this) {
+    InterviewType.VIDEO -> TarmoqdaIcons.Video
+    InterviewType.PHONE -> TarmoqdaIcons.Phone
+    else -> TarmoqdaIcons.Pin
 }
 
 @Composable

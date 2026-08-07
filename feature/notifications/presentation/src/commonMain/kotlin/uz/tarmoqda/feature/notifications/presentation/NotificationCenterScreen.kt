@@ -22,6 +22,9 @@ import uz.tarmoqda.core.designsystem.ScreenHeader
 import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
+import uz.tarmoqda.core.designsystem.TarmoqdaColors
+import uz.tarmoqda.core.designsystem.TarmoqdaIcons
+import uz.tarmoqda.core.designsystem.TarmoqdaSegmentedControl
 import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.TarmoqdaStatusBadge
 import uz.tarmoqda.feature.notifications.domain.AppNotification
@@ -67,18 +70,14 @@ fun NotificationCenterScreen(
             },
         )
         
-        Row(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
-            FilterChip(
-                selected = !state.unreadOnly, 
-                onClick = { onUnreadOnly(false) }, 
-                label = { Text(stringResource(Res.string.notifications_all)) }
-            )
-            FilterChip(
-                selected = state.unreadOnly, 
-                onClick = { onUnreadOnly(true) }, 
-                label = { Text(stringResource(Res.string.notifications_unread)) }
-            ) 
-        }
+        TarmoqdaSegmentedControl(
+            options = listOf(
+                stringResource(Res.string.notifications_all),
+                stringResource(Res.string.notifications_unread),
+            ),
+            selectedIndex = if (state.unreadOnly) 1 else 0,
+            onSelect = { index -> onUnreadOnly(index == 1) },
+        )
         
         CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.notifications_stale else Res.string.notifications_cached))
         
@@ -127,6 +126,32 @@ fun NotificationCenterScreen(
     }
 }
 
+/**
+ * Colour-coded marker for the notification's kind.
+ *
+ * Types come from the backend's documented set (`application_update`, `interview*`, `message`,
+ * `new_applicant`, `job_expiring`); anything unrecognised falls back to a neutral bell rather than
+ * being force-fitted into a category, since the type string also drives routing.
+ */
+@Composable
+private fun NotificationTypeTile(type: String?) {
+    val (icon, container, content) = when {
+        type == null -> Triple(TarmoqdaIcons.Bell, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
+        type.startsWith("interview") -> Triple(TarmoqdaIcons.Calendar, TarmoqdaColors.VioletContainer, TarmoqdaColors.Violet)
+        type == "application_update" -> Triple(TarmoqdaIcons.Checklist, TarmoqdaColors.SuccessContainer, TarmoqdaColors.Success)
+        type == "message" -> Triple(TarmoqdaIcons.Chat, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        type == "job_expiring" -> Triple(TarmoqdaIcons.Briefcase, TarmoqdaColors.WarningContainer, TarmoqdaColors.Warning)
+        else -> Triple(TarmoqdaIcons.Bell, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Surface(shape = MaterialTheme.shapes.small, color = container, contentColor = content) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.padding(TarmoqdaSpacing.xs).size(18.dp),
+        )
+    }
+}
+
 @Composable private fun NotificationCard(item: AppNotification, onOpen: () -> Unit, onDelete: () -> Unit) {
     val isNew = !item.read
     val statusLabel = if (isNew) stringResource(Res.string.notifications_new) else ""
@@ -156,8 +181,12 @@ fun NotificationCenterScreen(
                         .clearAndSetSemantics { },
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
+                    // Decorative type marker: the card's own semantics already read the full
+                    // notification, so the tile is not announced separately.
+                    NotificationTypeTile(item.type)
+                    Spacer(Modifier.width(TarmoqdaSpacing.sm))
                     Text(
-                        titleText, 
+                        titleText,
                         style = MaterialTheme.typography.titleMedium
                     )
                     if (!item.read) {

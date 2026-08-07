@@ -21,6 +21,8 @@ import uz.tarmoqda.core.designsystem.ScreenHeader
 import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
 import uz.tarmoqda.core.designsystem.TarmoqdaCard
+import uz.tarmoqda.core.designsystem.TarmoqdaCrest
+import uz.tarmoqda.core.designsystem.TarmoqdaSegmentedControl
 import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.feature.messaging.domain.*
@@ -60,18 +62,16 @@ import uz.tarmoqda.core.designsystem.premiumBackground
     ) { 
         ScreenHeader(stringResource(Res.string.messages_title), onBack)
         
-        Row(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs)) {
-            FilterChip(
-                selected = !state.showArchived, 
-                onClick = { onArchived(false) }, 
-                label = { Text(stringResource(Res.string.messages_active)) }
-            )
-            FilterChip(
-                selected = state.showArchived, 
-                onClick = { onArchived(true) }, 
-                label = { Text(stringResource(Res.string.messages_archived)) }
-            ) 
-        }
+        // Active and archived are mutually exclusive scopes, so a segmented control states that
+        // better than two independent-looking chips.
+        TarmoqdaSegmentedControl(
+            options = listOf(
+                stringResource(Res.string.messages_active),
+                stringResource(Res.string.messages_archived),
+            ),
+            selectedIndex = if (state.showArchived) 1 else 0,
+            onSelect = { index -> onArchived(index == 1) },
+        )
         
         CachedStatusChip(state.offline, stringResource(if (state.stale) Res.string.messages_stale else Res.string.messages_cached))
         
@@ -112,14 +112,21 @@ import uz.tarmoqda.core.designsystem.premiumBackground
                     Row(
                         Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) { 
+                        horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)
+                    ) {
+                        // Decorative: the row's own semantics already announce title, last message
+                        // and unread count together.
+                        TarmoqdaCrest(
+                            name = item.title,
+                            key = item.id,
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                        )
                         Column(
                             Modifier
                                 .weight(1f)
-                                .clearAndSetSemantics { }, 
+                                .clearAndSetSemantics { },
                             verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs)
-                        ) { 
+                        ) {
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = lastMsgText, 

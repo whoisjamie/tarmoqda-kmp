@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.common.DataError
@@ -88,6 +89,13 @@ fun ApplicationsScreen(
     }
 }
 
+/**
+ * One application in the list.
+ *
+ * Carries a progress bar and an explicit "step N of M" alongside the stage pill so the row answers
+ * "how far along am I?" without being opened — previously the stage name was the only signal, which
+ * says nothing about how much remains.
+ */
 @Composable
 private fun ApplicationRow(application: Application, onClick: () -> Unit) {
     TarmoqdaCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
@@ -95,20 +103,41 @@ private fun ApplicationRow(application: Application, onClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md),
             verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
         ) {
-            Text(
-                text = application.post?.title ?: stringResource(Res.string.application_unknown_job),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            application.post?.company?.name?.takeIf(String::isNotBlank)?.let { company ->
-                Text(company, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
+                val company = application.post?.company?.name?.takeIf(String::isNotBlank)
+                TarmoqdaCrest(
+                    name = company ?: application.post?.title.orEmpty().ifBlank { "?" },
+                    key = application.post?.company?.id ?: application.id,
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = application.post?.title ?: stringResource(Res.string.application_unknown_job),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (company != null) {
+                        Text(
+                            company,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                TarmoqdaPill(text = application.stage.label(), tone = application.stage.pillTone())
             }
-            val tone = application.stage.tone()
-            TarmoqdaStatusBadge(
-                label = application.stage.label(),
-                containerColor = tone.container,
-                contentColor = tone.content,
-            )
+            val progression = application.progression()
+            val position = progression.indexOf(application.stage)
+            if (progression.isNotEmpty() && position >= 0) {
+                TarmoqdaProgressBar(
+                    percent = ((position + 1) * 100) / progression.size,
+                    caption = stringResource(Res.string.application_step_of, position + 1, progression.size),
+                    barColor = application.stage.pillTone().barColor(),
+                )
+            }
         }
     }
 }
@@ -146,12 +175,14 @@ fun ApplicationDetailScreen(
                     item {
                         SectionHeader(title = stringResource(Res.string.application_progress))
                         Spacer(Modifier.height(TarmoqdaSpacing.sm))
-                        GroupedSurface {
-                            val progression = application.progression()
-                            progression.forEachIndexed { index, stage ->
-                                ProgressionRow(stage = stage, active = stage == application.stage)
-                                if (index < progression.lastIndex) GroupDivider()
-                            }
+                        TarmoqdaCard(Modifier.fillMaxWidth()) {
+                            // A vertical timeline rather than the previous flat row list: it shows
+                            // what is done, what is current and what remains in one read. The
+                            // backend exposes no per-stage timestamps, so no dates are invented.
+                            TarmoqdaStageTimeline(
+                                steps = application.timelineSteps(),
+                                modifier = Modifier.padding(TarmoqdaSpacing.md),
+                            )
                         }
                     }
                     if (application.answers.isNotEmpty()) {
@@ -244,27 +275,38 @@ private fun ApplicationHero(application: Application) {
             application.post?.company?.name?.takeIf(String::isNotBlank)?.let { company ->
                 Text(company, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.76f))
             }
-            val tone = application.stage.tone()
-            TarmoqdaStatusBadge(label = application.stage.label(), containerColor = tone.container, contentColor = tone.content)
+            // Sits on the primary fill, so the pill's own tonal container would not read here.
+            TarmoqdaStatusBadge(
+                label = application.stage.label(),
+                containerColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f),
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
         }
     }
 }
 
+/**
+ * Maps the declared progression onto timeline steps.
+ *
+ * Stages before the current one are [StageState.Done]; the current one is [StageState.Current];
+ * later ones are [StageState.Upcoming]. Rejected and withdrawn render as [StageState.Terminal] so
+ * the timeline does not imply further steps are coming.
+ */
 @Composable
-private fun ProgressionRow(stage: ApplicationStage, active: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(TarmoqdaSpacing.md),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stage.label(), style = if (active) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
-        if (active) {
-            TarmoqdaStatusBadge(
-                label = stringResource(Res.string.stage_active),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
+private fun Application.timelineSteps(): List<StageStep> {
+    val progression = progression()
+    val position = progression.indexOf(stage)
+    return progression.mapIndexed { index, item ->
+        StageStep(
+            label = item.label(),
+            state = when {
+                item == ApplicationStage.REJECTED || item == ApplicationStage.WITHDRAWN -> StageState.Terminal
+                position < 0 -> StageState.Upcoming
+                index < position -> StageState.Done
+                index == position -> StageState.Current
+                else -> StageState.Upcoming
+            },
+        )
     }
 }
 
@@ -421,14 +463,27 @@ private fun ApplicationErrorPanel(error: DataError.Network, retry: () -> Unit, m
 private fun DataError.Network.applicationErrorMessage(): String =
     stringResource(if (this == DataError.Network.OFFLINE) Res.string.applications_offline_error else Res.string.applications_error)
 
-private data class StageTone(val container: Color, val content: Color)
+/**
+ * Stage to tonal intent. Interview and offer use the interview violet so a scheduled conversation
+ * stands apart from an application merely progressing; terminal outcomes use positive/critical.
+ * The label always accompanies the tone — status never depends on colour alone.
+ */
+private fun ApplicationStage.pillTone(): PillTone = when (this) {
+    ApplicationStage.HIRED -> PillTone.Positive
+    ApplicationStage.REJECTED, ApplicationStage.WITHDRAWN -> PillTone.Critical
+    ApplicationStage.INTERVIEW, ApplicationStage.OFFER -> PillTone.Interview
+    ApplicationStage.SCREENING -> PillTone.Attention
+    else -> PillTone.Accent
+}
 
+/** Matching bar colour for the row progress indicator. */
 @Composable
-private fun ApplicationStage.tone(): StageTone = when (this) {
-    ApplicationStage.HIRED -> StageTone(TarmoqdaColors.SuccessContainer, TarmoqdaColors.Success)
-    ApplicationStage.REJECTED, ApplicationStage.WITHDRAWN -> StageTone(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-    ApplicationStage.INTERVIEW, ApplicationStage.OFFER -> StageTone(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-    else -> StageTone(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+private fun PillTone.barColor(): Color = when (this) {
+    PillTone.Positive -> TarmoqdaColors.Success
+    PillTone.Critical -> MaterialTheme.colorScheme.error
+    PillTone.Interview -> TarmoqdaColors.Violet
+    PillTone.Attention -> TarmoqdaColors.Warning
+    else -> MaterialTheme.colorScheme.primary
 }
 
 @Composable
