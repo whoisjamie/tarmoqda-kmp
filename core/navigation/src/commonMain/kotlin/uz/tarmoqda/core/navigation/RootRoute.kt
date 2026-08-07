@@ -4,8 +4,11 @@ import kotlinx.serialization.Serializable
 
 // --- Serializable Navigation Routes ---
 
-/** First-run language selection screen, shown once before Login/Home. */
+/** First-run language selection, shown once before onboarding so later copy is localized. */
 @Serializable data object LanguageSelectionRoute
+
+/** Three-slide first-run value proposition, shown after language and before Login. */
+@Serializable data object OnboardingRoute
 
 /** Core sign-in landing screen. */
 @Serializable data object LoginRoute
@@ -22,8 +25,16 @@ import kotlinx.serialization.Serializable
 /** New account basic registration step. Passes the verified [phone] identifier. */
 @Serializable data class RegisterRoute(val phone: String)
 
-/** Dashboard main landing page containing search entry and recommendations. */
+/**
+ * Personalized dashboard: profile completion, activity counters, next interview, recommendations.
+ *
+ * Distinct from [JobsRoute] since the redesign — Home answers "what changed since I last opened
+ * this?", while Jobs owns intent-driven search. See ADR 0007.
+ */
 @Serializable data object HomeRoute
+
+/** Job search with filters, sort and pagination. Owns the search surface Home used to host. */
+@Serializable data object JobsRoute
 
 /** Shared entry page representing the candidate's recruiter-ready profile dashboard. */
 @Serializable data object ProfileRoute
@@ -92,6 +103,7 @@ import kotlinx.serialization.Serializable
 
 private val protectedRouteNames = setOf(
     HomeRoute::class.simpleName,
+    JobsRoute::class.simpleName,
     ProfileRoute::class.simpleName,
     ProfilePreviewRoute::class.simpleName,
     ProfileBasicsRoute::class.simpleName,
@@ -119,6 +131,30 @@ private val protectedRouteNames = setOf(
  * Checks whether the destination [routeName] requires a valid authenticated session storage state.
  */
 fun isProtectedRoute(routeName: String): Boolean = routeName in protectedRouteNames
+
+// --- Bottom navigation ---
+
+/**
+ * The five destinations that render the bottom navigation bar, in bar order.
+ *
+ * Everything else is a pushed screen and hides the bar, so a detail screen never looks like a
+ * top-level destination. Notifications and Interviews are deliberately absent: with nine
+ * top-level destinations and five slots, they are reached from the Home bell and the Home
+ * "next up" card respectively (ADR 0007).
+ */
+val bottomNavigationRoutes: List<Any> = listOf(
+    HomeRoute,
+    JobsRoute,
+    ApplicationsRoute,
+    MessagesRoute,
+    SettingsRoute,
+)
+
+private val bottomNavigationRouteNames: Set<String?> =
+    bottomNavigationRoutes.map { it::class.simpleName }.toSet()
+
+/** True when [routeName] is a tab root and should therefore display the navigation bar. */
+fun isBottomNavigationRoute(routeName: String?): Boolean = routeName in bottomNavigationRouteNames
 
 // --- Deep Link Resolution Engine ---
 
@@ -157,6 +193,7 @@ fun resolveDeepLink(uri: String, authenticated: Boolean): DeepLinkResolution {
     val parts = path.split('/').filter(String::isNotBlank)
     val route = when {
         parts == listOf("home") -> HomeRoute
+        parts == listOf("jobs") -> JobsRoute
         parts.size == 2 && parts[0] == "jobs" && parts[1].isSafeId() -> JobDetailRoute(parts[1])
         parts.size == 2 && parts[0] == "companies" && parts[1].isSafeId() -> CompanyRoute(parts[1])
         parts.size == 2 && parts[0] == "conversations" && parts[1].isSafeId() -> ConversationRoute(parts[1])
