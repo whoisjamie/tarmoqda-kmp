@@ -514,7 +514,7 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
                 val id = accountId ?: return@composable
                 val openDetail: (String) -> Unit = { navController.navigate(ApplicationDetailRoute(it)) }
                 val viewModel = koinViewModel<ApplicationsViewModel>(key = "applications-$id", parameters = { parametersOf(id, openDetail) })
-                ApplicationsScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::select, viewModel::retry, viewModel::loadMore, viewModel::open)
+                ApplicationsScreen(viewModel.state.collectAsStateWithLifecycle().value, null, viewModel::select, viewModel::retry, viewModel::loadMore, viewModel::open)
             }
             composable<ApplicationDetailRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ApplicationDetailRoute>()
@@ -529,7 +529,7 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
                 val snapshot = profileRepository.observe(id).collectAsStateWithLifecycle(ProfileSnapshot(null)).value
                 if (job == null) JobDetailScreen(jobState, jobViewModel::load, { navController.popBackStack() }) else {
                     val applyViewModel = koinViewModel<ApplyViewModel>(key = "apply-$id-${route.jobId}", parameters = { parametersOf(id, route.jobId, snapshot.profile != null, job.questions.map { ApplyQuestion(it.text, it.required) }, entry.savedStateHandle) })
-                    ApplyScreen(applyViewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, { navController.navigate(ProfileRoute) }, applyViewModel::answer, applyViewModel::submit, { navController.navigate(ApplicationsRoute) { popUpTo<ApplyRoute> { inclusive = true } } })
+                    ApplyScreen(applyViewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, { navController.navigate(ProfileRoute) }, applyViewModel::answer, applyViewModel::submit, { navController.navigateToTab(ApplicationsRoute) })
                 }
             }
             composable<InterviewsRoute> {
@@ -573,7 +573,7 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
             composable<MessagesRoute> {
                 val id = accountId ?: return@composable
                 val viewModel = koinViewModel<ConversationsViewModel>(key = "messages-$id", parameters = { parametersOf(id) })
-                ConversationsScreen(viewModel.state.collectAsStateWithLifecycle().value, { navController.popBackStack() }, viewModel::refresh, viewModel::showArchived, { navController.navigate(ConversationRoute(it)) }, viewModel::requestArchive, viewModel::cancelArchive, viewModel::confirmArchive, viewModel::toggleMute, viewModel::clearMutationError)
+                ConversationsScreen(viewModel.state.collectAsStateWithLifecycle().value, null, viewModel::refresh, viewModel::showArchived, { navController.navigate(ConversationRoute(it)) }, viewModel::requestArchive, viewModel::cancelArchive, viewModel::confirmArchive, viewModel::toggleMute, viewModel::clearMutationError)
             }
             composable<ConversationRoute> { entry ->
                 val id = accountId ?: return@composable; val route = entry.toRoute<ConversationRoute>()
@@ -593,7 +593,7 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
                     state = viewModel.state.collectAsStateWithLifecycle().value,
                     metadata = appMetadata,
                     capabilities = SettingsCapabilities(accountDeletion = true),
-                    onBack = { navController.popBackStack() },
+                    onBack = null,
                     onAction = viewModel::onAction,
                     onOpenPrivacy = { externalActions.openWeb("https://tarmoqda.uz/privacy") },
                     onOpenTerms = { externalActions.openWeb("https://tarmoqda.uz/terms") },

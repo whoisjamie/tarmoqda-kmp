@@ -2,7 +2,7 @@
     <string name="home_greeting">Home</string>
     <string name="home_search_hint">Search jobs, companies…</string>
     <string name="home_finish_profile">Finish your profile</string>
-    <string name="home_profile_percent">%1$d%%</string>
+    <string name="home_profile_percent">%1$d%</string>
     <string name="home_active_applications">Active applications</string>
     <string name="home_upcoming_interviews">Upcoming interviews</string>
     <string name="home_pending_sync">%1$d changes are waiting to sync</string>

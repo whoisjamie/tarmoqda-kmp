@@ -2,7 +2,7 @@
     <string name="home_greeting">Главная</string>
     <string name="home_search_hint">Поиск вакансий и компаний…</string>
     <string name="home_finish_profile">Заполните профиль</string>
-    <string name="home_profile_percent">%1$d%%</string>
+    <string name="home_profile_percent">%1$d%</string>
     <string name="home_active_applications">Активные отклики</string>
     <string name="home_upcoming_interviews">Предстоящие собеседования</string>
     <string name="home_pending_sync">%1$d изменений ожидают синхронизации</string>

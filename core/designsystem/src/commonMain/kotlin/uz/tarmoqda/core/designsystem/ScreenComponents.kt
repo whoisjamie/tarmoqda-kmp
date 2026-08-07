@@ -49,10 +49,17 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+/**
+ * Screen title with an optional back affordance.
+ *
+ * [onBack] is nullable so tab roots can omit the arrow: a bottom-navigation destination has
+ * nothing to pop to, and showing a dead back button there both misleads and wastes the slot.
+ * Pushed screens keep it.
+ */
 @Composable
 fun ScreenHeader(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     titleModifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.headlineSmall,
@@ -65,12 +72,16 @@ fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(TarmoqdaSizes.minimumTouchTarget)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = backContentDescription.ifBlank { null },
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.size(TarmoqdaSizes.minimumTouchTarget)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = backContentDescription.ifBlank { null },
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+            } else {
+                Spacer(Modifier.size(TarmoqdaSpacing.md))
             }
             if (title.isNotBlank()) {
                 Text(

@@ -33,7 +33,7 @@ import uz.tarmoqda.core.designsystem.premiumBackground
 
 @Composable fun ConversationsScreen(
     state: ConversationsState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onRetry: () -> Unit,
     onArchived: (Boolean) -> Unit,
     onOpen: (String) -> Unit,

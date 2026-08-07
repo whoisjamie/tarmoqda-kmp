@@ -2,7 +2,7 @@
     <string name="home_greeting">Bosh sahifa</string>
     <string name="home_search_hint">Ish yoki kompaniya qidirish…</string>
     <string name="home_finish_profile">Profilingizni to‘ldiring</string>
-    <string name="home_profile_percent">%1$d%%</string>
+    <string name="home_profile_percent">%1$d%</string>
     <string name="home_active_applications">Faol arizalar</string>
     <string name="home_upcoming_interviews">Yaqinlashayotgan suhbatlar</string>
     <string name="home_pending_sync">%1$d ta o‘zgarish sinxronlanishni kutmoqda</string>

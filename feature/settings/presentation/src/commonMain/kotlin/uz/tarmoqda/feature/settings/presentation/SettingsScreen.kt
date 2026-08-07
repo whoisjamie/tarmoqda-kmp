@@ -42,7 +42,7 @@ fun SettingsScreen(
     state: SettingsState,
     metadata: AppMetadata,
     capabilities: SettingsCapabilities,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onAction: (SettingsAction) -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,

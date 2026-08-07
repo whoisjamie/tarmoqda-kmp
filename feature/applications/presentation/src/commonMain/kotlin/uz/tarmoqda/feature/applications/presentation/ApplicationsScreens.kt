@@ -23,7 +23,7 @@ import uz.tarmoqda.feature.applications.resources.*
 @Composable
 fun ApplicationsScreen(
     state: ApplicationsState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onStage: (ApplicationStage?) -> Unit,
     onRetry: () -> Unit,
     onMore: () -> Unit,
