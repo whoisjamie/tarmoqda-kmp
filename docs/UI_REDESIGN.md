@@ -22,7 +22,8 @@ The selected visual target is Product Design option 1, **Quiet Executive**. The 
 
 These product-contract experiences are not yet represented as complete first-class UI and will be resolved during the relevant feature pass:
 
-- Value-led onboarding is now integrated ahead of the language choices on the first-run screen, preserving the existing one-time preference contract without adding another persistence state.
+- Value-led onboarding is now three slides shown *after* language selection (ADR 0007), so its copy renders in the language the user just chose. This required splitting the first-run preference into two facts — language chosen, and slides seen — because `applyLanguageOverride` can restart the Android process, and a single flag would have marked first run complete before the slides were shown.
+- The blue-palette migration is complete at token level: every screen consuming semantic Material tokens picked it up without edits. Component-level upgrades (crest, tonal pill, stage timeline, segmented control, date block) are applied to job cards, Home and the Jobs tab so far; applications, interviews, messaging, notifications, profile and settings still use their previous structures on the new palette and are the next pass.
 - A protected, read-only recruiter-facing profile preview is now reachable from Profile and renders the candidate's current recruiter-relevant sections without requiring an unverified backend endpoint.
 - Job sorting and named region/field filters remain blocked by unverified lookup/API contracts and must not be invented.
 - Notification preferences and account deletion are now confirmed, wired and enabled (ADR 0003); account deletion is gated behind a destructive confirmation rather than a disabled state.

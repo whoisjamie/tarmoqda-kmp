@@ -2,9 +2,29 @@
 
 The visual direction is professional, calm, trustworthy and candidate-focused. Shared branding is platform-consistent; back behavior, permissions, keyboard handling, haptics, pickers and external actions adapt to Android and iOS conventions.
 
-## Quiet Executive direction
+## Direction
 
-The selected 2026 redesign direction is **Quiet Executive**: an editorial, candidate-first system that feels established rather than decorative. Warm ivory is the default canvas, ink navy carries hierarchy, restrained mineral blue is reserved for actions and focus, and emerald is reserved for confirmed success. Dark mode preserves the same hierarchy with deep ink surfaces rather than switching to pure black.
+The current direction aligns the app with the tarmoqda.uz web product so the two read as one
+brand. **Blue `#2563EB`**, sampled from the website's primary call to action, is the single action
+colour — buttons, links, selected state, the wordmark. Content sits on a faintly blue-tinted
+canvas (`#F6F9FF`) rather than pure white, which keeps white cards legible as foreground. Dark mode
+preserves the same hierarchy on a deep navy ground rather than switching to pure black.
+
+Semantic colour is reserved and never decorative: amber for "needs your attention", green for
+confirmed/verified/remote, violet for interviews, red only for destructive actions. Status is
+always carried by icon or label as well as colour.
+
+This supersedes the earlier **Quiet Executive** direction (warm ivory canvas, ink navy hierarchy,
+mineral-blue accents). Legacy colour names survive as aliases in `TarmoqdaColors` so screens
+consuming semantic Material tokens migrated without per-screen edits; new code should prefer the
+Material scheme or the explicit blue/neutral scales.
+
+### Icon language
+
+Icons are stroked on a 24dp grid at a uniform 1.9 weight, drawn in `TarmoqdaIcons`.
+`material-icons-core` has no briefcase or chat-bubble glyph and offers only filled marks, which
+would mix filled and stroked icons in a single navigation bar; `material-icons-extended` would add
+roughly ten megabytes for a handful of glyphs.
 
 Most information belongs on tonal surfaces or in grouped lists separated by dividers. Floating cards, borders and shadows are reserved for meaningful containment; they are not the default treatment for every row. Large page titles, compact section headings and calm metadata create the primary hierarchy. Gradients and ornamental elevation are not part of this direction.
 
