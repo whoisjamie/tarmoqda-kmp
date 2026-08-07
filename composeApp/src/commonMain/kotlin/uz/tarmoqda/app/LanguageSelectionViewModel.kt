@@ -33,9 +33,27 @@ class LanguageSelectionViewModel(private val appPreferences: AppPreferences) : V
             // Persist first: applying the override can trigger an immediate process restart
             // (confirmed on Android via AppCompatDelegate), which would otherwise skip
             // everything after it.
+            //
+            // Onboarding completion is deliberately NOT set here. The three onboarding slides now
+            // follow this screen, and that restart would otherwise land the user back in an app
+            // that already considers first run finished — skipping the slides entirely. The start
+            // destination distinguishes the two states by reading languageCode and
+            // onboardingComplete separately.
             appPreferences.setLanguage(language.code)
-            appPreferences.setOnboardingComplete()
             applyLanguageOverride(language.code)
+            eventsChannel.send(LanguageSelectionEvent.Completed)
+        }
+    }
+}
+
+/** Marks first run finished once the value-proposition slides have been seen or skipped. */
+class OnboardingViewModel(private val appPreferences: AppPreferences) : ViewModel() {
+    private val eventsChannel = Channel<LanguageSelectionEvent>(Channel.BUFFERED)
+    val events = eventsChannel.receiveAsFlow()
+
+    fun complete() {
+        viewModelScope.launch {
+            appPreferences.setOnboardingComplete()
             eventsChannel.send(LanguageSelectionEvent.Completed)
         }
     }

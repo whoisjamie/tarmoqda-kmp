@@ -14,7 +14,10 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
+import uz.tarmoqda.core.designsystem.PillTone
 import uz.tarmoqda.core.designsystem.ScreenHeader
+import uz.tarmoqda.core.designsystem.TarmoqdaCrest
+import uz.tarmoqda.core.designsystem.TarmoqdaPill
 import uz.tarmoqda.core.designsystem.SectionHeader
 import uz.tarmoqda.core.designsystem.StatePanel
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
@@ -250,15 +253,57 @@ import uz.tarmoqda.feature.jobs.resources.*
 
 @Composable internal fun JobCard(job: Job, modifier: Modifier = Modifier.fillMaxWidth(), onOpen: (String) -> Unit) {
     TarmoqdaCard(modifier = modifier, onClick = { onOpen(job.id) }) {
-        JobSummary(job, modifier = Modifier.padding(16.dp))
+        JobSummary(job, modifier = Modifier.padding(TarmoqdaSpacing.md))
     }
 }
 
-/** Title/company/type-workMode summary block shared by [JobCard] and the saved-jobs list. */
+/**
+ * Title/company/tags/salary block shared by [JobCard], the saved-jobs list and company listings.
+ *
+ * The company crest is generated locally: the backend's `companyName`/`companyLogo` fields are
+ * documented as never populated on real posts, so a letter crest keyed off the company ID is the
+ * only stable visual anchor available. Salary leads in the accent colour because it is the single
+ * most scanned value on a job list.
+ */
 @Composable private fun JobSummary(job: Job, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(job.title, style = MaterialTheme.typography.titleMedium)
-        job.company?.name?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Text(listOfNotNull(job.type, job.workMode).joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.sm)) {
+        val company = job.company?.name?.takeIf(String::isNotBlank)
+        TarmoqdaCrest(name = company ?: job.title, key = job.company?.id ?: job.id)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs)) {
+            Text(job.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (company != null) {
+                Text(
+                    company,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val tags = listOfNotNull(job.type, job.workMode, job.experienceLevel)
+            if (tags.isNotEmpty()) {
+                Row(
+                    Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xxs + 1.dp),
+                ) {
+                    tags.take(3).forEach { tag ->
+                        TarmoqdaPill(
+                            text = tag,
+                            tone = if (tag == job.workMode && tag.equals("remote", ignoreCase = true)) {
+                                PillTone.Positive
+                            } else {
+                                PillTone.Neutral
+                            },
+                        )
+                    }
+                }
+            }
+            Text(
+                text = job.salary.display(),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }

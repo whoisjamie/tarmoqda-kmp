@@ -1,0 +1,26 @@
+<resources>
+    <string name="home_greeting">Home</string>
+    <string name="home_search_hint">Search jobs, companies…</string>
+    <string name="home_finish_profile">Finish your profile</string>
+    <string name="home_profile_percent">%1$d%%</string>
+    <string name="home_active_applications">Active applications</string>
+    <string name="home_upcoming_interviews">Upcoming interviews</string>
+    <string name="home_pending_sync">%1$d changes are waiting to sync</string>
+
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_start">Get started</string>
+    <string name="onboarding_discover_title">Discover work that fits</string>
+    <string name="onboarding_discover_body">Roles from verified companies across Uzbekistan, filtered down to what matches your profile.</string>
+    <string name="onboarding_profile_title">One profile, every application</string>
+    <string name="onboarding_profile_body">Build it once — experience, education, skills, preferences. Then apply without re-typing any of it.</string>
+    <string name="onboarding_progress_title">Never lose track of a next step</string>
+    <string name="onboarding_progress_body">Every stage change, interview and employer message in one place.</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_jobs">Jobs</string>
+    <string name="tab_applications">Applications</string>
+    <string name="tab_messages">Messages</string>
+    <string name="tab_settings">Settings</string>
+</resources>

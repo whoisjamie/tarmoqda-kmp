@@ -1,0 +1,26 @@
+<resources>
+    <string name="home_greeting">Bosh sahifa</string>
+    <string name="home_search_hint">Ish yoki kompaniya qidirish…</string>
+    <string name="home_finish_profile">Profilingizni to‘ldiring</string>
+    <string name="home_profile_percent">%1$d%%</string>
+    <string name="home_active_applications">Faol arizalar</string>
+    <string name="home_upcoming_interviews">Yaqinlashayotgan suhbatlar</string>
+    <string name="home_pending_sync">%1$d ta o‘zgarish sinxronlanishni kutmoqda</string>
+
+    <string name="onboarding_skip">O‘tkazib yuborish</string>
+    <string name="onboarding_next">Keyingi</string>
+    <string name="onboarding_start">Boshlash</string>
+    <string name="onboarding_discover_title">Sizga mos ishni toping</string>
+    <string name="onboarding_discover_body">O‘zbekiston bo‘ylab tasdiqlangan kompaniyalardan vakansiyalar — profilingizga mos keladiganlari.</string>
+    <string name="onboarding_profile_title">Bitta profil, barcha arizalar</string>
+    <string name="onboarding_profile_body">Bir marta to‘ldiring — tajriba, ta’lim, ko‘nikmalar, afzalliklar. Keyin qayta yozmasdan ariza yuboring.</string>
+    <string name="onboarding_progress_title">Keyingi qadamni qo‘ldan boy bermang</string>
+    <string name="onboarding_progress_body">Har bir bosqich o‘zgarishi, suhbat va ish beruvchi xabari bir joyda.</string>
+    <string name="onboarding_step">%2$d dan %1$d-qadam</string>
+
+    <string name="tab_home">Bosh sahifa</string>
+    <string name="tab_jobs">Ishlar</string>
+    <string name="tab_applications">Arizalar</string>
+    <string name="tab_messages">Xabarlar</string>
+    <string name="tab_settings">Sozlamalar</string>
+</resources>

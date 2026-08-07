@@ -9,18 +9,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import uz.tarmoqda.core.common.CrashReporter
 import uz.tarmoqda.core.navigation.HomeRoute
+import uz.tarmoqda.core.navigation.JobsRoute
+import uz.tarmoqda.core.navigation.OnboardingRoute
+import uz.tarmoqda.core.navigation.isBottomNavigationRoute
 import uz.tarmoqda.core.navigation.LanguageSelectionRoute
 import uz.tarmoqda.core.navigation.LoginRoute
 import uz.tarmoqda.core.navigation.PhoneEntryRoute
@@ -51,7 +60,16 @@ import uz.tarmoqda.core.navigation.ProfileExperienceRoute
 import uz.tarmoqda.core.navigation.ProfileEducationRoute
 import uz.tarmoqda.core.navigation.ProfileJobPreferenceRoute
 import uz.tarmoqda.core.navigation.resolveDeepLink
+import uz.tarmoqda.core.designsystem.BottomNavItem
+import uz.tarmoqda.core.designsystem.TarmoqdaBottomBar
+import uz.tarmoqda.core.designsystem.TarmoqdaIcons
 import uz.tarmoqda.core.designsystem.TarmoqdaTheme
+import uz.tarmoqda.resources.Res
+import uz.tarmoqda.resources.tab_applications
+import uz.tarmoqda.resources.tab_home
+import uz.tarmoqda.resources.tab_jobs
+import uz.tarmoqda.resources.tab_messages
+import uz.tarmoqda.resources.tab_settings
 import uz.tarmoqda.feature.auth.presentation.LoginScreen
 import uz.tarmoqda.feature.auth.presentation.LoginEvent
 import uz.tarmoqda.feature.auth.presentation.LoginViewModel
@@ -203,8 +221,12 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
         }
         val navController = rememberNavController()
         var deferredRoute by remember { mutableStateOf<Any?>(null) }
+        // Language and onboarding are tracked separately: applying a language override can restart
+        // the Android process mid-first-run, and a single "onboardingComplete" flag could not tell
+        // "has not picked a language yet" apart from "picked one, has not seen the slides yet".
         val startDestination = when {
-            !loadedPreferences.onboardingComplete -> LanguageSelectionRoute
+            loadedPreferences.languageCode == null -> LanguageSelectionRoute
+            !loadedPreferences.onboardingComplete -> OnboardingRoute
             sessionState == SessionState.Authenticated -> HomeRoute
             else -> LoginRoute
         }
@@ -235,19 +257,56 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
                 }
             }
         }
-        NavHost(navController = navController, startDestination = startDestination) {
+        // The bar belongs to the shell rather than to each tab root, so switching tabs never
+        // animates it and pushed screens (job detail, chat, editors) drop it automatically.
+        val currentRouteName = navController.currentBackStackEntryAsState().value
+            ?.destination?.route?.substringAfterLast('.')?.substringBefore('/')
+        val summaryForBar = accountId?.let { id ->
+            koinViewModel<HomeSummaryViewModel>(key = "home-summary-$id", parameters = { parametersOf(id) })
+        }
+        val barSummary = summaryForBar?.state?.collectAsStateWithLifecycle()?.value
+
+        Scaffold(
+            bottomBar = {
+                if (isBottomNavigationRoute(currentRouteName)) {
+                    TarmoqdaBottomBar(
+                        items = bottomNavItems(
+                            currentRouteName = currentRouteName,
+                            unreadMessages = barSummary?.unreadMessages ?: 0,
+                            onSelect = navController::navigateToTab,
+                        ),
+                    )
+                }
+            },
+        ) { scaffoldPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = Modifier.padding(scaffoldPadding),
+        ) {
             composable<LanguageSelectionRoute> {
                 val viewModel = koinViewModel<LanguageSelectionViewModel>()
                 val state = viewModel.state.collectAsStateWithLifecycle().value
                 LaunchedEffect(viewModel) {
                     viewModel.events.collect { event ->
                         if (event == LanguageSelectionEvent.Completed) {
-                            val destination = if (sessionState == SessionState.Authenticated) HomeRoute else LoginRoute
-                            navController.navigate(destination) { popUpTo<LanguageSelectionRoute> { inclusive = true } }
+                            navController.navigate(OnboardingRoute) { popUpTo<LanguageSelectionRoute> { inclusive = true } }
                         }
                     }
                 }
                 LanguageSelectionScreen(state, viewModel::select, viewModel::confirm)
+            }
+            composable<OnboardingRoute> {
+                val viewModel = koinViewModel<OnboardingViewModel>()
+                LaunchedEffect(viewModel) {
+                    viewModel.events.collect { event ->
+                        if (event == LanguageSelectionEvent.Completed) {
+                            val destination = if (sessionState == SessionState.Authenticated) HomeRoute else LoginRoute
+                            navController.navigate(destination) { popUpTo<OnboardingRoute> { inclusive = true } }
+                        }
+                    }
+                }
+                OnboardingScreen(onFinish = viewModel::complete)
             }
             composable<LoginRoute> {
                 val viewModel = koinViewModel<LoginViewModel>()
@@ -316,8 +375,6 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
                 CreateAccountScreen(state, viewModel::onAction, onBack = { navController.popBackStack() })
             }
             composable<HomeRoute> {
-                val openJob: (String) -> Unit = { navController.navigate(JobDetailRoute(it)) }
-                val viewModel = koinViewModel<JobSearchViewModel>(parameters = { parametersOf(openJob) })
                 val completion = accountId?.let { id -> profileRepository.observe(id).collectAsStateWithLifecycle(ProfileSnapshot(null)).value.profile.completion().percent }
                 val recommendations = accountId?.let { id -> koinViewModel<RecommendedJobsViewModel>(key = "recommendations-$id", parameters = { parametersOf(id) }) }
                 val summary = accountId?.let { id -> koinViewModel<HomeSummaryViewModel>(key = "home-summary-$id", parameters = { parametersOf(id) }) }
@@ -326,7 +383,35 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
                 LaunchedEffect(summary) { summary?.refresh() }
                 val summaryState = summary?.state?.collectAsStateWithLifecycle()?.value
                 val pendingSyncCount = syncManager.pendingCount.collectAsStateWithLifecycle(0).value
-                JobSearchScreen(viewModel.state.collectAsStateWithLifecycle().value, viewModel::onAction, completion, { navController.navigate(ProfileRoute) }, recommendations?.state?.collectAsStateWithLifecycle()?.value, { recommendations?.load() }, { navController.navigate(SavedJobsRoute) }, { navController.navigate(CompanySearchRoute) }, { navController.navigate(ApplicationsRoute) }, { navController.navigate(InterviewsRoute) }, { navController.navigate(NotificationsRoute) }, { navController.navigate(MessagesRoute) }, { navController.navigate(SettingsRoute) }, unreadNotifications = summaryState?.unreadNotifications ?: 0, unreadMessages = summaryState?.unreadMessages ?: 0, activeApplications = summaryState?.activeApplications ?: 0, upcomingInterviews = summaryState?.upcomingInterviews ?: 0, pendingSyncCount = pendingSyncCount)
+                HomeDashboardScreen(
+                    profileCompletionPercent = completion,
+                    summary = summaryState ?: HomeSummaryState(),
+                    recommended = recommendations?.state?.collectAsStateWithLifecycle()?.value,
+                    pendingSyncCount = pendingSyncCount,
+                    onOpenSearch = { navController.navigateToTab(JobsRoute) },
+                    onOpenProfile = { navController.navigate(ProfileRoute) },
+                    onOpenNotifications = { navController.navigate(NotificationsRoute) },
+                    onOpenApplications = { navController.navigateToTab(ApplicationsRoute) },
+                    onOpenInterviews = { navController.navigate(InterviewsRoute) },
+                    onOpenJob = { navController.navigate(JobDetailRoute(it)) },
+                    onRetryRecommended = { recommendations?.load() },
+                )
+            }
+            composable<JobsRoute> {
+                val openJob: (String) -> Unit = { navController.navigate(JobDetailRoute(it)) }
+                val viewModel = koinViewModel<JobSearchViewModel>(parameters = { parametersOf(openJob) })
+                val summary = accountId?.let { id -> koinViewModel<HomeSummaryViewModel>(key = "home-summary-$id", parameters = { parametersOf(id) }) }
+                val summaryState = summary?.state?.collectAsStateWithLifecycle()?.value
+                val pendingSyncCount = syncManager.pendingCount.collectAsStateWithLifecycle(0).value
+                JobSearchScreen(
+                    state = viewModel.state.collectAsStateWithLifecycle().value,
+                    onAction = viewModel::onAction,
+                    onOpenSaved = { navController.navigate(SavedJobsRoute) },
+                    onOpenCompanies = { navController.navigate(CompanySearchRoute) },
+                    onOpenNotifications = { navController.navigate(NotificationsRoute) },
+                    unreadNotifications = summaryState?.unreadNotifications ?: 0,
+                    pendingSyncCount = pendingSyncCount,
+                )
             }
             composable<ProfileRoute> {
                 val id = accountId
@@ -520,5 +605,59 @@ fun App(onRequestNotificationPermission: () -> Unit = {}) {
                 )
             }
         }
+        }
     }
 }
+
+/**
+ * Switches to a tab root the way a tab bar is expected to behave: one entry per tab on the back
+ * stack, state preserved per tab, and back from any tab returning to the start destination rather
+ * than walking through every tab previously visited.
+ */
+private fun NavHostController.navigateToTab(route: Any) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+/** Bar contents, in declaration order from `bottomNavigationRoutes`. */
+@Composable
+private fun bottomNavItems(
+    currentRouteName: String?,
+    unreadMessages: Int,
+    onSelect: (Any) -> Unit,
+): List<BottomNavItem> = listOf(
+    BottomNavItem(
+        label = stringResource(Res.string.tab_home),
+        icon = TarmoqdaIcons.Home,
+        selected = currentRouteName == HomeRoute::class.simpleName,
+        onSelect = { onSelect(HomeRoute) },
+    ),
+    BottomNavItem(
+        label = stringResource(Res.string.tab_jobs),
+        icon = TarmoqdaIcons.Briefcase,
+        selected = currentRouteName == JobsRoute::class.simpleName,
+        onSelect = { onSelect(JobsRoute) },
+    ),
+    BottomNavItem(
+        label = stringResource(Res.string.tab_applications),
+        icon = TarmoqdaIcons.Checklist,
+        selected = currentRouteName == ApplicationsRoute::class.simpleName,
+        onSelect = { onSelect(ApplicationsRoute) },
+    ),
+    BottomNavItem(
+        label = stringResource(Res.string.tab_messages),
+        icon = TarmoqdaIcons.Chat,
+        selected = currentRouteName == MessagesRoute::class.simpleName,
+        badgeCount = unreadMessages,
+        onSelect = { onSelect(MessagesRoute) },
+    ),
+    BottomNavItem(
+        label = stringResource(Res.string.tab_settings),
+        icon = TarmoqdaIcons.Gear,
+        selected = currentRouteName == SettingsRoute::class.simpleName,
+        onSelect = { onSelect(SettingsRoute) },
+    ),
+)

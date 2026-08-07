@@ -69,6 +69,23 @@ class DeepLinkResolverTest {
         // Unsafe ID containing illegal special characters
         assertIs<DeepLinkResolution.Unsupported>(resolveDeepLink("tarmoqda://jobs/job$123", authenticated = true))
         assertIs<DeepLinkResolution.Unsupported>(resolveDeepLink("tarmoqda://jobs/job.123", authenticated = true))
-        assertIs<DeepLinkResolution.Unsupported>(resolveDeepLink("tarmoqda://jobs/", authenticated = true))
+    }
+
+    /**
+     * An ID-less `jobs` path opens the job-search tab rather than being rejected.
+     *
+     * Before the Home/Jobs split (ADR 0007) search had no destination of its own, so this was
+     * unsupported; the trailing slash is trimmed, making `jobs/` equivalent to `jobs`.
+     */
+    @Test
+    fun jobsPathWithoutIdOpensSearchTab() {
+        val withoutSlash = assertIs<DeepLinkResolution.Open>(resolveDeepLink("tarmoqda://jobs", authenticated = true))
+        assertEquals(JobsRoute, withoutSlash.route)
+
+        val withSlash = assertIs<DeepLinkResolution.Open>(resolveDeepLink("tarmoqda://jobs/", authenticated = true))
+        assertEquals(JobsRoute, withSlash.route)
+
+        // Still protected: signed out defers rather than opening.
+        assertIs<DeepLinkResolution.RequireAuthentication>(resolveDeepLink("tarmoqda://jobs", authenticated = false))
     }
 }

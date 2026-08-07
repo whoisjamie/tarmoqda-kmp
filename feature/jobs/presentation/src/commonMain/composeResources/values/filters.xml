@@ -1,0 +1,15 @@
+<resources>
+    <string name="jobs_filters">Filters</string>
+    <string name="jobs_filters_reset">Reset</string>
+    <string name="jobs_filters_apply">Show %1$d jobs</string>
+    <string name="jobs_filter_type">Job type</string>
+    <string name="jobs_filter_work_mode">Work mode</string>
+    <string name="jobs_filter_experience">Experience</string>
+    <string name="jobs_filter_salary">Salary</string>
+    <string name="jobs_part_time">Part-time</string>
+    <string name="jobs_contract">Contract</string>
+    <string name="jobs_internship">Internship</string>
+    <string name="jobs_onsite">On-site</string>
+    <string name="jobs_hybrid">Hybrid</string>
+    <string name="jobs_notifications_unread">Notifications, %1$d unread</string>
+</resources>

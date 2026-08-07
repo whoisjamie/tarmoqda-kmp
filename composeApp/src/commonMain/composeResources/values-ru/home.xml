@@ -1,0 +1,26 @@
+<resources>
+    <string name="home_greeting">Главная</string>
+    <string name="home_search_hint">Поиск вакансий и компаний…</string>
+    <string name="home_finish_profile">Заполните профиль</string>
+    <string name="home_profile_percent">%1$d%%</string>
+    <string name="home_active_applications">Активные отклики</string>
+    <string name="home_upcoming_interviews">Предстоящие собеседования</string>
+    <string name="home_pending_sync">%1$d изменений ожидают синхронизации</string>
+
+    <string name="onboarding_skip">Пропустить</string>
+    <string name="onboarding_next">Далее</string>
+    <string name="onboarding_start">Начать</string>
+    <string name="onboarding_discover_title">Найдите подходящую работу</string>
+    <string name="onboarding_discover_body">Вакансии проверенных компаний по всему Узбекистану — отобранные под ваш профиль.</string>
+    <string name="onboarding_profile_title">Один профиль для всех откликов</string>
+    <string name="onboarding_profile_body">Заполните один раз — опыт, образование, навыки, предпочтения. Дальше откликайтесь без повторного ввода.</string>
+    <string name="onboarding_progress_title">Не упустите следующий шаг</string>
+    <string name="onboarding_progress_body">Все изменения статуса, собеседования и сообщения работодателей в одном месте.</string>
+    <string name="onboarding_step">Шаг %1$d из %2$d</string>
+
+    <string name="tab_home">Главная</string>
+    <string name="tab_jobs">Вакансии</string>
+    <string name="tab_applications">Отклики</string>
+    <string name="tab_messages">Сообщения</string>
+    <string name="tab_settings">Настройки</string>
+</resources>

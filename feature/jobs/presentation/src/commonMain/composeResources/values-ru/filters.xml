@@ -1,0 +1,15 @@
+<resources>
+    <string name="jobs_filters">Фильтры</string>
+    <string name="jobs_filters_reset">Сбросить</string>
+    <string name="jobs_filters_apply">Показать %1$d вакансий</string>
+    <string name="jobs_filter_type">Тип занятости</string>
+    <string name="jobs_filter_work_mode">Формат работы</string>
+    <string name="jobs_filter_experience">Опыт</string>
+    <string name="jobs_filter_salary">Зарплата</string>
+    <string name="jobs_part_time">Частичная занятость</string>
+    <string name="jobs_contract">Контракт</string>
+    <string name="jobs_internship">Стажировка</string>
+    <string name="jobs_onsite">В офисе</string>
+    <string name="jobs_hybrid">Гибрид</string>
+    <string name="jobs_notifications_unread">Уведомления, %1$d непрочитанных</string>
+</resources>

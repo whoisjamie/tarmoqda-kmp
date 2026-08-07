@@ -1,0 +1,15 @@
+<resources>
+    <string name="jobs_filters">Filtrlar</string>
+    <string name="jobs_filters_reset">Tozalash</string>
+    <string name="jobs_filters_apply">%1$d ta ishni ko‘rsatish</string>
+    <string name="jobs_filter_type">Ish turi</string>
+    <string name="jobs_filter_work_mode">Ish joyi</string>
+    <string name="jobs_filter_experience">Tajriba</string>
+    <string name="jobs_filter_salary">Maosh</string>
+    <string name="jobs_part_time">Yarim vaqt</string>
+    <string name="jobs_contract">Shartnoma</string>
+    <string name="jobs_internship">Amaliyot</string>
+    <string name="jobs_onsite">Ofisda</string>
+    <string name="jobs_hybrid">Gibrid</string>
+    <string name="jobs_notifications_unread">Bildirishnomalar, %1$d ta o‘qilmagan</string>
+</resources>
