@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import uz.tarmoqda.core.designsystem.CachedStatusChip
 import uz.tarmoqda.core.designsystem.ListStatus
+import uz.tarmoqda.core.designsystem.ScreenHeader
 import uz.tarmoqda.core.designsystem.rememberTarmoqdaHaptics
 import uz.tarmoqda.core.designsystem.TarmoqdaEmptyState
 import uz.tarmoqda.core.designsystem.TarmoqdaListSkeleton
@@ -173,19 +174,19 @@ private fun JobSearchTopBar(
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = TarmoqdaSpacing.md)) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = TarmoqdaSizes.minimumTouchTarget),
-                verticalAlignment = Alignment.CenterVertically,
+            ScreenHeader(
+                title = stringResource(Res.string.jobs_title),
+                onBack = null,
+                // Two trailing icons, so the title is kept clear of 48dp on each side twice over.
+                titleModifier = Modifier.padding(horizontal = TarmoqdaSizes.minimumTouchTarget),
+                style = MaterialTheme.typography.titleLarge,
             ) {
-                Text(
-                    text = stringResource(Res.string.jobs_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onOpenSaved) {
-                    Icon(TarmoqdaIcons.Star, contentDescription = stringResource(Res.string.jobs_saved))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenSaved) {
+                        Icon(TarmoqdaIcons.Star, contentDescription = stringResource(Res.string.jobs_saved))
+                    }
+                    NotificationBellButton(unreadNotifications, onOpenNotifications)
                 }
-                NotificationBellButton(unreadNotifications, onOpenNotifications)
             }
             Row(
                 Modifier.fillMaxWidth().padding(bottom = TarmoqdaSpacing.sm),

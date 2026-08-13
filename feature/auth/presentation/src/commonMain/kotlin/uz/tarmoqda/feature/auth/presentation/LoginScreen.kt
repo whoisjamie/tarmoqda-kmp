@@ -15,7 +15,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.AuthHeading
 import uz.tarmoqda.core.designsystem.TarmoqdaButton
+import uz.tarmoqda.core.designsystem.TarmoqdaWordmark
 import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.core.designsystem.premiumBackground
@@ -52,26 +54,16 @@ fun LoginScreen(state: LoginState, onAction: (LoginAction) -> Unit, modifier: Mo
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .testTag(LOGIN_FORM_SCROLL_TEST_TAG),
-            horizontalAlignment = Alignment.Start
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(TarmoqdaSpacing.xl))
-            Text(
-                text = "Tarmoqda",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            // Login previously drew a text-only wordmark of its own while every other auth screen
+            // showed mark + text; both now come from the one shared lockup.
+            TarmoqdaWordmark()
             Spacer(Modifier.height(TarmoqdaSpacing.xl))
-            Text(
-                text = stringResource(Res.string.login_heading),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = stringResource(Res.string.login_supporting),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = TarmoqdaSpacing.xs, bottom = TarmoqdaSpacing.lg),
+            AuthHeading(
+                title = stringResource(Res.string.login_heading),
+                supportingText = stringResource(Res.string.login_supporting),
             )
             Card(
                 modifier = Modifier.fillMaxWidth(),

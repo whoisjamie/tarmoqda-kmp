@@ -11,6 +11,14 @@ name: Release
 #   ANDROID_KEYSTORE_PASSWORD
 #   ANDROID_KEY_ALIAS
 #   ANDROID_KEY_PASSWORD
+#
+# Required repository secret for Firebase:
+#   GOOGLE_SERVICES_JSON      base64 of app/google-services.json for the release applicationId
+#
+# The Firebase file is deliberately not committed (see .gitignore), and app/build.gradle.kts
+# applies the google-services and Crashlytics plugins only when it is present. Without this
+# secret a tagged build therefore ships with push delivery and crash reporting silently
+# disabled, which is why the validation step below treats it as required rather than optional.
 on:
   push:
     tags: ["v*"]
@@ -39,6 +47,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           set -euo pipefail
 
@@ -58,8 +67,22 @@ jobs:
           [[ -n "$KEYSTORE_PASSWORD" ]] || missing+=("ANDROID_KEYSTORE_PASSWORD")
           [[ -n "$KEY_ALIAS" ]] || missing+=("ANDROID_KEY_ALIAS")
           [[ -n "$KEY_PASSWORD" ]] || missing+=("ANDROID_KEY_PASSWORD")
+          [[ -n "$GOOGLE_SERVICES_JSON" ]] || missing+=("GOOGLE_SERVICES_JSON")
           if (( ${#missing[@]} > 0 )); then
-            echo "::error::Missing required release signing secrets: ${missing[*]}"
+            echo "::error::Missing required release secrets: ${missing[*]}"
+            exit 1
+          fi
+
+          printf '%s' "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
+          # Fail here rather than let the Gradle guard silently skip Firebase: a release that
+          # cannot receive push or report crashes should never reach the Play Console.
+          python3 -c "import json,sys; json.load(open('app/google-services.json'))" || {
+            echo "::error::GOOGLE_SERVICES_JSON did not decode to valid JSON."
+            exit 1
+          }
+          package=$(python3 -c "import json; print(any(c['client_info']['android_client_info']['package_name'] == 'uz.tarmoqda.tarmoqda.kmp' for c in json.load(open('app/google-services.json'))['client']))")
+          if [[ "$package" != "True" ]]; then
+            echo "::error::google-services.json has no client registered for uz.tarmoqda.tarmoqda.kmp."
             exit 1
           fi
 

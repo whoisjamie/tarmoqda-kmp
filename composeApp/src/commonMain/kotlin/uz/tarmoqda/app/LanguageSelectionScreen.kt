@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.AuthHeading
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
 import uz.tarmoqda.core.designsystem.TarmoqdaSizes
 import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
@@ -49,16 +50,9 @@ fun LanguageSelectionScreen(state: LanguageSelectionState, onSelect: (AppLanguag
         onFooterClick = onContinue,
         footerEnabled = state.selected != null,
     ) {
-        Text(
-            text = stringResource(Res.string.language_selection_heading),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(Res.string.language_selection_supporting),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = TarmoqdaSpacing.xs, bottom = TarmoqdaSpacing.lg),
+        AuthHeading(
+            title = stringResource(Res.string.language_selection_heading),
+            supportingText = stringResource(Res.string.language_selection_supporting),
         )
         Column(
             Modifier.selectableGroup(),

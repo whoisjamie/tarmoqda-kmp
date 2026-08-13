@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.AuthHeading
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
 import uz.tarmoqda.core.designsystem.TarmoqdaSpacing
 import uz.tarmoqda.feature.auth.resources.*
@@ -45,16 +46,9 @@ fun OtpScreen(
         footerEnabled = state.canVerify,
         footerLoading = state.isVerifying,
     ) {
-        Text(
-            text = stringResource(Res.string.otp_heading),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(Res.string.otp_supporting, maskedPhone(phone)),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = TarmoqdaSpacing.xs, bottom = TarmoqdaSpacing.lg),
+        AuthHeading(
+            title = stringResource(Res.string.otp_heading),
+            supportingText = stringResource(Res.string.otp_supporting, maskedPhone(phone)),
         )
 
         Box(

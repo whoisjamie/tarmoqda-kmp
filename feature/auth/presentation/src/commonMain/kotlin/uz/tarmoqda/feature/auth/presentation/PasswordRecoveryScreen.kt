@@ -11,6 +11,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.AuthHeading
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.feature.auth.resources.*
@@ -25,19 +26,7 @@ fun PasswordRecoveryScreen(state: PasswordRecoveryState, onAction: (RecoveryActi
         footerEnabled = !state.isSubmitting,
         footerLoading = state.isSubmitting,
     ) {
-        Text(
-            text = state.heading(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = state.supporting(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
-        )
+        AuthHeading(title = state.heading(), supportingText = state.supporting())
         when (state.step) {
             RecoveryStep.PHONE -> TarmoqdaTextField(
                 value = state.localPhone,

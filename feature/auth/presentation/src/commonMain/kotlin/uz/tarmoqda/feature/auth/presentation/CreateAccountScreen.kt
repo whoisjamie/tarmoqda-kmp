@@ -11,6 +11,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.AuthHeading
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.core.designsystem.ValidationStatusIcon
@@ -27,16 +28,9 @@ fun CreateAccountScreen(state: CreateAccountState, onAction: (CreateAccountActio
         footerEnabled = !state.isSubmitting,
         footerLoading = state.isSubmitting,
     ) {
-        Text(
-            text = stringResource(Res.string.account_heading),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = stringResource(Res.string.account_supporting),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
+        AuthHeading(
+            title = stringResource(Res.string.account_heading),
+            supportingText = stringResource(Res.string.account_supporting),
         )
         AccountField(state.firstName, { onAction(CreateAccountAction.FirstNameChanged(it)) }, Res.string.first_name, state.fieldErrors["firstName"])
         AccountField(state.lastName, { onAction(CreateAccountAction.LastNameChanged(it)) }, Res.string.last_name, state.fieldErrors["lastName"])

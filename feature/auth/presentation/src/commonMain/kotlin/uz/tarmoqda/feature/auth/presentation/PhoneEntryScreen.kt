@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.tarmoqda.core.designsystem.AuthHeading
 import uz.tarmoqda.core.designsystem.AuthScreenScaffold
 import uz.tarmoqda.core.designsystem.TarmoqdaTextField
 import uz.tarmoqda.core.designsystem.ValidationStatusIcon
@@ -27,18 +28,9 @@ fun PhoneEntryScreen(state: PhoneEntryState, onAction: (PhoneEntryAction) -> Uni
         footerEnabled = !state.isSubmitting,
         footerLoading = state.isSubmitting,
     ) {
-        Text(
-            text = stringResource(Res.string.signup_phone_heading),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = stringResource(Res.string.signup_phone_supporting),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
+        AuthHeading(
+            title = stringResource(Res.string.signup_phone_heading),
+            supportingText = stringResource(Res.string.signup_phone_supporting),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("+998", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 12.dp))

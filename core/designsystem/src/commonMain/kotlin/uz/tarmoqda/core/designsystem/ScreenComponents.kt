@@ -49,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import uz.tarmoqda.core.designsystem.resources.Res
@@ -106,6 +108,77 @@ fun ScreenHeader(
             }
         }
         Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
+    }
+}
+
+/**
+ * The brand lockup: mark plus wordmark, centred.
+ *
+ * Shared so the logo sits in exactly one place in the codebase — Login used to draw its own
+ * text-only "Tarmoqda" while the rest of the auth flow drew mark + text, and the two drifted.
+ */
+@Composable
+fun TarmoqdaWordmark(
+    modifier: Modifier = Modifier,
+    markSize: Dp = 32.dp,
+    style: TextStyle = MaterialTheme.typography.titleLarge,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The mark carries no text, so the wordmark beside it is the accessible name and the image
+        // stays decorative.
+        Image(
+            painter = painterResource(Res.drawable.tarmoqda_logo),
+            contentDescription = null,
+            modifier = Modifier.size(markSize),
+        )
+        Spacer(Modifier.width(TarmoqdaSpacing.xs))
+        Text(
+            text = "Tarmoqda",
+            color = MaterialTheme.colorScheme.primary,
+            style = style,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/**
+ * Centred heading and supporting line for the auth and first-run screens.
+ *
+ * `textAlign` alone does not centre these: a `Text` that wraps its content is only as wide as the
+ * line, so the alignment has no room to act. This fills the width first, which is why the previous
+ * per-screen `textAlign = TextAlign.Center` calls read as left-aligned on screen.
+ */
+@Composable
+fun AuthHeading(
+    title: String,
+    supportingText: String? = null,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.headlineSmall,
+) {
+    Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = title,
+            style = style,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+        if (supportingText != null) {
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = TarmoqdaSpacing.xs, bottom = TarmoqdaSpacing.lg),
+            )
+        }
     }
 }
 
@@ -413,25 +486,7 @@ fun AuthScreenScaffold(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(TarmoqdaSpacing.lg))
-                Row(
-                    modifier = Modifier.align(Alignment.Start),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(TarmoqdaSpacing.xs),
-                ) {
-                    // The mark itself carries no text, so the wordmark beside it stays the
-                    // accessible name and the image is decorative.
-                    Image(
-                        painter = painterResource(Res.drawable.tarmoqda_logo),
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp),
-                    )
-                    Text(
-                        text = "Tarmoqda",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                TarmoqdaWordmark()
                 Spacer(Modifier.height(TarmoqdaSpacing.xl))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -441,7 +496,7 @@ fun AuthScreenScaffold(
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = TarmoqdaSpacing.lg, vertical = TarmoqdaSpacing.xl),
-                        horizontalAlignment = Alignment.Start,
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         content = cardContent,
                     )
                 }
