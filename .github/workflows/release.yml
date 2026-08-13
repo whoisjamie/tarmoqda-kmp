@@ -80,9 +80,9 @@ jobs:
             echo "::error::GOOGLE_SERVICES_JSON did not decode to valid JSON."
             exit 1
           }
-          package=$(python3 -c "import json; print(any(c['client_info']['android_client_info']['package_name'] == 'uz.tarmoqda.tarmoqda.kmp' for c in json.load(open('app/google-services.json'))['client']))")
+          package=$(python3 -c "import json; print(any(c['client_info']['android_client_info']['package_name'] == 'uz.tarmoqda.app' for c in json.load(open('app/google-services.json'))['client']))")
           if [[ "$package" != "True" ]]; then
-            echo "::error::google-services.json has no client registered for uz.tarmoqda.tarmoqda.kmp."
+            echo "::error::google-services.json has no client registered for uz.tarmoqda.app."
             exit 1
           fi
 

@@ -3,11 +3,30 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val tarmoqdaApplicationId = "uz.tarmoqda.app"
+
 // google-services.json is developer/CI-provided, not committed (see .gitignore) — apply both
 // Firebase plugins only when it's present so a clean checkout without Firebase configured
 // still builds. FirebasePushTokenProvider/FirebaseCrashReporter degrade to no-ops in that case;
 // the Crashlytics plugin itself would fail configuration against an unconfigured project.
-if (file("google-services.json").exists()) {
+//
+// Presence alone is not enough: the google-services plugin fails the build outright when the file
+// has no client for the applicationId, which would break every local build the moment the id
+// changes ahead of the Firebase console being updated. A stale file is therefore treated the same
+// as a missing one — warn and skip — while the release workflow rejects it outright, so a
+// production tag can still never ship with push and crash reporting silently disabled.
+val googleServices = file("google-services.json")
+val googleServicesMatchesApplicationId = googleServices.exists() &&
+    googleServices.readText().contains("\"package_name\": \"$tarmoqdaApplicationId\"")
+if (googleServices.exists() && !googleServicesMatchesApplicationId) {
+    logger.warn(
+        "google-services.json has no client for $tarmoqdaApplicationId. Firebase push and " +
+            "Crashlytics are DISABLED for this build. Register $tarmoqdaApplicationId (and " +
+            "$tarmoqdaApplicationId.dev) in the " +
+            "Firebase console and replace app/google-services.json.",
+    )
+}
+if (googleServicesMatchesApplicationId) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
     apply(plugin = libs.plugins.firebase.crashlytics.plugin.get().pluginId)
 }
@@ -50,7 +69,7 @@ android {
     namespace = "uz.tarmoqda.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
     defaultConfig {
-        applicationId = "uz.tarmoqda.tarmoqda.kmp"
+        applicationId = tarmoqdaApplicationId
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 36
         versionCode = appVersionCode

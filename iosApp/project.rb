@@ -56,10 +56,10 @@ target.build_phases.insert(0, phase)
 
 target.build_configurations.each do |config|
   if config.name == "Debug"
-    config.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = "uz.tarmoqda.tarmoqda.kmp.dev"
+    config.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = "uz.tarmoqda.app.dev"
     config.build_settings["TARMOQDA_API_ENVIRONMENT"] = "development"
   else
-    config.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = "uz.tarmoqda.tarmoqda.kmp"
+    config.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = "uz.tarmoqda.app"
     config.build_settings["TARMOQDA_API_ENVIRONMENT"] = "production"
   end
   config.build_settings["INFOPLIST_FILE"] = "iosApp/Info.plist"
