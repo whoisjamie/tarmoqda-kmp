@@ -19,7 +19,8 @@ and graphics are not source).
 | Contains ads | No |
 | In-app purchases | No |
 | Target audience | 18+ |
-| Contact email | support@tarmoqda.uz |
+| Developer contact email | tarmoqdainc@gmail.com (shown publicly on the listing) |
+| In-app support address | support@tarmoqda.uz (Settings → Contact support) |
 | Website | https://tarmoqda.uz |
 | Privacy policy | https://tarmoqda.uz/privacy |
 
@@ -238,12 +239,14 @@ with an interactive-elements notice.
 
 ## Pre-launch checklist
 
-1. Register `uz.tarmoqda.app` and `uz.tarmoqda.app.dev` in Firebase; replace `app/google-services.json`.
+1. ~~Register `uz.tarmoqda.app` and `uz.tarmoqda.app.dev` in Firebase; replace `app/google-services.json`.~~ **Done** — both clients registered in `tarmoqda-b7b58`; `app/google-services.json` carries both, so one file serves debug (`.dev`) and release.
 2. Set GitHub secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
    `ANDROID_KEY_PASSWORD`, `GOOGLE_SERVICES_JSON`.
 3. Set repository variable `ANDROID_VERSION_CODE` (start at 1, increase every upload).
-4. Set backend `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` — without
-   these the app registers push tokens successfully but no notification is ever delivered.
+4. Set backend `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` from the Firebase
+   Admin SDK service account — without these the app registers push tokens successfully but no
+   notification is ever delivered. The service account JSON is a **backend** secret: it grants admin
+   access to the whole Firebase project and must never be added to the app or this repository.
 5. Create the Play Console app entry; complete the listing, data safety and content rating above.
 6. Tag `v1.0.0` to build and publish the signed AAB.
 7. Upload to a **closed test track first**, not production.
